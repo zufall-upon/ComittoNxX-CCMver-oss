@@ -336,6 +336,7 @@ JNIEXPORT jint JNICALL Java_src_comitton_jni_CallImgLibrary_ImageSetPage (JNIEnv
     gImageData[index][page].SclFlag[0] = 0;
     gImageData[index][page].SclFlag[1] = 0;
     gImageData[index][page].SclFlag[2] = 0;
+    BumpSclGen(index, page, -1);	// ComiColorMate
 	return 0;
 }
 
@@ -999,7 +1000,70 @@ JNIEXPORT jint JNICALL Java_src_comitton_jni_CallImgLibrary_ImageCancel (JNIEnv 
     }
 
     gCancel[index] = flag;
+    if (flag) {
+        // ComiColorMate: 実行中のAI着色も止める
+        ImageColorizeCancel(index);
+    }
     return 0;
+}
+
+/*
+ * ComiColorMate: 拡大縮小済みのページをその場でAI着色する（キャッシュスレッドから呼ぶ）
+ */
+JNIEXPORT jint JNICALL Java_src_comitton_jni_CallImgLibrary_ImageColorizeCached (JNIEnv *env, jclass obj, jint index, jint page, jint half)
+{
+    if (index < 0 || MAX_BUFFER_INDEX <= index) {
+        return ERROR_CODE_CACHE_INDEX_OUT_OF_RANGE;
+    }
+    if (!gIsInit[index]) {
+        return ERROR_CODE_CACHE_NOT_INITIALIZED;
+    }
+    if (page < 0 || gTotalPages[index] <= page || half < 0 || half > 2) {
+        return -1;
+    }
+    return ImageColorizeCached(index, page, half);
+}
+
+/*
+ * ComiColorMate: 着色を3段に分ける（Begin/End はキャッシュスレッドが mLock を持って、Run は持たずに呼ぶ）。
+ * Run の間はページ送り（ImageCancel）で止まらず、ロックも握らないので、めくりを待たせない。
+ */
+JNIEXPORT jint JNICALL Java_src_comitton_jni_CallImgLibrary_ImageColorizeBegin (JNIEnv *env, jclass obj, jint index, jint page, jint half)
+{
+    if (index < 0 || MAX_BUFFER_INDEX <= index) {
+        return ERROR_CODE_CACHE_INDEX_OUT_OF_RANGE;
+    }
+    if (!gIsInit[index]) {
+        return ERROR_CODE_CACHE_NOT_INITIALIZED;
+    }
+    if (page < 0 || gTotalPages[index] <= page || half < 0 || half > 2) {
+        return -1;
+    }
+    return ImageColorizeBegin(index, page, half);
+}
+
+JNIEXPORT jint JNICALL Java_src_comitton_jni_CallImgLibrary_ImageColorizeRun (JNIEnv *env, jclass obj, jint index)
+{
+    if (index < 0 || MAX_BUFFER_INDEX <= index) {
+        return ERROR_CODE_CACHE_INDEX_OUT_OF_RANGE;
+    }
+    return ImageColorizeRun(index);
+}
+
+JNIEXPORT jint JNICALL Java_src_comitton_jni_CallImgLibrary_ImageColorizeEnd (JNIEnv *env, jclass obj, jint index, jint write)
+{
+    if (index < 0 || MAX_BUFFER_INDEX <= index) {
+        return ERROR_CODE_CACHE_INDEX_OUT_OF_RANGE;
+    }
+    return ImageColorizeEnd(index, write);
+}
+
+JNIEXPORT void JNICALL Java_src_comitton_jni_CallImgLibrary_ImageColorizeRunCancel (JNIEnv *env, jclass obj, jint index)
+{
+    if (index < 0 || MAX_BUFFER_INDEX <= index) {
+        return;
+    }
+    ImageColorizeRunCancel(index);
 }
 
 /*

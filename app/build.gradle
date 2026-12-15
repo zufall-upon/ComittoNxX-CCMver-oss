@@ -3,9 +3,12 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
-def packageName = "jp.dip.muracoro.comittonx"
+def packageName = "jp.dip.muracoro.comittonx"  // コードの名前空間（R クラスなど）。元の ComittoNxX のまま
+// ComiColorMate: アプリとしての ID と名前は ComittoNxX と別にする（同じ端末に両方入れられる）。
+// アプリID は Google Play に一度出すと変えられない（2026-12-13 本人確認済みで確定）
+def ccmApplicationId = "com.comicolormate.comittonxx"
 // 今更だけどComittoNxA-v2って名前にすればよかった
-def applicationName = "ComittoNxX"
+def applicationName = "ComittoNxX-CCMver"
 
 def versionMajor = 2
 def versionMinor = 4
@@ -26,9 +29,9 @@ android {
 
 
     defaultConfig {
-        applicationId packageName
+        applicationId ccmApplicationId
         targetSdk 35 // Android 15("Vanilla Ice Cream")
-        minSdk 21 // Android 5.0("Lollipop")
+        minSdk 24 // Android 7.0（onnxruntime-android 1.22 が 24 以上を要求。元は 21）
 
         versionCode versionMajor * 10000 + versionMinor * 100 + versionPatch
         versionName "${versionMajor}.${versionMinor}.${versionPatch}"
@@ -61,7 +64,7 @@ android {
             }
         } else if (variant.buildType.name == "debug"){
             variant.outputs.all {
-                outputFileName = "${applicationName}[debug]-${versionName}.apk"
+                outputFileName = "${applicationName}-${versionName}-debug.apk"
             }
         } else {
             variant.outputs.all {
@@ -76,8 +79,8 @@ android {
             }
             resValue("string", "app_name", applicationName)
             resValue("string", "app_launch_name", applicationName)
-            buildConfigField("int", "icon", "jp.dip.muracoro.comittonx.R.drawable.comittonxx")
-            manifestPlaceholders = [icon: "@drawable/comittonxx"]
+            buildConfigField("int", "icon", "jp.dip.muracoro.comittonx.R.mipmap.ic_ccm")
+            manifestPlaceholders = [icon: "@mipmap/ic_ccm"]
             debuggable false
             minifyEnabled true
             shrinkResources true
@@ -89,10 +92,12 @@ android {
                 abiFilters "arm64-v8a"
             }
             applicationIdSuffix ".debug"
+            // v0.4.1: 配布している試用版（debug）も固定の鍵で署名する（signingConfigs/release.gradle）
+            signingConfig signingConfigs.release
             resValue("string", "app_name", "${applicationName}[debug]")
             resValue("string", "app_launch_name", "${applicationName}[debug]")
-            buildConfigField("int", "icon", "jp.dip.muracoro.comittonx.R.drawable.comittonxx_debug")
-            manifestPlaceholders = [icon: "@drawable/comittonxx_debug"]
+            buildConfigField("int", "icon", "jp.dip.muracoro.comittonx.R.mipmap.ic_ccm")
+            manifestPlaceholders = [icon: "@mipmap/ic_ccm"]
             debuggable true
             minifyEnabled false
         }
@@ -103,8 +108,8 @@ android {
             applicationIdSuffix ".debug32"
             resValue("string", "app_name", "${applicationName}[debug32]")
             resValue("string", "app_launch_name", "${applicationName}[deb32]")
-            buildConfigField("int", "icon", "jp.dip.muracoro.comittonx.R.drawable.comittonxx_debug")
-            manifestPlaceholders = [icon: "@drawable/comittonxx_debug"]
+            buildConfigField("int", "icon", "jp.dip.muracoro.comittonx.R.mipmap.ic_ccm")
+            manifestPlaceholders = [icon: "@mipmap/ic_ccm"]
             debuggable true
             minifyEnabled false
         }
@@ -115,8 +120,8 @@ android {
             applicationIdSuffix ".arm64"
             resValue("string", "app_name", "${applicationName}[arm64]")
             resValue("string", "app_launch_name", "${applicationName}[arm64]")
-            buildConfigField("int", "icon", "jp.dip.muracoro.comittonx.R.drawable.comittonxx_arm64")
-            manifestPlaceholders = [icon: "@drawable/comittonxx_arm64"]
+            buildConfigField("int", "icon", "jp.dip.muracoro.comittonx.R.mipmap.ic_ccm")
+            manifestPlaceholders = [icon: "@mipmap/ic_ccm"]
             debuggable false
             minifyEnabled true
             shrinkResources true
@@ -130,8 +135,8 @@ android {
             applicationIdSuffix ".arm32"
             resValue("string", "app_name", "${applicationName}[arm32]")
             resValue("string", "app_launch_name", "${applicationName}[arm32]")
-            buildConfigField("int", "icon", "jp.dip.muracoro.comittonx.R.drawable.comittonxx_arm32")
-            manifestPlaceholders = [icon: "@drawable/comittonxx_arm32"]
+            buildConfigField("int", "icon", "jp.dip.muracoro.comittonx.R.mipmap.ic_ccm")
+            manifestPlaceholders = [icon: "@mipmap/ic_ccm"]
             debuggable false
             minifyEnabled true
             shrinkResources true
@@ -145,8 +150,8 @@ android {
             applicationIdSuffix ".x64"
             resValue("string", "app_name", "${applicationName}[x64]")
             resValue("string", "app_launch_name", "${applicationName}[x64]")
-            buildConfigField("int", "icon", "jp.dip.muracoro.comittonx.R.drawable.comittonxx_x64")
-            manifestPlaceholders = [icon: "@drawable/comittonxx_x64"]
+            buildConfigField("int", "icon", "jp.dip.muracoro.comittonx.R.mipmap.ic_ccm")
+            manifestPlaceholders = [icon: "@mipmap/ic_ccm"]
             debuggable false
             minifyEnabled true
             shrinkResources true
@@ -160,8 +165,8 @@ android {
             applicationIdSuffix ".x86"
             resValue("string", "app_name", "${applicationName}[x86]")
             resValue("string", "app_launch_name", "${applicationName}[x86]")
-            buildConfigField("int", "icon", "jp.dip.muracoro.comittonx.R.drawable.comittonxx_x86")
-            manifestPlaceholders = [icon: "@drawable/comittonxx_x86"]
+            buildConfigField("int", "icon", "jp.dip.muracoro.comittonx.R.mipmap.ic_ccm")
+            manifestPlaceholders = [icon: "@mipmap/ic_ccm"]
             debuggable false
             minifyEnabled true
             shrinkResources true
@@ -172,7 +177,7 @@ android {
     externalNativeBuild {
         cmake {
             path file('src/main/jni/CMakeLists.txt')
-            version '3.31.3'
+            version '3.31.6'  // 3.31.3 は SDK リポジトリに無いため
         }
     }
     productFlavors {
@@ -191,6 +196,56 @@ android {
         abortOnError false
         checkReleaseBuilds false
     }
+    packaging {
+        // LiteRT が引く jspecify と bouncycastle で同じ名前のマニフェストがぶつかる
+        resources { excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF'] }
+        // ネイティブライブラリも圧縮して入れる（インストール時に展開。APK を共有フォルダの上限に収める）
+        jniLibs { useLegacyPackaging = true }
+    }
+    androidResources {
+        // モデルは初回に展開してから使うので、APK の中では圧縮してよい（APK を共有フォルダの上限に収める）
+        noCompress += ['bin']
+    }
+    // ComiColorMate: cargo-ndk が出力した libccm_core.so を同梱する
+    sourceSets {
+        main {
+            jniLibs.srcDirs += ["${rootDir}/ccm-core/target/jniLibs"]
+        }
+        // v0.4.1: 大きいモデル（*.onnx, *.tfl）は APK に入れず、初めて使うときにダウンロードする（CcmModels.java）。
+        // 手で入れて試す APK（assemble*）には小さいファイル（null-tokens.bin, selected_tags.csv, trial-page.gray）
+        // だけを ccm-assets/ccm/ から同梱し、初回起動時にアプリ内へ展開する（ccmSmallAssets）。
+        // Google Play 用の AAB（bundle*）は従来どおり install-time パック :ccm_models（未公開）。
+        debug { assets.srcDirs += ["${buildDir}/ccm-small"] }
+    }
+    // Google Play 用 AAB のモデル（ccm_models/build.gradle）
+    assetPacks = [":ccm_models"]
+}
+
+// ComiColorMate: Rust の着色コア (ccm-core) を arm64-v8a 向けにビルドする
+// 必要なもの: rustup target add aarch64-linux-android / cargo install cargo-ndk
+def cargoNdkBuild = tasks.register('cargoNdkBuild', Exec) {
+    workingDir "${rootDir}/ccm-core"
+    inputs.dir "${rootDir}/ccm-core/src"
+    inputs.file "${rootDir}/ccm-core/Cargo.toml"
+    inputs.dir "${rootDir}/ccm-motion"   // 共通クレート（path 依存）も見る
+    outputs.dir "${rootDir}/ccm-core/target/jniLibs"
+    doFirst {
+        environment 'ANDROID_NDK_HOME', android.ndkDirectory.absolutePath
+    }
+    commandLine 'cargo', 'ndk', '-t', 'arm64-v8a', '-P', '24', '-o', 'target/jniLibs', 'build', '--release'
+}
+tasks.named('preBuild') { dependsOn cargoNdkBuild }
+
+// v0.4.1: APK に同梱する小さいファイルだけを集める（大きいモデルはダウンロード）
+def ccmSmallAssets = tasks.register('ccmSmallAssets', Sync) {
+    from("${rootDir}/ccm-assets/ccm") {
+        include 'null-tokens.bin', 'selected_tags.csv', 'trial-page.gray'
+    }
+    into "${buildDir}/ccm-small/ccm"
+}
+tasks.named('preBuild') { dependsOn ccmSmallAssets }
+tasks.configureEach { t ->
+    if (t.name ==~ /(merge|generate|compress|package|lint).*Assets.*/ || t.name ==~ /.*[Ll]int.*/) t.dependsOn ccmSmallAssets
 }
 
 dependencies {
@@ -212,4 +267,10 @@ dependencies {
     // 文字コード判定用ライブラリ
     // 2.5.0と2.0.4は同時リリースのため、Android 5でも使用できる2.0.4を選択する
     implementation 'com.github.albfernandez:juniversalchardet:2.0.4'
+
+    // ComiColorMate: ONNX Runtime（libonnxruntime.so を ccm-core が dlopen で使う。1.22 以降が必要）
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0'
+    // LiteRT（人物検出の前半をGPUで動かす。本人了承済み）
+    implementation 'com.google.ai.edge.litert:litert:2.4.2'
+    implementation 'com.google.ai.edge.litert:litert-gpu:2.4.2'
 }

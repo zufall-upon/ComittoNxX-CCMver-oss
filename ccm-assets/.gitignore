@@ -1,0 +1,6 @@
+# モデル本体はリポジトリに入れない（ビルド前に ccm-assets/ccm/ へ置く）
+ccm/*.onnx
+ccm/*.bin
+ccm/*.csv
+ccm/*.tfl
+ccm/*.gray

@@ -133,6 +133,9 @@
     <string name="sharpenMenu">Sharpen image</string>
     <string name="invertMenu">Invert color</string>
     <string name="grayMenu">Gray scale</string>
+    <string name="colorizeSettingsMenu">AI colorize settings…</string>
+    <string name="ccmAiMenu">AI coloring and motion (models, on/off)</string>
+    <string name="colorizeMenu">AI colorize</string>
     <string name="coloringMenu">Auto Coloring</string>
     <string name="moireMenu">Moire mitigation</string>
     <string name="topsingleMenu">Single show the first page</string>
@@ -529,6 +532,7 @@
     <string name="ToolbarSearch">Set Search Text\n(Text viewer only)</string>
     <string name="ToolbarShare">Share\n(Image viewer only)</string>
     <string name="ToolbarRotate">Screen direction</string>
+    <string name="ToolbarCcmColor">AI color and motion\n(Image viewer only, long press for settings)</string>
     <string name="ToolbarRotateImage">Image Rotate\n(Image viewer only)</string>
     <string name="ToolbarSelectThum">Set as thumbnail\n(Image viewer only)</string>
     <string name="ToolbarTrimThumb">Crop and set as thumbnail\n(Image viewer only)</string>

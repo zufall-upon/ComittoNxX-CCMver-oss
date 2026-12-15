@@ -196,11 +196,20 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	}
 
 	public void updateNotify() {
+		mCcmFullGen++;
+		ccmLightNotify();
+	}
+
+	/**
+	 * ComiColorMate: 表示用の画像（mCanvasBitmap）を作り直さなくてよい描き直し（動きの次のコマ、ゲージの帯）。
+	 * ほかの描き直しの依頼がこの間に来ていれば、いつもどおり作り直す（mCcmFullGen で見分ける）。
+	 */
+	private void ccmLightNotify() {
 		if (mUpdateThread != null) {
 			mUpdateThread.interrupt();
 		}
 		else {
-			update(false);
+			updateDraw(false);
 		}
 	}
 
@@ -220,7 +229,7 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 				else {
 					if	(mThreadWaitLoop < 1000)	{
 						mThreadWaitLoop++;
-						update(false);
+						updateDraw(false);
 					}
 					else
 					{
@@ -249,6 +258,11 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	}
 
 	public boolean update(boolean unlock) {
+		mCcmFullGen++;
+		return updateDraw(unlock);
+	}
+
+	private boolean updateDraw(boolean unlock) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します.");
 
@@ -269,7 +283,10 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 				return false; // canvasが受け取れてなかったら抜ける
 			}
 
+			long t0 = System.nanoTime();
+			mCcmFrameKind = 0;
 			draw(canvas, false);
+			ccmFrameStat(System.nanoTime() - t0);
 		}
 		catch (Exception e) {
 				Logcat.e(logLevel, "エラーが発生しました.", e);
@@ -327,6 +344,7 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		if (mImage[0] == null) {
 			return;
 		}
+		final int ccmGen = mCcmFullGen;
 
 		synchronized (this) {
 			drawLeft = (int)mDrawLeft;
@@ -473,8 +491,17 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 						0xEE000000 | (mMgnColor & 0x00FFFFFF),
 						0xFF000000 | (mMgnColor & 0x00FFFFFF)};
 
+				// ComiColorMate: 動きの次のコマだけなら、前に作った表示用の画像をそのまま使う（ページを書き直さない）
+				final int[] ccmKey = ccmFrameKey(drawLeft, drawTop, drawWidthSum, drawWidth0, drawWidth1, drawHeight0, drawHeight1,
+						cx, cy, pseLand, effect);
+				final boolean ccmFast = !isCreateBack && mCcmBmpValid && ccmGen == mCcmDrawnGen && effectRate == 0.0f
+						&& pinchsel == 0 && mOverScrollX == 0 && !(mScrlNext && effect == 3) && !mCcmAnimGifDrew
+						&& java.util.Arrays.equals(ccmKey, mCcmKey);
+				mCcmBmpValid = false;
+				mCcmFrameKind = ccmFast ? 2 : 1;
+
 				Canvas bmpCanvas = new Canvas(mCanvasBitmap);
-    			bmpCanvas.drawColor(mMgnColor);
+    			if (!ccmFast) bmpCanvas.drawColor(mMgnColor);
 
 				int prev2Page = -1;
 				int prevPage = -1;
@@ -612,7 +639,7 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 								}
 							}
 //						Logcat.d(logLevel, "prevImage page=" + prevPage + ", dl=" + dl + ", dt=" + dt);
-							ret = CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, prevImage.Page, prevImage.HalfMode, dl, dt, mCanvasBitmap);
+							ret = ccmFast ? 0 : CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, prevImage.Page, prevImage.HalfMode, dl, dt, mCanvasBitmap);
 							if (ret < 0) {
 								// 描画エラー
 								;
@@ -649,7 +676,7 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 								}
 							}
 //						Logcat.d(logLevel, "prevImage page=" + prevPage + ", dl=" + dl + ", dt=" + dt);
-							ret = CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, prev2Image.Page, prev2Image.HalfMode, dl, dt, mCanvasBitmap);
+							ret = ccmFast ? 0 : CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, prev2Image.Page, prev2Image.HalfMode, dl, dt, mCanvasBitmap);
 							if (ret < 0) {
 								// 描画エラー
 								;
@@ -686,7 +713,7 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 								}
 							}
 //						Logcat.d(logLevel, "nextImage page=" + nextPage + ", dl=" + dl + ", dt=" + dt);
-							ret = CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, nextImage.Page, nextImage.HalfMode, dl, dt, mCanvasBitmap);
+							ret = ccmFast ? 0 : CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, nextImage.Page, nextImage.HalfMode, dl, dt, mCanvasBitmap);
 							if (ret < 0) {
 								// 描画エラー
 								;
@@ -723,7 +750,7 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 								}
 							}
 //						Logcat.d(logLevel, "nextImage page=" + nextPage + ", dl=" + dl + ", dt=" + dt);
-							ret = CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, next2Image.Page, next2Image.HalfMode, dl, dt, mCanvasBitmap);
+							ret = ccmFast ? 0 : CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, next2Image.Page, next2Image.HalfMode, dl, dt, mCanvasBitmap);
 							if (ret < 0) {
 								// 描画エラー
 								;
@@ -744,7 +771,7 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
     					dt = (int)drawLeft;
     				}
 //					Logcat.d(logLevel, "mImage[1] page=" + mImage[1].Page + ", dl=" + dl + ", dt=" + dt);
-    				ret = CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, mImage[1].Page, mImage[1].HalfMode, dl, dt, mCanvasBitmap);
+    				ret = ccmFast ? 0 : CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, mImage[1].Page, mImage[1].HalfMode, dl, dt, mCanvasBitmap);
     				if (ret < 0) {
     					// 描画エラー
     					;
@@ -764,12 +791,20 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
     					dt = (int)drawLeft + drawWidthSum - drawWidth0;
     				}
 //					Logcat.d(logLevel, "mImage[0] page=" + mImage[0].Page + ", dl=" + dl + ", dt=" + dt);
-    				ret = CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, mImage[0].Page, mImage[0].HalfMode, dl, dt, mCanvasBitmap);
+    				ret = ccmFast ? 0 : CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, mImage[0].Page, mImage[0].HalfMode, dl, dt, mCanvasBitmap);
     				if (ret < 0) {
     					// 描画エラー
     					;
     				}
     			}
+
+				// ComiColorMate: 動き（軽量アニメ）。書いたばかりのページを、解析済みなら今の時点の形にゆがめる
+				ccmMotionFrame(pseLand, cy, effectRate, pinchsel, drawLeft, drawTop, drawWidthSum, drawWidth0, drawHeight0, drawHeight1, ccmFast);
+				// ComiColorMate: アニメGIFのページはコマを順に描く（元の表示は1コマ目だけ）
+				ccmAnimGifFrame(pseLand, cy, effectRate, pinchsel, drawLeft, drawTop, drawWidthSum, drawWidth0, drawHeight0, drawHeight1);
+				mCcmKey = ccmKey;
+				mCcmDrawnGen = ccmGen;
+				mCcmBmpValid = !mCcmAnimGifDrew;
 
 				if (!mViewNext && mOverScrollX == 0) {
 					if (!pseLand) {
@@ -1001,6 +1036,8 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
     				drawZoomArea(canvas, rcDst, touchX, touchY);
     			}
 			}
+			// ComiColorMate: 着色・動きの状態（ページの上、メニューの下）
+			drawCcmInfo(canvas, cx, cy);
 			// ガイド表示
 			if (mGuideView != null) {
 				mGuideView.draw(canvas, cx, cy);
@@ -1098,6 +1135,493 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		updateNotify();
 	}
 
+	// ------------------------------------------------------------ ComiColorMate: 動き（軽量アニメ）
+
+	private static final long CCM_FRAME_MS = 50;    // 動いている間: 1秒に約20回描き直す
+	private static final long CCM_POLL_MS = 400;    // 解析待ちの間: 結果が出たかを見る間隔
+	private int mCcmMotionPage0 = -1;
+	private int mCcmMotionPage1 = -1;
+	private long mCcmMotionStart = 0;
+	private final Runnable mCcmMotionTick = this::ccmLightNotify;
+
+	// ComiColorMate: 表示用の画像を作り直さずに動きのコマだけ描くための記録
+	private volatile int mCcmFullGen = 0;		// 作り直しが要る描き直しの依頼の数
+	private int mCcmDrawnGen = -1;				// 最後に作った画像がどの依頼までを含むか
+	private volatile boolean mCcmBmpValid = false;	// mCanvasBitmap が通常の画面（ページ＋前のコマの動き）のまま
+	private int[] mCcmKey = null;				// その画像を作ったときの位置・大きさ・ページ
+	private boolean mCcmAnimGifDrew = false;
+
+	private int[] ccmFrameKey(int drawLeft, int drawTop, int drawWidthSum, int drawWidth0, int drawWidth1, int drawHeight0,
+							  int drawHeight1, int cx, int cy, boolean pseLand, int effect) {
+		ImageData a = mImage[0], b = mImage[1];
+		return new int[] { drawLeft, drawTop, drawWidthSum, drawWidth0, drawWidth1, drawHeight0, drawHeight1, cx, cy,
+				pseLand ? 1 : 0, effect, mMgnColor, mScrlNext ? 1 : 0, mViewNext ? 1 : 0,
+				a != null ? a.Page * 4 + a.HalfMode : -1, a != null ? a.SclWidth : 0, a != null ? a.SclHeight : 0,
+				b != null ? b.Page * 4 + b.HalfMode : -1, b != null ? b.SclWidth : 0, b != null ? b.SclHeight : 0,
+				System.identityHashCode(a), System.identityHashCode(b), System.identityHashCode(mCanvasBitmap) };
+	}
+
+	// 描き直しの時間（動いている間だけ数え、10秒ごとにログへ）
+	private int mCcmFrameKind = 0;				// 0 通常の画面以外、1 作り直した、2 前の画像を使った
+	private long mCcmMotionNs = 0;
+	private boolean mCcmMotionMoved = false;
+	private long mCcmStatStart = 0;
+	private int mCcmStatN = 0, mCcmStatFast = 0;
+	private long mCcmStatSum = 0, mCcmStatMax = 0, mCcmStatMotion = 0, mCcmStatFullSum = 0, mCcmStatFastSum = 0;
+
+	private void ccmFrameStat(long ns) {
+		boolean moved = mCcmMotionMoved;
+		mCcmMotionMoved = false;
+		if (mCcmFrameKind == 0 || !moved) return;
+		long now = SystemClock.uptimeMillis();
+		if (mCcmStatN == 0) mCcmStatStart = now;
+		mCcmStatN++;
+		mCcmStatSum += ns;
+		mCcmStatMax = Math.max(mCcmStatMax, ns);
+		mCcmStatMotion += mCcmMotionNs;
+		if (mCcmFrameKind == 2) {
+			mCcmStatFast++;
+			mCcmStatFastSum += ns;
+		} else {
+			mCcmStatFullSum += ns;
+		}
+		long span = now - mCcmStatStart;
+		if (span >= 10000) {
+			int full = mCcmStatN - mCcmStatFast;
+			src.comitton.jni.CallCcmLibrary.log(src.comitton.jni.CallCcmLibrary.LOG_INFO, String.format(java.util.Locale.ROOT,
+					"描き直し（動き）: %.1f回/秒、1回 平均%.1fms 最大%.1fms（うち動き%.1fms）、作り直し%d回 平均%.1fms・使い回し%d回 平均%.1fms",
+					mCcmStatN * 1000.0 / span, mCcmStatSum / 1e6 / mCcmStatN, mCcmStatMax / 1e6, mCcmStatMotion / 1e6 / mCcmStatN,
+					full, full > 0 ? mCcmStatFullSum / 1e6 / full : 0.0, mCcmStatFast, mCcmStatFast > 0 ? mCcmStatFastSum / 1e6 / mCcmStatFast : 0.0));
+			mCcmStatN = mCcmStatFast = 0;
+			mCcmStatSum = mCcmStatMax = mCcmStatMotion = mCcmStatFullSum = mCcmStatFastSum = 0;
+		}
+	}
+
+	// GIFに保存: 録画中は描くたびにページの範囲を1コマとして渡す（6秒・毎秒12コマ、ccm-core/src/gif_record.rs）
+	public interface CcmGifListener {
+		/** UIスレッドで呼ぶ。ok なら録画できた（GIFを書くのは呼び出し側）。ok でなければ why が中止の理由。 */
+		void onGifRecorded(boolean ok, String why);
+	}
+	private static final long CCM_GIF_MS = 6000;
+	private static final long CCM_GIF_STEP = 1000 / 12;
+	private CcmGifListener mGifListener = null;
+	private long mGifEnd = -1;
+	private long mGifNext = 0;
+	private int mGifPage0 = -1;
+	private int mGifPage1 = -1;
+
+	// ---------------------------------------------------------------- ComiColorMate 状態表示
+
+	private volatile java.util.List<CcmGauge> mCcmGauges = null;
+	private volatile boolean mCcmGaugeErr = false;
+	private String mCcmGaugeKey = "";
+	private Paint mCcmText;
+	private Paint mCcmSmall;
+	private Paint mCcmFill;
+	private final android.graphics.RectF mCcmRect = new android.graphics.RectF();
+	private final Runnable mCcmFlow = this::ccmLightNotify;
+
+	/**
+	 * 左上に出す着色・動き・先読みのゲージ（null か空で消す）。ページと一緒にこのビューの中に描くので、
+	 * メニュー・ツールバーの下になり、タップも拾わない。細かい文はログ画面に出す。
+	 */
+	public void setCcmGauges(java.util.List<CcmGauge> gauges, boolean err) {
+		StringBuilder k = new StringBuilder(err ? "E" : "-");
+		if (gauges != null) {
+			for (CcmGauge g : gauges) k.append(g.key()).append(';');
+		}
+		String key = k.toString();
+		if (key.equals(mCcmGaugeKey)) {
+			return;
+		}
+		mCcmGaugeKey = key;
+		mCcmGauges = gauges == null || gauges.isEmpty() ? null : gauges;
+		mCcmGaugeErr = err;
+		updateNotify();
+	}
+
+	private static int ccmGaugeColor(int kind, float t) {
+		switch (kind) {
+			case CcmGauge.KIND_COLOR:	// 橙→桃
+				return blend(0xFFFFA726, 0xFFEC407A, t);
+			case CcmGauge.KIND_MOTION:	// 水色→青
+				return blend(0xFF26C6DA, 0xFF5C6BC0, t);
+			default:	// 先読み: 虹
+				return Color.HSVToColor(new float[]{(t * 300f) % 360f, 0.75f, 1f});
+		}
+	}
+
+	private static int blend(int a, int b, float t) {
+		t = Math.max(0f, Math.min(1f, t));
+		int ar = (a >> 16) & 0xff, ag = (a >> 8) & 0xff, ab = a & 0xff;
+		int br = (b >> 16) & 0xff, bg = (b >> 8) & 0xff, bb = b & 0xff;
+		return 0xFF000000 | ((int) (ar + (br - ar) * t) << 16) | ((int) (ag + (bg - ag) * t) << 8) | (int) (ab + (bb - ab) * t);
+	}
+
+	private void drawCcmInfo(Canvas canvas, int cx, int cy) {
+		java.util.List<CcmGauge> gauges = mCcmGauges;
+		if (gauges == null) {
+			return;
+		}
+		float d = getResources().getDisplayMetrics().density;
+		float sd = getResources().getDisplayMetrics().scaledDensity;
+		if (mCcmText == null) {
+			mCcmText = new Paint(Paint.ANTI_ALIAS_FLAG);
+			mCcmText.setColor(Color.WHITE);
+			mCcmText.setTextSize(10 * sd);
+			mCcmText.setFakeBoldText(true);
+			mCcmSmall = new Paint(Paint.ANTI_ALIAS_FLAG);
+			mCcmSmall.setTextSize(8 * sd);
+			mCcmFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+		}
+		float pad = 5 * d;
+		float rowH = 15 * d;
+		float barW = 70 * d;
+		float barH = 6 * d;
+		// 名前の幅はいちばん長いものに揃える
+		float labelW = 0, rightW = 0, tagW = 0;
+		for (CcmGauge g : gauges) {
+			labelW = Math.max(labelW, mCcmText.measureText(g.label));
+			rightW = Math.max(rightW, mCcmText.measureText(g.right == null ? "" : g.right));
+			if (g.tag != null) tagW = Math.max(tagW, mCcmSmall.measureText(g.tag) + 6 * d);
+		}
+		float dotW = 9 * d;
+		float x0 = pad;
+		float xLabel = x0 + dotW;
+		float xTag = xLabel + labelW + 4 * d;
+		float xBar = xTag + (tagW > 0 ? tagW + 4 * d : 0);
+		float xRight = xBar + barW + 5 * d;
+		float w = xRight + rightW + pad;
+		float h = rowH * gauges.size() + pad * 2;
+		// 背景（角丸の半透明）
+		mCcmFill.setStyle(Paint.Style.FILL);
+		mCcmFill.setShader(null);
+		mCcmFill.setColor(0x99000000);
+		mCcmRect.set(0, 0, w, h);
+		canvas.drawRoundRect(mCcmRect, 6 * d, 6 * d, mCcmFill);
+		Paint.FontMetrics fm = mCcmText.getFontMetrics();
+		Paint.FontMetrics sm = mCcmSmall.getFontMetrics();
+		long now = SystemClock.uptimeMillis();
+		boolean flowing = false;
+		float y = pad;
+		for (CcmGauge g : gauges) {
+			float cyRow = y + rowH / 2;
+			// 今のページの状態の丸
+			if (g.dot != 0) {
+				mCcmFill.setColor(g.dot);
+				canvas.drawCircle(x0 + 3 * d, cyRow, 3 * d, mCcmFill);
+			}
+			// 名前
+			mCcmText.setColor(g.bad ? 0xFFFF6E6E : Color.WHITE);
+			canvas.drawText(g.label, xLabel, cyRow - (fm.ascent + fm.descent) / 2, mCcmText);
+			// 札（GPU・CPU など）
+			if (g.tag != null) {
+				boolean gpu = !"CPU".equals(g.tag);
+				mCcmFill.setColor(gpu ? 0xFF2E7D32 : 0xFF616161);
+				mCcmRect.set(xTag, cyRow - 6 * d, xTag + tagW, cyRow + 6 * d);
+				canvas.drawRoundRect(mCcmRect, 3 * d, 3 * d, mCcmFill);
+				mCcmSmall.setColor(Color.WHITE);
+				float tw = mCcmSmall.measureText(g.tag);
+				canvas.drawText(g.tag, xTag + (tagW - tw) / 2, cyRow - (sm.ascent + sm.descent) / 2, mCcmSmall);
+			}
+			// 帯の下地
+			mCcmRect.set(xBar, cyRow - barH / 2, xBar + barW, cyRow + barH / 2);
+			mCcmFill.setColor(0x55FFFFFF);
+			canvas.drawRoundRect(mCcmRect, barH / 2, barH / 2, mCcmFill);
+			if (g.bad) {
+				mCcmFill.setColor(0xFFE53935);
+				canvas.drawRoundRect(mCcmRect, barH / 2, barH / 2, mCcmFill);
+			}
+			else if (g.frac < 0) {
+				// 量の分からない処理中: 帯の中を流れる
+				flowing = true;
+				float seg = barW * 0.35f;
+				float t = (now % 1600) / 1600f;
+				float sx = xBar - seg + (barW + seg) * t;
+				float l = Math.max(xBar, sx), r = Math.min(xBar + barW, sx + seg);
+				if (r > l) {
+					mCcmRect.set(l, cyRow - barH / 2, r, cyRow + barH / 2);
+					mCcmFill.setColor(ccmGaugeColor(g.kind, t));
+					canvas.drawRoundRect(mCcmRect, barH / 2, barH / 2, mCcmFill);
+				}
+			}
+			else if (g.frac > 0) {
+				float fw = Math.max(barH, barW * Math.min(1f, g.frac));
+				mCcmRect.set(xBar, cyRow - barH / 2, xBar + fw, cyRow + barH / 2);
+				mCcmFill.setShader(new android.graphics.LinearGradient(xBar, 0, xBar + barW, 0,
+						g.kind == CcmGauge.KIND_BATCH
+								? new int[]{ccmGaugeColor(g.kind, 0f), ccmGaugeColor(g.kind, 0.33f), ccmGaugeColor(g.kind, 0.66f), ccmGaugeColor(g.kind, 1f)}
+								: new int[]{ccmGaugeColor(g.kind, 0f), ccmGaugeColor(g.kind, 1f)},
+						null, android.graphics.Shader.TileMode.CLAMP));
+				canvas.drawRoundRect(mCcmRect, barH / 2, barH / 2, mCcmFill);
+				mCcmFill.setShader(null);
+			}
+			// 右の数字
+			if (g.right != null && !g.right.isEmpty()) {
+				mCcmText.setColor(0xDDFFFFFF);
+				canvas.drawText(g.right, xRight, cyRow - (fm.ascent + fm.descent) / 2, mCcmText);
+			}
+			y += rowH;
+		}
+		// エラーがあれば右上に赤い「!」（中身はログ画面）
+		if (mCcmGaugeErr) {
+			float r = 6 * d;
+			mCcmFill.setColor(0xFFE53935);
+			canvas.drawCircle(w - r * 0.6f, r * 0.6f + 1 * d, r, mCcmFill);
+			mCcmText.setColor(Color.WHITE);
+			float tw = mCcmText.measureText("!");
+			canvas.drawText("!", w - r * 0.6f - tw / 2, r * 0.6f + 1 * d - (fm.ascent + fm.descent) / 2, mCcmText);
+		}
+		removeCallbacks(mCcmFlow);
+		if (flowing) {
+			postDelayed(mCcmFlow, 200);	// 着色の邪魔をしないよう粗めに
+		}
+	}
+
+	/** 表示中のページを、着色と動きごと6秒録画する。始められなければ false。 */
+	public boolean ccmStartGif(CcmGifListener listener) {
+		if (mGifListener != null || !src.comitton.jni.CallCcmLibrary.motionOn() || mImage[0] == null) {
+			return false;
+		}
+		if (!src.comitton.jni.CallCcmLibrary.gifBegin()) {
+			return false;
+		}
+		mGifListener = listener;
+		mGifEnd = -1;
+		mGifPage0 = mImage[0] != null ? mImage[0].Page * 4 + mImage[0].HalfMode : -1;
+		mGifPage1 = mImage[1] != null ? mImage[1].Page * 4 + mImage[1].HalfMode : -1;
+		mCcmMotionPage0 = Integer.MIN_VALUE;	// 動きを頭から
+		updateNotify();
+		return true;
+	}
+
+	public boolean ccmGifRecording() {
+		return mGifListener != null;
+	}
+
+	private void ccmGifStop(boolean ok, String why) {
+		CcmGifListener l = mGifListener;
+		mGifListener = null;
+		mGifEnd = -1;
+		if (!ok) {
+			src.comitton.jni.CallCcmLibrary.gifCancel();
+		}
+		if (l != null) {
+			post(() -> l.onGifRecorded(ok, why));
+		}
+	}
+
+	/** 表示中の2ページ分の動きを mCanvasBitmap に描く。動いていれば次の描き直しを予約する。 */
+	private void ccmMotionFrame(boolean pseLand, int cy, float effectRate, int pinchsel, int drawLeft, int drawTop,
+								int drawWidthSum, int drawWidth0, int drawHeight0, int drawHeight1, boolean reuse) {
+		if (!src.comitton.jni.CallCcmLibrary.motionOn()) {
+			if (mGifListener != null) ccmGifStop(false, "動きがオフになった");
+			return;
+		}
+		int p0 = mImage[0] != null ? mImage[0].Page * 4 + mImage[0].HalfMode : -1;
+		int p1 = mImage[1] != null ? mImage[1].Page * 4 + mImage[1].HalfMode : -1;
+		long now = SystemClock.uptimeMillis();
+		if (mGifListener != null && (p0 != mGifPage0 || p1 != mGifPage1)) {
+			ccmGifStop(false, "ページが変わった");
+		}
+		if (p0 != mCcmMotionPage0 || p1 != mCcmMotionPage1) {
+			// ページが変わったら頭から
+			mCcmMotionPage0 = p0;
+			mCcmMotionPage1 = p1;
+			mCcmMotionStart = now;
+		}
+		// ページめくり中・拡大操作中・前後ページへのスクロール中は動かさない
+		if (effectRate != 0.0f || pinchsel != 0 || mOverScrollX != 0) {
+			if (mGifListener != null) ccmGifStop(false, "ページを動かした");
+			removeCallbacks(mCcmMotionTick);
+			if (pinchsel != 0) {
+				return;
+			}
+			postDelayed(mCcmMotionTick, CCM_POLL_MS);
+			return;
+		}
+		long t = now - mCcmMotionStart;
+		int best = src.comitton.jni.CallCcmLibrary.MOTION_NONE;
+		long mt0 = System.nanoTime();
+		// 書いた位置はページを書くとき（上の ImageDraw）と同じ。縦持ちではページが右へ90度回って書かれている
+		if (mImage[1] != null) {
+			int dl = !pseLand ? drawLeft : cy - drawTop - drawHeight1;
+			int dt = !pseLand ? drawTop : drawLeft;
+			int r = src.comitton.jni.CallCcmLibrary.motionDraw(mCanvasBitmap, mImage[1].Page, mImage[1].HalfMode,
+					dl, dt, mImage[1].SclWidth, mImage[1].SclHeight, pseLand, t, reuse);
+			best = Math.max(best, r);
+		}
+		if (mImage[0] != null) {
+			int dl = !pseLand ? drawLeft + drawWidthSum - drawWidth0 : cy - drawTop - drawHeight0;
+			int dt = !pseLand ? drawTop : drawLeft + drawWidthSum - drawWidth0;
+			int r = src.comitton.jni.CallCcmLibrary.motionDraw(mCanvasBitmap, mImage[0].Page, mImage[0].HalfMode,
+					dl, dt, mImage[0].SclWidth, mImage[0].SclHeight, pseLand, t, reuse);
+			best = Math.max(best, r);
+		}
+		mCcmMotionNs = System.nanoTime() - mt0;
+		mCcmMotionMoved = best >= src.comitton.jni.CallCcmLibrary.MOTION_IDLE;
+		removeCallbacks(mCcmMotionTick);
+		if (mGifListener != null) {
+			// 録画中: 描いたページの範囲を1コマ足す（縦持ちではページが右へ90度回って書かれている）
+			if (mGifEnd < 0) {
+				mGifEnd = now + CCM_GIF_MS;
+				mGifNext = now;
+			}
+			if (now >= mGifNext) {
+				int h = Math.max(mImage[0] != null ? drawHeight0 : 0, mImage[1] != null ? drawHeight1 : 0);
+				int x, y, w, hh;
+				if (!pseLand) {
+					x = drawLeft;
+					y = drawTop;
+					w = drawWidthSum;
+					hh = h;
+				} else {
+					x = cy - drawTop - h;
+					y = drawLeft;
+					w = h;
+					hh = drawWidthSum;
+				}
+				int n = src.comitton.jni.CallCcmLibrary.gifAdd(mCanvasBitmap, x, y, w, hh, pseLand, now);
+				if (n < 0) {
+					ccmGifStop(false, "表示の大きさが変わった");
+				}
+				mGifNext = Math.max(mGifNext + CCM_GIF_STEP, now + CCM_GIF_STEP / 2);
+			}
+			if (mGifListener != null && now >= mGifEnd) {
+				ccmGifStop(true, null);
+			}
+			if (mGifListener != null) {
+				postDelayed(mCcmMotionTick, Math.max(10, Math.min(CCM_FRAME_MS, mGifNext - now)));
+				return;
+			}
+		}
+		if (best >= src.comitton.jni.CallCcmLibrary.MOTION_IDLE) {
+			postDelayed(mCcmMotionTick, CCM_FRAME_MS);
+		}
+		else if (best == src.comitton.jni.CallCcmLibrary.MOTION_PENDING
+				|| (best == src.comitton.jni.CallCcmLibrary.MOTION_NONE && t < 120000)) {
+			// 解析待ち（または着色前でまだ渡っていない）: 結果が出たら動き出すように見に行く（最大2分）
+			postDelayed(mCcmMotionTick, CCM_POLL_MS);
+		}
+	}
+
+	// ------------------------------------------------------------ アニメGIFの表示（ComiColorMate）
+	// 元の ComittoNxX はGIFを1コマ目の静止画として表示する。アニメGIFのページだけ、
+	// ファイルを裏で読んで android.graphics.Movie で今のコマをページの位置に上書きする。
+	private static final long CCM_ANIMGIF_FRAME_MS = 40;
+	private static final int CCM_ANIMGIF_MAX_BYTES = 48 * 1024 * 1024;
+	private final android.util.SparseArray<android.graphics.Movie> mAnimGifMovies = new android.util.SparseArray<>();
+	private final java.util.HashSet<Integer> mAnimGifTried = new java.util.HashSet<>();
+	private ImageManager mAnimGifMgr = null;
+	private int mAnimGifPage0 = Integer.MIN_VALUE;
+	private int mAnimGifPage1 = Integer.MIN_VALUE;
+	private long mAnimGifStart = 0;
+	private final Runnable mAnimGifTick = this::updateNotify;
+
+	private static boolean ccmIsGifName(String name) {
+		return name != null && name.toLowerCase(java.util.Locale.ROOT).endsWith(".gif");
+	}
+
+	/** そのページのGIFを読んで、2コマ以上なら覚える。読むのは裏のスレッドで1回だけ。 */
+	private android.graphics.Movie ccmAnimGifMovie(final int page) {
+		ImageManager mgr = mImageManager;
+		if (mgr == null) return null;
+		if (mAnimGifMgr != mgr) {
+			// 別の本になった
+			mAnimGifMgr = mgr;
+			mAnimGifMovies.clear();
+			mAnimGifTried.clear();
+		}
+		android.graphics.Movie m = mAnimGifMovies.get(page);
+		if (m != null || mAnimGifTried.contains(page)) return m;
+		src.comitton.fileview.data.FileListItem[] list = mgr.getList();
+		if (list == null || page < 0 || page >= list.length || list[page] == null || !ccmIsGifName(list[page].name)) {
+			mAnimGifTried.add(page);
+			return null;
+		}
+		mAnimGifTried.add(page);
+		final ImageManager fmgr = mgr;
+		new Thread(() -> {
+			android.graphics.Movie mv = null;
+			try {
+				byte[] b = fmgr.ccmGifBytes(page, CCM_ANIMGIF_MAX_BYTES);
+				if (b != null) {
+					mv = android.graphics.Movie.decodeByteArray(b, 0, b.length);
+					if (mv != null && (mv.duration() <= 0 || mv.width() <= 0 || mv.height() <= 0)) {
+						mv = null;	// 1コマだけ
+					}
+				}
+			} catch (Throwable e) {
+				mv = null;
+			}
+			final android.graphics.Movie res = mv;
+			post(() -> {
+				if (mAnimGifMgr == fmgr && res != null) {
+					mAnimGifMovies.put(page, res);
+					src.comitton.jni.CallCcmLibrary.log(src.comitton.jni.CallCcmLibrary.LOG_INFO,
+							"アニメGIF page=" + page + " " + res.width() + "x" + res.height() + " " + res.duration() + "ms");
+					updateNotify();
+				}
+			});
+		}, "ccm-animgif").start();
+		return null;
+	}
+
+	private void ccmAnimGifFrame(boolean pseLand, int cy, float effectRate, int pinchsel, int drawLeft, int drawTop,
+								 int drawWidthSum, int drawWidth0, int drawHeight0, int drawHeight1) {
+		removeCallbacks(mAnimGifTick);
+		mCcmAnimGifDrew = false;
+		if (mCanvasBitmap == null) return;
+		int p0 = mImage[0] != null ? mImage[0].Page * 4 + mImage[0].HalfMode : -1;
+		int p1 = mImage[1] != null ? mImage[1].Page * 4 + mImage[1].HalfMode : -1;
+		long now = SystemClock.uptimeMillis();
+		if (p0 != mAnimGifPage0 || p1 != mAnimGifPage1) {
+			mAnimGifPage0 = p0;
+			mAnimGifPage1 = p1;
+			mAnimGifStart = now;
+		}
+		boolean any = false;
+		for (int i = 0; i < 2; i++) {
+			ImageData img = mImage[i];
+			if (img == null || img.HalfMode != ImageData.HALF_NONE || img.SclWidth <= 0 || img.SclHeight <= 0) continue;
+			android.graphics.Movie mv = ccmAnimGifMovie(img.Page);
+			if (mv == null) continue;
+			// 回転した画像などで大きさが合わないときは触らない
+			if (img.Width > 0 && img.Height > 0 && (mv.width() != img.Width || mv.height() != img.Height)) continue;
+			int srcW = mv.width() - img.CutLeft - img.CutRight;
+			int srcH = mv.height() - img.CutTop - img.CutBottom;
+			if (srcW <= 0 || srcH <= 0) continue;
+			int dl, dt;
+			if (i == 1) {
+				dl = !pseLand ? drawLeft : cy - drawTop - drawHeight1;
+				dt = !pseLand ? drawTop : drawLeft;
+			} else {
+				dl = !pseLand ? drawLeft + drawWidthSum - drawWidth0 : cy - drawTop - drawHeight0;
+				dt = !pseLand ? drawTop : drawLeft + drawWidthSum - drawWidth0;
+			}
+			int dur = mv.duration();
+			mv.setTime((int) ((now - mAnimGifStart) % dur));
+			Canvas c = new Canvas(mCanvasBitmap);
+			if (!pseLand) {
+				c.translate(dl, dt);
+			} else {
+				// 縦持ちではページが右へ90度回って書かれている
+				c.translate(dl + img.SclHeight, dt);
+				c.rotate(90);
+			}
+			c.clipRect(0, 0, img.SclWidth, img.SclHeight);
+			c.scale(img.SclWidth / (float) srcW, img.SclHeight / (float) srcH);
+			c.translate(-img.CutLeft, -img.CutTop);
+			mv.draw(c, 0, 0);
+			any = true;
+			mCcmAnimGifDrew = true;
+		}
+		if (any) {
+			// ページめくり中・拡大操作中は止めておき、終わったら続きから
+			postDelayed(mAnimGifTick, (effectRate != 0.0f || pinchsel != 0 || mOverScrollX != 0) ? CCM_POLL_MS : CCM_ANIMGIF_FRAME_MS);
+		}
+	}
+
 	public void setImageBitmap(ImageData[] bm) {
 		if (bm != null) {
 			mImage[0] = bm[0];
@@ -1147,6 +1671,7 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 
 		for (int retry = 0 ; retry < 3 ; retry ++) {
 			try {
+				mCcmBmpValid = false;
 				mCanvasBitmap = Bitmap.createBitmap(w, h, Config.ARGB_8888);
 			}
 			catch (OutOfMemoryError e) {
@@ -1937,6 +2462,7 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 
 	// ルーペ用のビットマップを作成
 	public void drawZoomArea(Canvas canvas, Rect rcDraw, int tch_x, int tch_y){
+		mCcmBmpValid = false;
 		// 拡大対象位置
 		double src_cx;	// 元画像でのサイズ
 		double src_cy;
@@ -2327,6 +2853,7 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 
 	// ズーム用のビットマップを作成
 	public void drawScaling(Canvas canvas, Rect rcDraw, int tch_x, int tch_y, int pinchsel2, boolean pseLand){
+		mCcmBmpValid = false;
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 
 		// 拡大対象位置

@@ -82,6 +82,7 @@ public class ToolbarEditDialog extends ImmersiveDialog implements OnClickListene
 					R.drawable.toolbar_search,
 					R.drawable.share,
 					R.drawable.rotate,
+					R.drawable.ccm_color,
 					R.drawable.rotate_image,
 					R.drawable.select_thumb,
 					R.drawable.trimming_thumb,
@@ -114,6 +115,7 @@ public class ToolbarEditDialog extends ImmersiveDialog implements OnClickListene
 			DEF.TOOLBAR_SEARCH,
 			DEF.TOOLBAR_SHARE,
 			DEF.TOOLBAR_ROTATE,
+			DEF.TOOLBAR_CCM_COLOR,
 			DEF.TOOLBAR_ROTATE_IMAGE,
 			DEF.TOOLBAR_SELECT_THUMB,
 			DEF.TOOLBAR_TRIM_THUMB,
@@ -146,6 +148,7 @@ public class ToolbarEditDialog extends ImmersiveDialog implements OnClickListene
 			false,			// 検索文字列設定(テキストビュワーのみ)
 			false,			// 共有(イメージビュワーのみ)
 			false,			// 画面方向切り替え(イメージビュワーのみ)
+			true,			// ComiColorMate: AI着色・動き(イメージビュワーのみ)
 			false,	// 画像の回転(イメージビュワーのみ)
 			false,		// サムネイルに設定(イメージビュワーのみ)
 			false,		// 範囲選択してサムネイルに設定(イメージビュワーのみ)
@@ -178,6 +181,7 @@ public class ToolbarEditDialog extends ImmersiveDialog implements OnClickListene
 					R.string.ToolbarSearch,			// 検索文字列設定(テキストビュワーのみ)
 					R.string.ToolbarShare,			// 共有(イメージビュワーのみ)
 					R.string.ToolbarRotate,			// 画面方向切り替え(イメージビュワーのみ)
+					R.string.ToolbarCcmColor,		// ComiColorMate: AI着色・動き(イメージビュワーのみ)
 					R.string.ToolbarRotateImage,	// 画像の回転(イメージビュワーのみ)
 					R.string.ToolbarSelectThum,		// サムネイルに設定(イメージビュワーのみ)
 					R.string.ToolbarTrimThumb,		// 範囲選択してサムネイルに設定(イメージビュワーのみ)

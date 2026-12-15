@@ -27,6 +27,7 @@ set(
   comitton/ImageSharpen.cpp
   comitton/ImageInvert.cpp
   comitton/ImageGray.cpp
+  comitton/ImageColorize.cpp
   comitton/ImageHalf.cpp
   comitton/callImage.cpp
   comitton/TextCommon.cpp
@@ -55,4 +56,4 @@ target_sources(comitton PRIVATE comitton/ImageJXL.cpp)
 
 # 生成処理
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(comitton android jnigraphics log)
+target_link_libraries(comitton android jnigraphics log dl)

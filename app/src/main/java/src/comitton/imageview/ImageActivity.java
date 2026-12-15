@@ -11,6 +11,7 @@ import src.comitton.common.Logcat;
 import src.comitton.cropimageview.CropImageActivity;
 import src.comitton.helpview.HelpActivity;
 import src.comitton.common.DEF;
+import src.comitton.jni.CallCcmLibrary;
 import src.comitton.config.SetCacheActivity;
 import src.comitton.config.SetCommonActivity;
 import src.comitton.config.SetConfigActivity;
@@ -77,6 +78,8 @@ import android.view.View.OnTouchListener;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.TextView;
+import android.view.Gravity;
 import android.widget.Toast;
 
 import src.comitton.common.ImageAccess;
@@ -318,6 +321,25 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 	private boolean mTapScrl = false;
 	private boolean mInvert;
 	private boolean mGray;
+	private boolean mColoring;	// ComiColorMate AI着色（既定オン、オン・オフは保存）
+	private boolean mMotion;	// ComiColorMate 動き（着色とは別に切り替える。既定オン）
+	private Thread mCcmCoverProbe;
+	/** ComiColorMate: フォルダまるごと先読みの1冊として開いた（しおり・履歴・続きから は変えない） */
+	private boolean mCcmBatch;
+	/** まるごと先読み: この本が済んだので次の本へ */
+	private boolean mCcmBatchNext;
+	private int mCcmBatchLastDone = -1;
+	private long mCcmBatchLastChange = 0;
+	private final Runnable mCcmTick = new Runnable() {
+		@Override
+		public void run() {
+			updateCcmInfo();
+			ccmBatchCheck();
+			if (mHandler != null) {
+				mHandler.postDelayed(this, 1000);
+			}
+		}
+	};
 	private boolean mMoire;
 	private boolean mTopSingle;
 	private boolean mSavePage;
@@ -505,6 +527,10 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.i(logLevel, "開始します.");
 
+		// ComiColorMate: 着色コアにモデルフォルダを教える（読み込みは最初の着色時）
+		CallCcmLibrary.init(this);
+		CallCcmLibrary.startDiagnostics(this);
+
 		// 起動処理失敗回数をリセット
 		mSharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
 		SharedPreferences.Editor ed = mSharedPreferences.edit();
@@ -541,6 +567,8 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 		mSDensity = getResources().getDisplayMetrics().scaledDensity;
 		RANGE_FLICK = (int) (50 * mSDensity);
 
+		// ComiColorMate: 回転などで作り直すとき、メニューを戻せずに落ちないように
+		src.comitton.dialog.CcmFragmentGuard.install(this);
 		super.onCreate(savedInstanceState);
 
 		// タイトル非表示
@@ -569,6 +597,12 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 		mGuideView = new GuideView(this);
 		FrameLayout layout = new FrameLayout(this);
 		layout.addView(mImageView);
+		// ComiColorMate: AI着色と動きのオン・オフ（別々、どちらも既定オン）。着色時間などは左上に、
+		// ページの上・メニューの下に描く（タップは拾わない。詳しいログはメニューの「AI着色・動きのログ」）
+		mColoring = CallCcmLibrary.coloringPref(this);
+		mMotion = CallCcmLibrary.motionPref(this);
+		ccmCheckLastSession();
+		CallCcmLibrary.setCcmOn(this, mColoring, mMotion);
 		setContentView(layout);
 
 		mImageView.setFocusable(true);
@@ -600,6 +634,12 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 		mPass = intent.getStringExtra("Pass");				// SMB認証用
 		mFileName = intent.getStringExtra("File");			// ZIP指定時
 		mImageName = intent.getStringExtra("Image"); 			// 画像直接指定時はファイル/ExpandActivityから開いた時はZIP内部のファイル
+		mCcmBatch = intent.getBooleanExtra("CcmBatch", false);
+		if (mCcmBatch) {
+			// まるごと先読み中は画面を消さない
+			getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+			mCcmBatchLastChange = android.os.SystemClock.uptimeMillis();
+		}
 
 		// intentからページ番号を取り出すとバグが発生するため保存しない
 		// 画像ファイル名からページ番号を決めることもしない
@@ -684,6 +724,12 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 		if (mNoiseSwitch != null) {
 			mNoiseSwitch.recordPause(true);
 		}
+		if (mHandler != null) {
+			mHandler.removeCallbacks(mCcmTick);
+		}
+		// ここまで落ちずに来たので、落ちた印と回数を消す
+		ccmMarkSession(false);
+		CallCcmLibrary.prefs(this).edit().putInt("crashes", 0).apply();
 		Logcat.v(logLevel, "終了します.");
 	}
 
@@ -714,6 +760,7 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 		super.onDestroy();
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.i(logLevel, "開始します.");
+		CallCcmLibrary.stopDiagnostics();
 
 		if (mNoiseSwitch != null) {
 			mNoiseSwitch.recordStop();
@@ -774,6 +821,11 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 		if (mNoiseSwitch != null) {
 			mNoiseSwitch.recordPause(false);
 		}
+		if (mHandler != null && (mColoring || mMotion || mCcmBatch)) {
+			ccmMarkSession(true);
+			mHandler.removeCallbacks(mCcmTick);
+			mHandler.post(mCcmTick);
+		}
 		if (mImageView != null) {
 			mImageView.update(true);
 		}
@@ -806,6 +858,7 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 
 			// ファイルリストの読み込み
 			mImageMgr = new ImageManager(this.mActivity, mUriPath, mFileName, mUser, mPass, mFileSort, handler, mHidden, ImageManager.OPENMODE_VIEW, mMaxThread);
+			mImageMgr.setCcmBatch(mCcmBatch);
 			Logcat.v(logLevel, "メモリ利用状況.\n" + DEF.getMemoryString(mActivity));
 			setMgrConfig(true);
 			mImageMgr.LoadImageList(mMemSize, mMemNext, mMemPrev);
@@ -833,9 +886,18 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 		}
 	}
 
+	// ComiColorMate: 触っている間は新しい GPU 推論を始めない（描画と GPU を取り合って画面が止まるのを防ぐ）
+	@Override
+	public boolean dispatchTouchEvent(MotionEvent ev) {
+		src.comitton.jni.CcmLiteRt.uiBusy(800);
+		return super.dispatchTouchEvent(ev);
+	}
+
 	@Override
 	public void onWindowFocusChanged(boolean hasFocus) {
 		super.onWindowFocusChanged(hasFocus);
+		// ComiColorMate: メニューの開け閉め（ここで focus が変わる）の前後も GPU 推論を少し待つ
+		src.comitton.jni.CcmLiteRt.uiBusy(1500);
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します.");
 
@@ -1323,6 +1385,13 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 				Toast.makeText(this, (String) msg.obj, Toast.LENGTH_SHORT).show();
 				return true;
 
+			case DEF.HMSG_CCM_COLORED:
+				// ComiColorMate: 裏で着色が済んだ。表示中のページなら描き直す（読み込み中は次の表示で反映される）
+				if (mColoring && !mBitmapLoading && mImageView != null && isCcmShown(msg.arg1)) {
+					mImageView.updateNotify();
+				}
+				return true;
+
 			case DEF.HMSG_CACHE:
 				// アクセス状態表示フラグ
 				if (mAccessLamp) {
@@ -1424,6 +1493,7 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 
 				mThumID = System.currentTimeMillis();
 				mPageBack = false;
+				ccmStartBook();
 				setBitmapImage();
 				break;
 		}
@@ -1802,6 +1872,689 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 		setBitmapImage();
 	}
 
+	/** 細かい状況の文（ログ画面の頭に出す）。画面にはゲージだけ出す */
+	private volatile String mCcmInfoDetail = "";
+	private String mCcmErrSeen;
+	private long mCcmErrAt;
+
+	/** 着色・動き・まるごと先読みの進み具合をゲージで出す（1秒ごと）。細かい文はログ画面へ。UIスレッドから呼ぶ。 */
+	private void updateCcmInfo() {
+		if (mImageView == null) {
+			return;
+		}
+		if (!mColoring && !mMotion) {
+			mImageView.setCcmGauges(null, false);
+			mCcmInfoDetail = "";
+			return;
+		}
+		// 細かい文（ログ画面用）
+		String text = CallCcmLibrary.stats();
+		int[] pr = null;
+		if (mCcmBatch && mImageMgr != null) {
+			pr = mImageMgr.ccmBatchProgress();
+			int mp = CallCcmLibrary.motionPending();
+			text = ccmT("まるごと先読み ", "Prefetching folder ", "整个文件夹预读 ")
+					+ src.comitton.fileview.CcmBatch.position()
+					+ ccmT("冊目・", " book, ", "本・") + pr[0] + "/" + pr[1] + ccmT("ページ", " pages", "页")
+					+ (mp > 0 ? ccmT("・動きの解析待ち", ", motion queue ", "・动作待解析") + mp : "")
+					+ ccmT("（戻るで止める）", " (Back to stop)", "（按返回停止）") + "\n" + text;
+		}
+		String ahead = mColoring && mImageMgr != null ? mImageMgr.ccmPrefetchSummary(w -> ccmT(w[0], w[1], w[2])) : null;
+		if (ahead != null) {
+			text += "\n" + ahead;
+		}
+		String err = CallCcmLibrary.lastError();
+		boolean hasErr = err != null && !err.isEmpty();
+		if (hasErr) {
+			text += "\n" + ccmT("直近のエラー: ", "Last error: ", "最近的错误: ") + err;
+			// v0.4.1: 赤い！は出てから3分で消す（ログの「直近のエラー」には残す）。ずっと出ていると気になるだけなので
+			if (!err.equals(mCcmErrSeen)) {
+				mCcmErrSeen = err;
+				mCcmErrAt = android.os.SystemClock.elapsedRealtime();
+			}
+			hasErr = android.os.SystemClock.elapsedRealtime() - mCcmErrAt < 180_000;
+		}
+		// v0.4.1: 着色の GPU を試しているあいだ（P11 では1〜3分）は、その間 CPU で塗っていることを出す
+		boolean gpuPending = mColoring && CallCcmLibrary.colorGpuPending(this);
+		if (gpuPending) {
+			text = ccmT("着色: GPUで動くか試し中（1〜3分）。そのあいだはCPUで塗ります",
+					"Coloring: testing the GPU (1-3 min); the CPU colors meanwhile",
+					"上色: 正在测试GPU（1〜3分钟），期间用CPU上色") + "\n" + text;
+		}
+		mCcmInfoDetail = text;
+
+		// ゲージ
+		java.util.ArrayList<CcmGauge> gs = new java.util.ArrayList<>();
+		int[] g = CallCcmLibrary.gauge();
+		final int dotWait = 0xFFFFC107, dotHalf = 0xFF8BC34A, dotDone = 0xFF4CAF50, dotIdle = 0xFF9E9E9E;
+		if (mColoring) {
+			int prep = CallCcmLibrary.prepareState();
+			int state = prep == 1 ? 1 : prep == 2 ? 4 : g != null ? g[0] : 1;
+			String tag = g == null ? null : g[2] == 3 ? "GPU" : g[2] == 2 ? "NNAPI" : g[2] == 1 ? "XNN" : "CPU";
+			if (gpuPending && !"GPU".equals(tag)) tag = ccmT("GPU準備中", "GPU soon", "GPU准备中");
+			String label = ccmT("着色", "Color", "上色");
+			int[] pc = mImageMgr != null ? mImageMgr.ccmPrefetchCounts() : null;
+			if (state == 4 && !CallCcmLibrary.coloringModelReady(this)) {
+				// v0.4.1: モデルをまだダウンロードしていない（メニューのAIタブから入れる）
+				gs.add(new CcmGauge(CcmGauge.KIND_COLOR, label, 1f, ccmT("モデルなし", "no model", "无模型"), null, 0, true));
+			}
+			else if (state == 4) {
+				gs.add(new CcmGauge(CcmGauge.KIND_COLOR, label, 1f, ccmT("失敗", "failed", "失败"), null, 0, true));
+			}
+			else if (state <= 1) {
+				gs.add(new CcmGauge(CcmGauge.KIND_COLOR, label, -1f, ccmT("準備中", "loading", "准备中"), null, 0, false));
+			}
+			else if (mImageMgr != null && mImageMgr.ccmPageSkipped(mCurrentPage)) {
+				// 元からカラーのページは塗らない（動きの解析はする）
+				gs.add(new CcmGauge(CcmGauge.KIND_COLOR, label, 1f, ccmT("カラーなので塗らない", "already in color", "原本为彩色，不上色"),
+						null, dotDone, false));
+			}
+			else if (pc != null && pc[1] > 0) {
+				int total = Math.min(pc[1], Math.max(pc[2], 1));
+				gs.add(new CcmGauge(CcmGauge.KIND_COLOR, label, Math.min(1f, pc[0] / (float) total),
+						pc[0] + "/" + pc[1] + "p", tag, state == 3 ? dotWait : dotDone, false));
+			}
+			else {
+				String last = g != null && g[1] > 0 ? String.format(java.util.Locale.ROOT, "%.1f%s", g[1] / 1000f, ccmT("秒", "s", "秒")) : "";
+				gs.add(new CcmGauge(CcmGauge.KIND_COLOR, label, state == 3 ? -1f : 1f, last, tag, state == 3 ? dotWait : dotDone, false));
+			}
+		}
+		if (mMotion && g != null && g[3] != 0) {
+			int done = g[4], wait = g[5];
+			int[] dots = {dotIdle, dotWait, dotHalf, dotDone};
+			String tag = g[7] == 1 ? "GPU" : "CPU";
+			float frac = done + wait > 0 ? done / (float) (done + wait) : 0f;
+			gs.add(new CcmGauge(CcmGauge.KIND_MOTION, ccmT("動き", "Motion", "动作"), frac,
+					done + "/" + (done + wait) + "p", tag, dots[Math.max(0, Math.min(3, g[6]))], g[3] == 2));
+		}
+		if (pr != null && pr[1] > 0) {
+			int total = pr[2] > 0 ? Math.min(pr[1], pr[2]) : pr[1];
+			gs.add(new CcmGauge(CcmGauge.KIND_BATCH, ccmT("先読み", "Prefetch", "预读"), Math.min(1f, pr[0] / (float) total),
+					src.comitton.fileview.CcmBatch.position() + ccmT("冊目 ", " book ", "本 ") + pr[0] + "/" + pr[1], null, 0, false));
+		}
+		mImageView.setCcmGauges(gs, hasErr);
+	}
+
+	/**
+	 * まるごと先読み: 全ページの着色が済み（または保存の上限）、動きの解析待ちも無くなったら次の本へ。
+	 * 90秒進まず動きの待ちも無いときも、その本は済みとして次へ（読めないページなどで止まらないように）。
+	 */
+	private void ccmBatchCheck() {
+		if (!mCcmBatch || mFinishActivity || mImageMgr == null || mListLoading) {
+			return;
+		}
+		if (!mColoring) {
+			CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, "まるごと先読み: AI着色がオフなので止める");
+			Toast.makeText(this, ccmT("AI着色がオフなので、まるごと先読みを止めました", "AI coloring is off, so folder prefetch stopped", "AI上色已关闭，已停止整个文件夹预读"), Toast.LENGTH_LONG).show();
+			mCcmBatchNext = false;
+			finishActivity(CloseDialog.CLICK_CLOSE, true, false);
+			return;
+		}
+		int[] pr = mImageMgr.ccmBatchProgress();
+		int done = pr[0], n = pr[1], limit = pr[2];
+		long now = android.os.SystemClock.uptimeMillis();
+		if (done != mCcmBatchLastDone) {
+			mCcmBatchLastDone = done;
+			mCcmBatchLastChange = now;
+		}
+		int mp = CallCcmLibrary.motionPending();
+		boolean motionIdle = mp <= 0;
+		boolean colored = n > 0 && (done >= n || (limit > 0 && done >= limit));
+		boolean stalled = n > 0 && now - mCcmBatchLastChange > 90000;
+		// 画像の無いフォルダ（ページ0）は少し待って飛ばす
+		boolean empty = n == 0 && mImageMgr.length() == 0 && now - mCcmBatchLastChange > 5000;
+		if (empty || (motionIdle && (colored || stalled))) {
+			CallCcmLibrary.log(CallCcmLibrary.LOG_INFO, "まるごと先読み: 本が済んだ " + done + "/" + n
+					+ (empty ? "（ページが無いので飛ばす）" : colored ? "" : "（90秒進まないので次へ）") + " " + mFileName);
+			mCcmBatchNext = true;
+			finishActivity(CloseDialog.CLICK_CLOSE, true, false);
+		}
+	}
+
+	/** 表示中のページか（着色が済んだ通知を受けたときに描き直すかどうか）。 */
+	private boolean isCcmShown(int page) {
+		for (ImageData img : mSourceImage) {
+			if (img != null && img.Page == page) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** 着色のログ（アプリ内ログ、前回までのUI停止・落ちた記録）を出す。 */
+	/**
+	 * AI着色の設定（速さを端末で比べる用）。実行方式・スレッド数・待ち方を変えるとモデルを読み直し、
+	 * 画面左上の平均は0から数え直す。塗り終えたページはそのまま。
+	 */
+	/** 端末の言語で 日本語 / 英語 / 中国語（簡体字）。 */
+	private static String ccmT(String ja, String en, String zh) {
+		return src.comitton.dialog.CcmMotionDialog.t(ja, en, zh);
+	}
+
+	private void showCcmSettings() {
+		final android.content.SharedPreferences sp = CallCcmLibrary.prefs(this);
+		final boolean xnn = CallCcmLibrary.useXnnpack(this);
+		final int accel = CallCcmLibrary.accel(this);
+		final int threadsPref = sp.getInt(CallCcmLibrary.KEY_THREADS, 0);
+		final boolean spin = CallCcmLibrary.spin(this);
+		final int ahead = CallCcmLibrary.aheadSetting();
+		final int cacheMb = CallCcmLibrary.cacheLimitMb(this);
+		final int usedMb = CallCcmLibrary.cacheUsedMb();
+		final int auto = CallCcmLibrary.autoThreads();
+		final String cpu = ccmT("CPUだけ（GPUを使わない）", "CPU only (no GPU)", "仅CPU（不使用GPU）");
+		final String autoLabel = ccmT("自動（", "Auto (", "自动（") + auto + ccmT("）", ")", "）");
+		final String[] spinLabels = {ccmT("休む（標準）", "Sleep (standard)", "休眠（标准）"),
+				ccmT("回し続ける（少し速いことがある。電池を使う）", "Keep spinning (sometimes a little faster, uses battery)", "持续运转（有时稍快，耗电）")};
+		String[] rows = {
+				ccmT("実行方式（着色と動き）", "Runtime (coloring and motion)", "运行方式（上色与动作）") + ": " + (accel == 2 ? ccmT("自動（GPU＋NNAPI・標準）", "Auto (GPU + NNAPI, standard)", "自动（GPU＋NNAPI・标准）") : xnn ? ccmT("自動（GPU＋XNNPACK）", "Auto (GPU + XNNPACK)", "自动（GPU＋XNNPACK）") : cpu)
+						+ (xnn ? "（" + CallCcmLibrary.xnnSummary(this) + "）" : ""),
+				ccmT("スレッド数", "Threads", "线程数") + ": " + (threadsPref <= 0 ? autoLabel : String.valueOf(threadsPref)),
+				ccmT("スレッドの待ち方", "Thread waiting", "线程等待方式") + ": " + (spin ? ccmT("回し続ける", "Keep spinning", "持续运转") : ccmT("休む", "Sleep", "休眠")),
+				ccmT("先読みして着色", "Color ahead", "预先上色") + ": " + (ahead == 0
+						? ccmT("本の全ページ", "every page of the book", "整本书") + (CallCcmLibrary.aheadAllLimitPages() > 0 ? "" : ccmT("（保存がオフなので近くだけ）", " (saving is off, so nearby pages only)", "（保存已关闭，仅附近页）"))
+						: ahead + ccmT("ページ", " pages", "页")),
+				ccmT("着色の保存", "Saved colors", "保存上色结果") + ": " + (cacheMb == 0 ? ccmT("しない", "off", "不保存") : cacheMb + ccmT("MBまで", " MB max", "MB以内"))
+						+ ccmT("（使用 ", " (used ", "（已用 ") + usedMb + ccmT("MB）", " MB)", "MB）"),
+				ccmT("保存を全部消す（着色・動き）…", "Delete all saved data (colors, motion)…", "删除全部保存（上色・动作）…"),
+				ccmT("GPU診断（押して送るだけ）…", "GPU check (press, then send)…", "GPU诊断（按下后发送）…"),
+				ccmT("ライセンス表記", "Licenses", "许可证"),
+		};
+		new android.app.AlertDialog.Builder(this)
+				.setCustomTitle(src.comitton.dialog.CcmUi.title(this, ccmT("AI着色の設定", "AI coloring settings", "AI上色设置")))
+				.setItems(rows, (d, which) -> {
+					switch (which) {
+						case 0:
+							ccmChoose(rows[0], new String[]{cpu, ccmT("自動（GPU＋XNNPACK）: 試しで通ったモデルは GPU、ほかは XNNPACK（CPUを速く使う）", "Auto (GPU + XNNPACK): GPU for models that pass the check, XNNPACK (faster CPU) for the rest", "自动（GPU＋XNNPACK）：通过测试的模型用GPU，其余用XNNPACK（更快地使用CPU）"),
+											ccmT("自動（GPU＋NNAPI・標準）: 試しで通ったモデルは GPU、ほかは NNAPI（GPU・AIチップ）。落ちるモデルは XNNPACK", "Auto (GPU + NNAPI, standard): GPU for models that pass the check, NNAPI (GPU / AI chip) for the rest; XNNPACK where they crash", "自动（GPU＋NNAPI，标准）：通过测试的模型用GPU，其余用NNAPI（GPU・AI芯片）；崩溃的模型用XNNPACK")}, accel,
+									i -> sp.edit().putString(CallCcmLibrary.KEY_EP, i == 2 ? "nnapi" : i == 1 ? "xnnpack" : "cpu").apply(), true);
+							break;
+						case 1: {
+							final int[] values = {0, 1, 2, 3, 4, 6, 8};
+							String[] labels = new String[values.length];
+							int sel = 0;
+							for (int i = 0; i < values.length; i++) {
+								labels[i] = values[i] == 0 ? autoLabel : String.valueOf(values[i]);
+								if (values[i] == Math.max(0, threadsPref)) sel = i;
+							}
+							ccmChoose(rows[1], labels, sel, i -> sp.edit().putInt(CallCcmLibrary.KEY_THREADS, values[i]).apply(), true);
+							break;
+						}
+						case 2:
+							ccmChoose(rows[2], spinLabels, spin ? 1 : 0,
+									i -> sp.edit().putBoolean(CallCcmLibrary.KEY_SPIN, i == 1).apply(), true);
+							break;
+						case 3: {
+							final int[] values = {0, 1, 2, 3, 5, 8};
+							String[] labels = new String[values.length];
+							int sel = 0;
+							for (int i = 0; i < values.length; i++) {
+								labels[i] = values[i] == 0 ? ccmT("開いている本の全ページ（標準。電池を使う）", "Every page of the open book (standard, uses battery)", "已打开的整本书（标准，耗电）")
+										: values[i] + ccmT("ページ", " pages", "页");
+								if (values[i] == ahead) sel = i;
+							}
+							ccmChoose(rows[3], labels, sel, i -> sp.edit().putInt(CallCcmLibrary.KEY_AHEAD, values[i]).apply(), false);
+							break;
+						}
+						case 4: {
+							final int[] values = {0, 256, 512, 1024, 2048};
+							String[] labels = {ccmT("しない", "Off", "不保存"), ccmT("256MBまで", "Up to 256 MB", "256MB以内"),
+									ccmT("512MBまで", "Up to 512 MB", "512MB以内"), ccmT("1GBまで（標準・約500ページ）", "Up to 1 GB (standard, about 500 pages)", "1GB以内（标准，约500页）"), ccmT("2GBまで（約1000ページ）", "Up to 2 GB (about 1000 pages)", "2GB以内（约1000页）")};
+							int sel = 3;
+							for (int i = 0; i < values.length; i++) {
+								if (values[i] == cacheMb) sel = i;
+							}
+							ccmChoose(rows[4], labels, sel, i -> sp.edit().putInt(CallCcmLibrary.KEY_CACHE_MB, values[i]).apply(), false);
+							break;
+						}
+						case 5:
+							ccmClearAll();
+							break;
+						case 6:
+							ccmGpuDiag();
+							break;
+						case 7:
+							src.comitton.dialog.CcmLicenseDialog.show(this);
+							break;
+					}
+				})
+				.setNegativeButton(ccmT("閉じる", "Close", "关闭"), null)
+				.show();
+	}
+
+	/**
+	 * AI着色と動きを切り替える（別々）。モデル読み込み・本の切替・表紙の学習はすべて裏で。
+	 * 表示中のページは白黒のまま出し、塗れたら差し替える。
+	 */
+	private void setCcm(boolean coloring, boolean motion) {
+		boolean wasColoring = mColoring;
+		boolean wasMotion = mMotion;
+		boolean wasOn = wasColoring || wasMotion;
+		mColoring = coloring;
+		mMotion = motion;
+		CallCcmLibrary.setCcmOn(this, coloring, motion);
+		if (coloring && !wasColoring) {
+			CallCcmLibrary.setBook(this, mFilePath);
+			CallCcmLibrary.preloadAsync();
+			startCcmCoverProbe();
+		}
+		else if (motion && !wasOn) {
+			CallCcmLibrary.setBook(this, mFilePath);
+		}
+		if (mImageMgr != null) {
+			mImageMgr.setCcm(coloring, motion);
+		}
+		if (wasColoring != coloring && (!coloring || wasOn)) {
+			// 着色済みの表示を白黒に戻す／動きだけだった表示を塗り直す
+			setImageConfig();
+			setBitmapImage();
+		}
+		if (coloring && !wasColoring) {
+			if (!CallCcmLibrary.coloringModelReady(this) && !src.comitton.jni.CcmModels.running()) {
+				// v0.4.1: モデルは後からダウンロード。まだ無ければその画面を出す
+				src.comitton.dialog.CcmAiDialogs.showDownload(this, null);
+			}
+			else {
+				Toast.makeText(this, CallCcmLibrary.status(), Toast.LENGTH_SHORT).show();
+			}
+		}
+		if (motion != wasMotion) {
+			Toast.makeText(this, motion ? ccmT("動き: オン", "Motion: on", "动作: 开") : ccmT("動き: オフ", "Motion: off", "动作: 关"), Toast.LENGTH_SHORT).show();
+			if (mImageView != null) {
+				mImageView.updateNotify();
+			}
+		}
+		ccmMarkSession(coloring || motion);
+		mHandler.removeCallbacks(mCcmTick);
+		mHandler.post(mCcmTick);
+		if (!coloring && !motion) {
+			updateCcmInfo();
+		}
+	}
+
+	/** 本を開いたとき（読み込み完了）: 着色か動きがオンなら、その本の準備を裏で始める。 */
+	private void ccmStartBook() {
+		if (!mColoring && !mMotion) {
+			return;
+		}
+		CallCcmLibrary.setBook(this, mFilePath);
+		if (mColoring) {
+			CallCcmLibrary.preloadAsync();
+			startCcmCoverProbe();
+		}
+		ccmMarkSession(true);
+		mHandler.removeCallbacks(mCcmTick);
+		mHandler.post(mCcmTick);
+	}
+
+	/**
+	 * 落ちたときの安全装置。着色・動きがオンで表示している間だけ印のファイルを置き、画面を離れたら消す。
+	 * 次に開いたとき印が残っていれば、前回は着色・動きの途中で落ちた。2回続いたら着色と動きをオフにして、
+	 * 本が開けなくなるのを防ぐ（メニューからいつでもオンに戻せる）。
+	 */
+	private java.io.File ccmSessionMark() {
+		return new java.io.File(getFilesDir(), "ccm-session");
+	}
+
+	private void ccmMarkSession(boolean on) {
+		java.io.File f = ccmSessionMark();
+		if (on) {
+			try {
+				f.createNewFile();
+			} catch (Exception ignored) {
+			}
+		}
+		else {
+			f.delete();
+		}
+	}
+
+	private void ccmCheckLastSession() {
+		java.io.File f = ccmSessionMark();
+		android.content.SharedPreferences sp = CallCcmLibrary.prefs(this);
+		if (!f.exists()) {
+			return;
+		}
+		f.delete();
+		int crashes = sp.getInt("crashes", 0) + 1;
+		CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, "前回はAI着色・動きの途中で終わった（落ちた可能性）" + crashes + "回目");
+		if (crashes >= 2 && (mColoring || mMotion)) {
+			mColoring = false;
+			mMotion = false;
+			sp.edit().putInt("crashes", 0).apply();
+			Toast.makeText(this, ccmT("AI着色・動きの途中で続けて落ちたので、両方オフにしました。メニューから戻せます",
+					"The app stopped twice during AI coloring or motion, so both are off now. Turn them on again from the menu.",
+					"AI上色或动作时连续两次停止，已将两者关闭。可从菜单重新开启。"), Toast.LENGTH_LONG).show();
+		}
+		else {
+			sp.edit().putInt("crashes", crashes).apply();
+		}
+	}
+
+	/** 動きの設定（AI着色の設定とは別）。変えたら設定を渡し、表示中のページから解析し直す。 */
+	private void showMotionSettings() {
+		src.comitton.dialog.CcmMotionDialog.show(this, () -> {
+			CallCcmLibrary.applySettings(this, null);
+			if (mImageView != null) {
+				mImageView.postDelayed(mImageView::updateNotify, 300);
+			}
+		}, null);
+	}
+
+	/** 「このページを解析し直す」: 表示中のページ（見開きなら2ページ）の保存した着色・動きを使わずに解析し直す。確認なし。 */
+	private void ccmRedoPage() {
+		if (mImageMgr == null) return;
+		int page = mCurrentPage;
+		int[] pages = mImageMgr.ccmIsDualView() ? new int[]{page, page + 1} : new int[]{page};
+		if (mMotion) {
+			for (int p : pages) CallCcmLibrary.redoMotionPage(p);
+		}
+		if (mColoring) {
+			mImageMgr.ccmRedoPages(pages);
+			setBitmapImage();
+		}
+		CallCcmLibrary.log(CallCcmLibrary.LOG_INFO, "このページを解析し直す page=" + page);
+		Toast.makeText(this, !mColoring && !mMotion
+				? ccmT("AI着色も動きもオフです", "AI coloring and motion are both off", "AI上色和动作都已关闭")
+				: ccmT("このページを解析し直します", "Analysing this page again", "正在重新分析此页"), Toast.LENGTH_SHORT).show();
+		if (mImageView != null) mImageView.updateNotify();
+	}
+
+	/** 「この作品の保存を消す」: 着色・動き・両方を選んで、この本の保存を消す。開いているので表示も解析し直す。 */
+	private void ccmClearBook() {
+		final String book = mFilePath;
+		src.comitton.dialog.CcmClear.choose(this, ccmT("この作品の保存を消す", "Delete saved data of this book", "删除此作品的保存"), false,
+				(color, motion) -> CallCcmLibrary.clearSaved(this, book, color, motion, n -> mHandler.post(() -> {
+					if (color && mImageMgr != null) {
+						mImageMgr.refreshColoring();
+						setBitmapImage();
+					}
+					if (mImageView != null) mImageView.updateNotify();
+					Toast.makeText(this, ccmT("この作品の保存を消しました（", "Deleted saved data of this book (", "已删除此作品的保存（") + n
+							+ ccmT("件）", " files)", "个）"), Toast.LENGTH_SHORT).show();
+				})));
+	}
+
+	/** 「GPU診断」: 1回確かめてから、全モデル×全方式を測って結果を共有する */
+	private void ccmGpuDiag() {
+		src.comitton.dialog.CcmUi.show(new android.app.AlertDialog.Builder(this)
+				.setCustomTitle(src.comitton.dialog.CcmUi.title(this, ccmT("GPU診断", "GPU check", "GPU诊断")))
+				.setMessage(ccmT("着色・人物・表情・擬音のモデルを、CPU標準・XNNPACK・NNAPI・GPU（LiteRT）で順に動かして速さを測ります。数分〜十数分かかります。終わると共有の画面が出るので、そのまま送ってください。\n\n途中で落ちても本体は落ちません。画像や本の名前は入りません。",
+						"Runs every model on CPU, XNNPACK, NNAPI and GPU (LiteRT) and measures the speed. Takes several minutes. When done, a share screen opens; just send it.\n\nNo images or book names are included.",
+						"用CPU、XNNPACK、NNAPI、GPU（LiteRT）依次运行各模型并测速。需要几分钟到十几分钟。完成后会打开分享界面，直接发送即可。\n\n不含图片和书名。"))
+				.setPositiveButton(ccmT("始める", "Start", "开始"), (d, w) -> src.comitton.jni.CcmDiag.start(this))
+				.setNegativeButton(ccmT("やめる", "Cancel", "取消"), null));
+	}
+
+	/** 「保存を全部消す」（AI着色の設定の奥）: 選んで、1回確かめてから全部の本の保存を消す。 */
+	private void ccmClearAll() {
+		src.comitton.dialog.CcmClear.choose(this, ccmT("保存を全部消す", "Delete all saved data", "删除全部保存"), true,
+				(color, motion) -> {
+					if (mImageMgr != null) mImageMgr.ccmResetPrefetch();
+					CallCcmLibrary.clearSaved(this, null, color, motion, n -> mHandler.post(() -> {
+						if (color && mImageMgr != null) {
+							mImageMgr.refreshColoring();
+							setBitmapImage();
+						}
+						if (mImageView != null) mImageView.updateNotify();
+						Toast.makeText(this, ccmT("保存を全部消しました（", "Deleted all saved data (", "已删除全部保存（") + n
+								+ ccmT("件）", " files)", "个）"), Toast.LENGTH_SHORT).show();
+					}));
+				});
+	}
+
+	/** ツールバーのAI着色ボタンの長押し: どの設定を開くか。 */
+	private void showCcmMenu() {
+		String[] rows = {
+				ccmT("AI着色の設定", "AI coloring settings", "AI上色设置"),
+				mMotion ? ccmT("動きをオフにする", "Turn motion off", "关闭动作") : ccmT("動きをオンにする", "Turn motion on", "开启动作"),
+				ccmT("動きの設定", "Motion settings", "动作设置"),
+				ccmT("表示中のページをGIFに保存（6秒）", "Save the page on screen as GIF (6 s)", "将当前页面保存为GIF（6秒）"),
+				ccmT("AI着色・動きのログ", "AI coloring and motion log", "AI上色与动作日志"),
+				ccmT("AIモデルのダウンロード", "Download AI models", "下载AI模型"),
+				ccmT("着色モデルの選択（自分のモデル）", "Coloring model (your own)", "上色模型（自己的模型）"),
+		};
+		new android.app.AlertDialog.Builder(this)
+				.setItems(rows, (d, which) -> {
+					if (which == 0) showCcmSettings();
+					else if (which == 1) setCcm(mColoring, !mMotion);
+					else if (which == 2) showMotionSettings();
+					else if (which == 3) ccmSaveGif();
+					else if (which == 4) showCcmLog();
+					else if (which == 5) src.comitton.dialog.CcmAiDialogs.showDownload(this, null);
+					else src.comitton.dialog.CcmAiDialogs.showUserModel(this, null);
+				})
+				.setNegativeButton(ccmT("閉じる", "Close", "关闭"), null)
+				.show();
+	}
+
+	/**
+	 * 表示中のページを着色と動きごと6秒録画してループGIFにし（長辺800px・毎秒12コマ、Windows版と同じ）、
+	 * 写真の「Pictures/ComiColorMate」に保存する。保存したら共有メニューに渡せる。
+	 */
+	private void ccmSaveGif() {
+		if (mImageView == null) return;
+		if (!CallCcmLibrary.motionOn()) {
+			Toast.makeText(this, ccmT("動きがオンのときに保存できます", "Turn motion on to save a GIF", "开启动作后才能保存GIF"), Toast.LENGTH_LONG).show();
+			return;
+		}
+		if (mImageView.ccmGifRecording()) return;
+		boolean started = mImageView.ccmStartGif((ok, why) -> {
+			if (!ok) {
+				Toast.makeText(this, ccmT("GIFの録画をやめました（", "GIF recording stopped (", "已停止录制GIF（") + why + ccmT("）", ")", "）"), Toast.LENGTH_LONG).show();
+				return;
+			}
+			Toast.makeText(this, ccmT("GIFを作成中…", "Making the GIF…", "正在生成GIF…"), Toast.LENGTH_SHORT).show();
+			final String name = "ComiColorMate_" + new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(new java.util.Date()) + ".gif";
+			new Thread(() -> {
+				File dir = new File(getCacheDir(), "gif");
+				dir.mkdirs();
+				File tmp = new File(dir, name);
+				String r = CallCcmLibrary.gifFinish(tmp);
+				android.net.Uri uri = null;
+				String err = null;
+				if (r.isEmpty()) {
+					try {
+						uri = ccmPublishGif(tmp, name);
+					} catch (Exception e) {
+						err = String.valueOf(e.getMessage());
+					}
+				}
+				tmp.delete();
+				final android.net.Uri saved = uri;
+				final String error = r.isEmpty() ? err : r;
+				runOnUiThread(() -> {
+					if (saved != null) {
+						CallCcmLibrary.log(CallCcmLibrary.LOG_INFO, "GIFを保存: " + name);
+						ccmGifSaved(saved, name);
+					} else if ("still".equals(error)) {
+						Toast.makeText(this, ccmT("絵が動かなかったので保存しませんでした", "Nothing moved, so no GIF was saved", "画面没有动，未保存"), Toast.LENGTH_LONG).show();
+					} else {
+						Toast.makeText(this, ccmT("GIFを保存できませんでした: ", "Could not save the GIF: ", "无法保存GIF: ") + error, Toast.LENGTH_LONG).show();
+					}
+				});
+			}, "ccm-gif").start();
+		});
+		if (started) {
+			Toast.makeText(this, ccmT("GIFを録画中…（6秒。ページを動かさないでください）", "Recording a GIF… (6 s, keep the page still)", "正在录制GIF…（6秒，请勿移动页面）"), Toast.LENGTH_LONG).show();
+		} else {
+			Toast.makeText(this, ccmT("GIFの録画を始められませんでした", "Could not start recording", "无法开始录制GIF"), Toast.LENGTH_SHORT).show();
+		}
+	}
+
+	/** できたGIFを写真（Pictures/ComiColorMate）へ。Android 9 以前はアプリのフォルダ。共有に使う Uri を返す。 */
+	private android.net.Uri ccmPublishGif(File gif, String name) throws java.io.IOException {
+		if (android.os.Build.VERSION.SDK_INT >= 29) {
+			android.content.ContentResolver cr = getContentResolver();
+			android.content.ContentValues v = new android.content.ContentValues();
+			v.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name);
+			v.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/gif");
+			v.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/ComiColorMate");
+			v.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);
+			android.net.Uri uri = cr.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+			if (uri == null) throw new java.io.IOException("写真に保存できません");
+			try (java.io.InputStream in = new java.io.FileInputStream(gif); java.io.OutputStream os = cr.openOutputStream(uri)) {
+				if (os == null) throw new java.io.IOException("写真に保存できません");
+				ccmCopy(in, os);
+			} catch (java.io.IOException e) {
+				cr.delete(uri, null, null);
+				throw e;
+			}
+			v.clear();
+			v.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
+			cr.update(uri, v, null, null);
+			return uri;
+		}
+		File dir = new File(getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES), "ComiColorMate");
+		if (!dir.isDirectory() && !dir.mkdirs()) throw new java.io.IOException("保存先を作れません");
+		File out = new File(dir, name);
+		try (java.io.InputStream in = new java.io.FileInputStream(gif); java.io.OutputStream os = new java.io.FileOutputStream(out)) {
+			ccmCopy(in, os);
+		}
+		return androidx.core.content.FileProvider.getUriForFile(this, getPackageName() + ".provider", out);
+	}
+
+	private static void ccmCopy(java.io.InputStream in, java.io.OutputStream os) throws java.io.IOException {
+		byte[] buf = new byte[1 << 16];
+		int n;
+		while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+	}
+
+	/** 保存した知らせと「共有」（Android の共有メニューへ）。 */
+	private void ccmGifSaved(android.net.Uri uri, String name) {
+		String where = android.os.Build.VERSION.SDK_INT >= 29
+				? ccmT("写真の「Pictures/ComiColorMate」", "Photos, \"Pictures/ComiColorMate\"", "相册的“Pictures/ComiColorMate”")
+				: ccmT("アプリのフォルダ（Android/data/…/Pictures/ComiColorMate）", "the app folder (Android/data/…/Pictures/ComiColorMate)", "应用文件夹（Android/data/…/Pictures/ComiColorMate）");
+		src.comitton.dialog.CcmUi.show(new android.app.AlertDialog.Builder(this)
+				.setCustomTitle(src.comitton.dialog.CcmUi.title(this, ccmT("GIFを保存しました", "GIF saved", "GIF已保存")))
+				.setMessage(name + "\n" + where)
+				.setPositiveButton(ccmT("共有", "Share", "分享"), (d, i) -> {
+					Intent send = new Intent(Intent.ACTION_SEND);
+					send.setType("image/gif");
+					send.putExtra(Intent.EXTRA_STREAM, uri);
+					send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+					try {
+						startActivity(Intent.createChooser(send, ccmT("GIFを共有", "Share GIF", "分享GIF")));
+					} catch (Exception e) {
+						Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_SHORT).show();
+					}
+				})
+				.setNegativeButton(ccmT("閉じる", "Close", "关闭"), null));
+	}
+
+	private interface CcmPick {
+		void pick(int index);
+	}
+
+	/** 1項目を選ぶ。選んだら設定を着色コアへ渡し、設定の一覧に戻る。reload は読み直しが要る項目。 */
+	private void ccmChoose(String title, String[] labels, int selected, CcmPick pick, boolean reload) {
+		new android.app.AlertDialog.Builder(this)
+				.setCustomTitle(src.comitton.dialog.CcmUi.title(this, title))
+				.setSingleChoiceItems(labels, selected, (d, i) -> {
+					d.dismiss();
+					pick.pick(i);
+					if (mImageMgr != null) mImageMgr.ccmResetPrefetch();	// 先読み・保存の設定が変わったら先回りをやり直す
+					CallCcmLibrary.applySettings(this, reload && mColoring ? CallCcmLibrary::preloadAsync : null);
+					if (mImageView != null) {
+						mImageView.postDelayed(mImageView::updateNotify, 300);	// 動きの設定を変えたとき、表示中のページから解析し直す
+					}
+					if (reload && mColoring) {
+						Toast.makeText(this, ccmT("モデルを読み直します。次に塗るページから新しい設定です", "Reloading the model. The new setting applies from the next page colored", "正在重新加载模型。从下一张上色的页面起使用新设置"), Toast.LENGTH_SHORT).show();
+					}
+					showCcmSettings();
+				})
+				.setNegativeButton(ccmT("戻る", "Back", "返回"), (d, i) -> showCcmSettings())
+				.show();
+	}
+
+	private void showCcmLog() {
+		StringBuilder b = new StringBuilder();
+		b.append(CallCcmLibrary.status()).append("\n\n");
+		String now = mCcmInfoDetail;
+		if (now != null && !now.isEmpty()) {
+			b.append(ccmT("【いまの状況】\n", "[Now]\n", "【当前状态】\n")).append(now).append("\n\n");
+		}
+		String diag = CallCcmLibrary.diagText();
+		if (!diag.isEmpty()) {
+			b.append("【UI停止・落ちた記録】\n").append(diag).append("\n");
+		}
+		b.append("【ログ（新しい順）】\n");
+		String[] lines = CallCcmLibrary.recentLog().split("\n");
+		for (int i = lines.length - 1; i >= 0; i--) {
+			b.append(lines[i]).append("\n");
+		}
+		final String text = b.toString();
+		TextView tv = new TextView(this);
+		tv.setText(text);
+		tv.setTextSize(11);
+		src.comitton.dialog.CcmUi.dark(tv, true);
+		tv.setTextIsSelectable(true);
+		tv.setPadding(24, 16, 24, 16);
+		android.widget.LinearLayout col = new android.widget.LinearLayout(this);
+		col.setOrientation(android.widget.LinearLayout.VERTICAL);
+		android.widget.Button share = new android.widget.Button(this);
+		share.setText(ccmT("ログを共有（端末情報・落ちた記録も入る）", "Share log (with device info and crash records)", "分享日志（含设备信息和崩溃记录）"));
+		share.setAllCaps(false);
+		share.setOnClickListener(v -> src.comitton.jni.CcmCrashInfo.share(this, text));
+		col.addView(share);
+		android.widget.TextView note = new android.widget.TextView(this);
+		note.setText(ccmT("※ページ番号や本のファイル名が入ることがあります。画像は入りません。",
+				"* May include page numbers and book file names. No images.", "※可能包含页码和书的文件名。不含图片。"));
+		note.setTextSize(11);
+		src.comitton.dialog.CcmUi.dark(note, false);
+		note.setPadding(24, 0, 24, 0);
+		col.addView(note);
+		col.addView(tv);
+		android.widget.ScrollView sv = new android.widget.ScrollView(this);
+		sv.addView(col);
+		new android.app.AlertDialog.Builder(this)
+				.setCustomTitle(src.comitton.dialog.CcmUi.title(this, "AI着色のログ"))
+				.setView(sv)
+				.setPositiveButton("閉じる", null)
+				.setNeutralButton("コピー", (d, w) -> {
+					android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+					if (cm != null) {
+						cm.setPrimaryClip(android.content.ClipData.newPlainText("CCM log", text));
+						Toast.makeText(this, "コピーしました", Toast.LENGTH_SHORT).show();
+					}
+				})
+				.setNegativeButton("記録を消す", (d, w) -> CallCcmLibrary.clearDiag())
+				.show();
+	}
+
+	/**
+	 * 本の表紙（先頭2ページ）がカラーなら、その色を参照として覚える（裏で1回だけ）。
+	 * 覚えるまでの間（最大10秒）は着色を待たせ、最初の数ページから表紙の色で塗れるようにする。
+	 * 途中で覚えた場合、それより前に塗ったページは塗り直さない（UIスレッドで作り直すと固まるため）。
+	 */
+	private void startCcmCoverProbe() {
+		if (mImageMgr == null || CallCcmLibrary.hasReference() || (mCcmCoverProbe != null && mCcmCoverProbe.isAlive())) {
+			return;
+		}
+		final ImageManager mgr = mImageMgr;
+		mgr.setCcmHold(10000);
+		mCcmCoverProbe = new Thread(() -> {
+			try {
+				int pages = Math.min(2, mgr.length());
+				for (int page = 0; page < pages && mColoring; page++) {
+					Bitmap bm = null;
+					try {
+						synchronized (mgr.getLockObject()) {
+							bm = mgr.LoadThumbnail(page, 768, 768);
+						}
+					} catch (Exception e) {
+						CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, "表紙を読めません page=" + page + ": " + e);
+					}
+					if (bm != null && CallCcmLibrary.learnReference(bm)) {
+						break;
+					}
+				}
+			} finally {
+				mgr.setCcmHold(0);
+			}
+		}, "ccm-cover-probe");
+		mCcmCoverProbe.start();
+	}
+
 	private void setMgrConfig(boolean scaleinit) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します. scaleinit=" + scaleinit);
@@ -1809,6 +2562,7 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 		if (mImageMgr != null) {
 			mImageMgr.setConfig(mScaleMode, mCenter, mFitDual, mDispMode, mNoExpand, mAlgoMode, mRotate, mWAdjust
 					, mWidthScale, mImgScale, mPageWay, mMgnCut, mMgnCutColor, 0, mBright, mGamma, mSharpen, mInvert, mGray, mPseLand, mMoire, mTopSingle, scaleinit, mEpubOrder, mZoomType);
+			mImageMgr.setCcm(mColoring, mMotion);
 		}
 		// モードが変わればスケールは初期化
 		if (scaleinit) {
@@ -3286,6 +4040,20 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 		Resources res = getResources();
 		TabDialogFragment mMenuDialog = new TabDialogFragment(this, R.style.MyDialog, true, this);
 
+		// ComiColorMate: AI着色・動き（v0.4.1: 一時設定の中から先頭のタブへ出した）
+		mMenuDialog.addSection(ccmT("AI着色・動き", "AI color & motion", "AI上色与动作"));
+		mMenuDialog.addItem(DEF.MENU_COLORIZE, res.getString(R.string.colorizeMenu), mColoring);
+		mMenuDialog.addItem(DEF.MENU_MOTION, ccmT("動き", "Motion", "动作"), mMotion);
+		mMenuDialog.addItem(DEF.MENU_COLORIZE_SETTINGS, ccmT("AI着色の設定…", "AI coloring settings…", "AI上色设置…"));
+		mMenuDialog.addItem(DEF.MENU_MOTION_SETTINGS, ccmT("動きの設定…", "Motion settings…", "动作设置…"));
+		mMenuDialog.addItem(DEF.MENU_CCM_MODELS, ccmT("AIモデルのダウンロード…", "Download AI models…", "下载AI模型…"));
+		mMenuDialog.addItem(DEF.MENU_CCM_USER_MODEL, ccmT("着色モデルの選択（自分のモデル）…", "Coloring model (your own)…", "上色模型（自己的模型）…"));
+		mMenuDialog.addItem(DEF.MENU_CCM_REDO_PAGE, ccmT("このページを解析し直す", "Analyse this page again", "重新分析此页"));
+		mMenuDialog.addItem(DEF.MENU_CCM_CLEAR_BOOK, ccmT("この作品の保存を消す…", "Delete saved data of this book…", "删除此作品的保存…"));
+		mMenuDialog.addItem(DEF.MENU_SAVE_GIF, ccmT("GIFに保存（6秒）", "Save as GIF (6 s)", "保存为GIF（6秒）"));
+		mMenuDialog.addItem(DEF.MENU_CCM_LOG, ccmT("AI着色・動きのログ…", "AI coloring and motion log…", "AI上色与动作日志…"));
+		mMenuDialog.addItem(DEF.MENU_CCM_GPU_DIAG, ccmT("GPU診断（押して送るだけ）…", "GPU check (press, then send)…", "GPU诊断（按下后发送）…"));
+
 		// 操作カテゴリ
 		mMenuDialog.addSection(res.getString(R.string.operateSec));
 		if (mImageMgr.getFileType() == mImageMgr.FILETYPE_ZIP || mImageMgr.getFileType() == mImageMgr.FILETYPE_RAR) {
@@ -3347,6 +4115,7 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 //		mMenuDialog.addItem(DEF.MENU_INVERT, res.getString(R.string.invertMenu), mInvert);
 //		// グレースケール
 //		mMenuDialog.addItem(DEF.MENU_GRAY, res.getString(R.string.grayMenu), mGray);
+		// ComiColorMate の項目は v0.4.1 から先頭の「AI着色・動き」タブへ（見つけにくいとの声）
 		// ページ逆順
 		mMenuDialog.addItem(DEF.MENU_REVERSE, res.getString(R.string.reverseMenu), mReverseOrder);
 		// 開き方向入れ替え
@@ -3544,6 +4313,52 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 				mInvert = mInvert ? false : true;
 				setImageConfig();
 				setBitmapImage();
+				break;
+			}
+			case DEF.MENU_COLORIZE: {
+				// ComiColorMate AI着色のオン・オフ（動きとは別）
+				setCcm(!mColoring, mMotion);
+				break;
+			}
+			case DEF.MENU_MOTION: {
+				// ComiColorMate 動きのオン・オフ（着色とは別）
+				setCcm(mColoring, !mMotion);
+				break;
+			}
+			case DEF.MENU_CCM_LOG: {
+				showCcmLog();
+				break;
+			}
+			case DEF.MENU_COLORIZE_SETTINGS: {
+				showCcmSettings();
+				break;
+			}
+			case DEF.MENU_MOTION_SETTINGS: {
+				showMotionSettings();
+				break;
+			}
+			case DEF.MENU_SAVE_GIF: {
+				ccmSaveGif();
+				break;
+			}
+			case DEF.MENU_CCM_REDO_PAGE: {
+				ccmRedoPage();
+				break;
+			}
+			case DEF.MENU_CCM_CLEAR_BOOK: {
+				ccmClearBook();
+				break;
+			}
+			case DEF.MENU_CCM_GPU_DIAG: {
+				ccmGpuDiag();
+				break;
+			}
+			case DEF.MENU_CCM_MODELS: {
+				src.comitton.dialog.CcmAiDialogs.showDownload(this, null);
+				break;
+			}
+			case DEF.MENU_CCM_USER_MODEL: {
+				src.comitton.dialog.CcmAiDialogs.showUserModel(this, null);
 				break;
 			}
 			case DEF.MENU_GRAY: {
@@ -3969,6 +4784,15 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 			case DEF.TOOLBAR_ROTATE: {
 				// イメージビュワー専用
 				execCommand(DEF.MENU_ROTATE);
+				break;
+			}
+			case DEF.TOOLBAR_CCM_COLOR: {
+				// ComiColorMate: AI着色・動きのオン/オフ（動きは設定でオフにしていなければ着色と一緒に動く）
+				execCommand(DEF.MENU_COLORIZE);
+				break;
+			}
+			case DEF.TOOLBAR_CCM_SETTINGS: {
+				showCcmMenu();
 				break;
 			}
 			case DEF.TOOLBAR_ROTATE_IMAGE: {
@@ -4719,12 +5543,14 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します.");
 
-		// 続きから読み込みの設定
-		if (!resume) {
+		// 続きから読み込みの設定（まるごと先読みの本では しおり・続きから・履歴 を変えない）
+		if (!resume && !mCcmBatch) {
 			removeLastFile();
 		}
 
-		if (mark && !mSavePage) {
+		if (mCcmBatch) {
+			// 何もしない
+		} else if (mark && !mSavePage) {
 			// しおりを保存する
 			saveCurrentPage();
 		} else if (!mark && mSavePage) {
@@ -4772,6 +5598,9 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 		intent.putExtra("LastFile", lastfile);
 		intent.putExtra("LastPath", lastpath);
 		intent.putExtra("LastUri", lastpath);
+		if (mCcmBatch) {
+			intent.putExtra("CcmBatchNext", mCcmBatchNext);
+		}
 		setResult(RESULT_OK, intent);
 
 		mSourceImage[0] = null;
@@ -4807,6 +5636,9 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 	private void saveCurrentPage() {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します.");
+		if (mCcmBatch) {
+			return;
+		}
 
 		if (mImageMgr != null) {
 			SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(this);
@@ -4868,6 +5700,9 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 	private void saveLastFile() {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します.");
+		if (mCcmBatch) {
+			return;
+		}
 
 		Editor ed = mSharedPreferences.edit();
 		ed.putInt("LastServer", mServer);
@@ -4893,6 +5728,9 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 	private void saveHistory() {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します.");
+		if (mCcmBatch) {
+			return;
+		}
 
 		Logcat.d(logLevel, "mServer=" + mServer + ", mURI=" + mURI + ", mPath=" + mPath
 				+ ", mFileName=" + mFileName + ", mImageName=" + mImageName + ", mCurrentPage=" + mCurrentPage);

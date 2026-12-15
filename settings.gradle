@@ -15,4 +15,6 @@ dependencyResolutionManagement {
 }
 
 include ':app'
+// ComiColorMate: Google Play 用のモデル（Play Asset Delivery、install-time）
+include ':ccm_models'
 

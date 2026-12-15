@@ -1,0 +1,26 @@
+[package]
+name = "ccm-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "ComiColorMate colorizing core for the Android viewer (JNI + C ABI)"
+
+[lib]
+name = "ccm_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni = { version = "0.21", default-features = false }
+libc = "0.2"
+ccm-motion-core = { path = "../ccm-motion/ccm-motion-core" }
+ccm-motion-ort = { path = "../ccm-motion/ccm-motion-ort" }
+# GIF saving (same versions as the Windows app)
+gif = "=0.13.1"
+color_quant = "=1.1.0"
+
+[profile.release]
+strip = "symbols"
+panic = "abort"
+opt-level = 3
+lto = true

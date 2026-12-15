@@ -78,6 +78,8 @@ public class DEF {
 	public static final int RETURN_CODE_TERMINATED = -2002;
 
 	public static final int HMSG_LOAD_END = 1;
+	/** ComiColorMate: 表示中のページの着色が済んだ（arg1=ページ, arg2=half） */
+	public static final int HMSG_CCM_COLORED = 771;
 	public static final int HMSG_READ_END = 2;
 	public static final int HMSG_PROGRESS = 3;
 	public static final int HMSG_ERROR = 4;
@@ -182,6 +184,18 @@ public class DEF {
 	public static final int MENU_SEL_DIR_TREE = Menu.FIRST + 51;
 	public static final int MENU_EDIT_TOOLBAR = Menu.FIRST + 52;
 	public static final int MENU_DOWLOAD_COUNT = Menu.FIRST + 53;
+	public static final int MENU_COLORIZE = Menu.FIRST + 54;	// ComiColorMate AI着色
+	public static final int MENU_COLORIZE_SETTINGS = Menu.FIRST + 55;	// ComiColorMate AI着色の設定（速さ）
+	public static final int MENU_MOTION_SETTINGS = Menu.FIRST + 56;	// ComiColorMate 動きの設定
+	public static final int MENU_SAVE_GIF = Menu.FIRST + 57;	// ComiColorMate GIFに保存
+	public static final int MENU_MOTION = Menu.FIRST + 58;	// ComiColorMate 動きのオン・オフ（着色とは別）
+	public static final int MENU_CCM_LOG = Menu.FIRST + 59;	// ComiColorMate AI着色・動きのログ
+	public static final int MENU_CCM_REDO_PAGE = Menu.FIRST + 60;	// ComiColorMate このページを解析し直す
+	public static final int MENU_CCM_CLEAR_BOOK = Menu.FIRST + 61;	// ComiColorMate この作品の保存を消す
+	public static final int MENU_CCM_GPU_DIAG = Menu.FIRST + 62;	// ComiColorMate GPU診断
+	public static final int MENU_CCM_MODELS = Menu.FIRST + 63;	// ComiColorMate v0.4.1 AIモデルのダウンロード
+	public static final int MENU_CCM_USER_MODEL = Menu.FIRST + 64;	// ComiColorMate v0.4.1 着色モデルの選択（自分のモデル）
+	public static final int MENU_CCM_AI = Menu.FIRST + 65;	// ComiColorMate v0.4.1 ファイル一覧の「AI着色・動き」
 	public static final int MENU_BOOKMARK = Menu.FIRST + 1000;
 	public static final int MENU_CHAPTER = Menu.FIRST + 2000;
 	public static final int MENU_DIR_TREE = MENU_CHAPTER;
@@ -225,6 +239,8 @@ public class DEF {
 	public static final int TOOLBAR_CONFIG = 1029;
 	public static final int TOOLBAR_EDIT_TOOLBAR = 1030;
 	public static final int TOOLBAR_DISMISS = 1031;
+	public static final int TOOLBAR_CCM_COLOR = 1032;		// ComiColorMate: AI着色・動きのオン/オフ
+	public static final int TOOLBAR_CCM_SETTINGS = 1033;	// ComiColorMate: 長押しでAI着色・動きの設定・GIF保存
 
 	public static final int SHARE_SINGLE = 2001;
 	public static final int SHARE_LR = 2002;
@@ -278,6 +294,7 @@ public class DEF {
 	//	public static final int TOOLBAR_SERVER = 4;
 	public static final int TOOLBAR_ADDDIR = 4;
 	public static final int TOOLBAR_EXIT = 5;
+	public static final int TOOLBAR_CCM = 6;
 
 	// ページめくり表示方向
 	public static final int PAGEWAY_RIGHT = 0; // 右から左

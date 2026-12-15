@@ -33,6 +33,7 @@ int CreateScale(int index, int Page, int Half, int SclWidth, int SclHeight, int 
 //#define DEBUG_CREATESCALE
     int Invert   = (Param & PARAM_INVERT) != 0 ? 1 : 0;;
 	int Gray     = (Param & PARAM_GRAY) != 0 ? 1 : 0;
+	int Coloring = (Param & PARAM_COLORING) != 0 ? 1 : 0;	// ComiColorMate AI着色
 	int Moire    = (Param & PARAM_MOIRE) != 0 ? 1 : 0;
 	int Pseland  = (Param & PARAM_PSELAND) != 0 ? 1 : 0;
 #ifdef DEBUG_CREATESCALE
@@ -42,6 +43,7 @@ int CreateScale(int index, int Page, int Half, int SclWidth, int SclHeight, int 
     IMAGEDATA *pData = &gImageData[index][Page];
 	
 	pData->SclFlag[Half] = 0;
+	pData->SclGen[Half] ++;	// ComiColorMate: 作り直し（裏で着色中の結果は書き戻さない）
 
 	int ret = 0;
 
@@ -317,6 +319,22 @@ int CreateScale(int index, int Page, int Half, int SclWidth, int SclHeight, int 
 #endif
 	}
 
+	if (Coloring > 0) {
+		// ComiColorMate: AI着色（グレースケールより前。両方オンならグレースケールが勝つ）
+		// 元データ配列化
+		ret = SetLinesPtr(index, Page, Half, Count, scl_w, scl_h);
+		if (ret < 0) {
+			return ret;
+		}
+		ret = ImageColorize(index, Page, Half, Count, scl_w, scl_h);
+		if (ret < 0) {
+			return ret;
+		}
+		// 古いワークデータは削除
+		EraseSclBuffMng(index, Count);
+		Count ++;
+	}
+
 	if (Gray > 0) {
 #ifdef DEBUG_CREATESCALE
         LOGD("CreateScale: Gray START: Page=%d, Half=%d, Count=%d, OrgWidth=%d, OrgHeight=%d", Page, Half, Count, OrgWidth, OrgHeight);
@@ -385,6 +403,7 @@ int CreateScale(int index, int Page, int Half, int SclWidth, int SclHeight, int 
 
 	CopySclBuffMngToBuffMng(index);
 	pData->SclFlag[Half] = 1;
+	pData->SclGen[Half] ++;
 	pData->SclWidth[Half] = scl_w;
 	pData->SclHeight[Half] = scl_h;
 	// 完成サイズを入れて返す

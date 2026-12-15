@@ -73,6 +73,7 @@ public class ToolbarDialog extends ImmersiveDialog implements
 	private AppCompatImageButton mBtnShareRightPage;
 	private AppCompatImageButton mBtnRotate;
 	private AppCompatImageButton mBtnRotateImage;
+	private AppCompatImageButton mBtnCcmColor;	// ComiColorMate
 	private AppCompatImageButton mBtnSelectThum;
 	private AppCompatImageButton mBtnTrimThumb;
 	private AppCompatImageButton mBtnControl;
@@ -184,6 +185,7 @@ public class ToolbarDialog extends ImmersiveDialog implements
 		mBtnShareRightPage = (AppCompatImageButton) this.findViewById(R.id.share_right_page);
 		mBtnRotate = (AppCompatImageButton) this.findViewById(R.id.rotate);
 		mBtnRotateImage = (AppCompatImageButton) this.findViewById(R.id.rotate_image);
+		mBtnCcmColor = (AppCompatImageButton) this.findViewById(R.id.ccm_color);
 		mBtnSelectThum = (AppCompatImageButton) this.findViewById(R.id.select_thumb);
 		mBtnTrimThumb = (AppCompatImageButton) this.findViewById(R.id.trimming_thumb);
 		mBtnControl = (AppCompatImageButton) this.findViewById(R.id.control);
@@ -206,6 +208,13 @@ public class ToolbarDialog extends ImmersiveDialog implements
 		mBtnShareRightPage.setOnClickListener(this);
 		mBtnRotate.setOnClickListener(this);
 		mBtnRotateImage.setOnClickListener(this);
+		mBtnCcmColor.setOnClickListener(this);
+		mBtnCcmColor.setOnLongClickListener(v -> {
+			dismiss();
+			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_CCM_SETTINGS);
+			return true;
+		});
+		updateCcmColorButton();
 		mBtnSelectThum.setOnClickListener(this);
 		mBtnTrimThumb.setOnClickListener(this);
 		mBtnControl.setOnClickListener(this);
@@ -347,6 +356,12 @@ public class ToolbarDialog extends ImmersiveDialog implements
 					}
 					break;
 				}
+				case DEF.TOOLBAR_CCM_COLOR: {
+					if (!states[i] || mViewer == DEF.TEXT_VIEWER) {
+						mBtnCcmColor.setVisibility(View.GONE);
+					}
+					break;
+				}
 				case DEF.TOOLBAR_ROTATE_IMAGE: {
 					if (!states[i] || mViewer == DEF.TEXT_VIEWER) {
 						mBtnRotateImage.setVisibility(View.GONE);
@@ -432,6 +447,7 @@ public class ToolbarDialog extends ImmersiveDialog implements
 		zoom(res, mBtnShareRightPage, ratio);
 		zoom(res, mBtnRotate, ratio);
 		zoom(res, mBtnRotateImage, ratio);
+		zoom(res, mBtnCcmColor, ratio);
 		zoom(res, mBtnSelectThum, ratio);
 		zoom(res, mBtnTrimThumb, ratio);
 		zoom(res, mBtnControl, ratio);
@@ -447,6 +463,13 @@ public class ToolbarDialog extends ImmersiveDialog implements
 		imageButton.getLayoutParams().height = (int)(imageButton.getHeight() * ratio);
 		imageButton.getLayoutParams().width = (int)(imageButton.getWidth() * ratio);
 		imageButton.requestLayout();
+	}
+
+	/** ComiColorMate: AI着色がオンの間はボタンを色付きにする */
+	private void updateCcmColorButton() {
+		if (mBtnCcmColor == null) return;
+		int color = src.comitton.jni.CallCcmLibrary.coloringOn() ? 0xFFFFB74D : 0xFFFFFFFF;
+		androidx.core.widget.ImageViewCompat.setImageTintList(mBtnCcmColor, android.content.res.ColorStateList.valueOf(color));
 	}
 
 	public void setPageSelectListear(PageSelectListener listener) {
@@ -500,6 +523,10 @@ public class ToolbarDialog extends ImmersiveDialog implements
 		}
 		else if (mBtnRotate == v) {
 			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_ROTATE);
+		}
+		else if (mBtnCcmColor == v) {
+			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_CCM_COLOR);
+			updateCcmColorButton();
 		}
 		else if (mBtnRotateImage == v) {
 			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_ROTATE_IMAGE);

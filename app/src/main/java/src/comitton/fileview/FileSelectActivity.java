@@ -3,6 +3,7 @@ package src.comitton.fileview;
 import static android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION;
 
 import java.io.File;
+import src.comitton.jni.CallCcmLibrary;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -127,6 +128,7 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 	private static final int OPERATE_EPUB = 9;
 	private static final int OPERATE_SETTHUMBASDIR = 100;
 	private static final int OPERATE_SETTHUMBCROPPED = 101;
+	private static final int OPERATE_CCMCLEAR = 102;	// ComiColorMate この作品の保存（着色・動き）を消す
 
 	private static final int BACKMODE_EXIT = 0;
 	private static final int BACKMODE_PARENT = 1;
@@ -153,6 +155,9 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 	// ダイアログ情報
 	private Information mInformation;
 	private ListDialog mListDialog;
+	/** 続きから表示の確認。AIモデルの案内はこれが出ている間は出さない（重なるため）。 */
+	private Dialog mCcmResumeDlg;
+	private boolean mCcmResumed;
 	private MarkerInputDialog mMarkerInputDialog;
 	private TextInputDialog mTextInputDialog;
 	EditServerDialog mEditServerDialog;
@@ -161,7 +166,7 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 	private FileData mFileData = null;
 	private RecordItem mSelectRecord = null;
 	private int mSelectPos;
-	private final int[] mOperate = {-1, -1, -1, -1, -1, -1, -1, -1,-1,-1,-1};
+	private final int[] mOperate = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
 
 	private String mURI = "";
 	private String mPath = "";
@@ -267,7 +272,10 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 	@Override
 	public void onCreate(Bundle savedInstanceState) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
+		// ComiColorMate: 回転などで作り直すとき、メニューを戻せずに落ちないように
+		src.comitton.dialog.CcmFragmentGuard.install(this);
 		super.onCreate(savedInstanceState);
+		src.comitton.jni.CcmDiag.fromIntent(this, getIntent());
 
 		// 設定の読込
 		mSharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
@@ -614,6 +622,7 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します");
 		super.onNewIntent(intent);
+		src.comitton.jni.CcmDiag.fromIntent(this, intent);
 		String path = intent.getStringExtra("Path");
 		String server = intent.getStringExtra("Server");
 		int serverSelect = intent.getIntExtra("ServerSelect", -2);
@@ -749,6 +758,23 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 				return;
 
 			default:
+
+				// ComiColorMate: まるごと先読みの1冊が終わった（次の本へ）／戻るで止めた
+				if (requestCode == DEF.REQUEST_IMAGE && CcmBatch.active()) {
+					boolean next = resultCode == RESULT_OK && data != null && data.getBooleanExtra("CcmBatchNext", false);
+					if (next) {
+						CcmBatch.finishCurrent(this);
+						if (ccmOpenNext()) {
+							return;
+						}
+					}
+					else {
+						CcmBatch.stop();
+						Toast.makeText(this, ccmT("まるごと先読みを止めました", "Folder prefetch stopped", "已停止整个文件夹预读"), Toast.LENGTH_SHORT).show();
+						ccmUpdateToolbar();
+					}
+					// このあとは普通に戻ったときと同じ（一覧の再表示）
+				}
 
 				// 履歴の内容を更新する
 				mListScreenView.updateRecordList();
@@ -1363,10 +1389,258 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 		return;
 	}
 
+	@Override
+	protected void onPause() {
+		mCcmResumed = false;
+		super.onPause();
+	}
+
 	// Activityの復帰
 	protected void onResume() {
 		super.onResume();
+		mCcmResumed = true;
+		ccmAskModelsOnce();
 		loadThumbnail(false);
+		ccmUpdateToolbar();
+	}
+
+	// ---- ComiColorMate: フォルダまるごと先読み ----
+
+	/** まるごと先読みで「今のフォルダの画像」を表す名前 */
+	private static final String CCM_HERE = "./";
+
+	/**
+	 * 今のフォルダで先読みの対象になる本の名前。
+	 * ZIPなどの圧縮ファイルとPDF、画像だけのフォルダ（名前が / で終わる）、
+	 * 今のフォルダに画像があれば今のフォルダそのもの（CCM_HERE、先頭）。
+	 */
+	private ArrayList<String> ccmBooks() {
+		ArrayList<String> names = new ArrayList<>();
+		ArrayList<FileData> files = mFileList == null ? null : mFileList.getFileList(mMarker, mFilter, mApplyDir);
+		if (files == null) {
+			return names;
+		}
+		boolean hasImage = false;
+		for (FileData fd : files) {
+			int t = fd.getType();
+			if (t == FileData.FILETYPE_IMG) {
+				hasImage = true;
+			}
+			else if (t == FileData.FILETYPE_ARC || t == FileData.FILETYPE_PDF) {
+				names.add(fd.getName());
+			}
+			else if (t == FileData.FILETYPE_DIR && fd.getName().endsWith("/")) {
+				names.add(fd.getName());
+			}
+		}
+		if (hasImage) {
+			names.add(0, CCM_HERE);
+		}
+		return names;
+	}
+
+	private String ccmFolder() {
+		return CcmBatch.folderKey(mServer == null ? -1 : mServer.getSelect(), mPath);
+	}
+
+	/** ツールバーの先読みボタンのゲージ（済み冊数/本の数） */
+	private void ccmUpdateToolbar() {
+		if (mListScreenView == null || mListScreenView.mToolbarArea == null) {
+			return;
+		}
+		ArrayList<String> names = ccmBooks();
+		int done = names.isEmpty() ? 0 : CcmBatch.countDone(this, ccmFolder(), names);
+		mListScreenView.mToolbarArea.setCcmProgress(done, names.size(), CcmBatch.activeIn(ccmFolder()));
+	}
+
+	/**
+	 * v0.4.1: AIモデルは後からダウンロードする。着色か動きがオンなのに着色モデルが無ければ、1回だけ案内を出す
+	 * （あとはメニューの「AI着色・動き」から）。v0.4.0 から上げた人は展開済みのモデルがあるので出ない。
+	 */
+	private void ccmAskModelsOnce() {
+		if (src.comitton.jni.CcmModels.running()) return;
+		if (ccmNeedColoringAsk()) {
+			mHandler.postDelayed(this::ccmShowModelsAsk, 800);
+		}
+		else if (ccmNeedMotionAddAsk()) {
+			mHandler.postDelayed(this::ccmShowMotionAddAsk, 800);
+		}
+	}
+
+	private boolean ccmNeedColoringAsk() {
+		if (src.comitton.jni.CcmModels.asked(this)) return false;
+		boolean wanted = CallCcmLibrary.coloringPref(this) || CallCcmLibrary.motionPref(this);
+		return wanted && !CallCcmLibrary.coloringModelReady(this);
+	}
+
+	/**
+	 * AIモデルの案内をいま出してよいか。続きから表示の確認が出ている間は待つ（閉じたら出す）。
+	 * 画面が裏に回ったら出さず、次に戻ってきたとき（onResume）にまた考える。
+	 */
+	private boolean ccmCanAskNow(Runnable retry) {
+		if (isFinishing() || !mCcmResumed) return false;
+		if (mCcmResumeDlg != null && mCcmResumeDlg.isShowing()) {
+			mHandler.postDelayed(retry, 1000);
+			return false;
+		}
+		return true;
+	}
+
+	private void ccmShowModelsAsk() {
+		if (!ccmCanAskNow(this::ccmShowModelsAsk) || !ccmNeedColoringAsk()) return;
+		src.comitton.dialog.CcmAiDialogs.showDownload(this, null);
+	}
+
+	/**
+	 * 動きのモデルを前に落としていて、新しい版で増えたファイル（表情の wd-convnext など）がまだのとき、1回だけ案内する。
+	 * そろうまでは動きが段階1（顔だけ）になり、人物・表情・擬音のモデルは使わない。
+	 */
+	private boolean ccmNeedMotionAddAsk() {
+		final int pack = src.comitton.jni.CcmModels.PACK_MOTION;
+		if (!CallCcmLibrary.motionPref(this) || CallCcmLibrary.motionMode(this) < 2) return false;
+		return (src.comitton.jni.CcmModels.partial(this, pack) || src.comitton.jni.CcmModels.extrasMissing(this, pack))
+				&& !src.comitton.jni.CcmModels.addAsked(this, pack);
+	}
+
+	private void ccmShowMotionAddAsk() {
+		if (!ccmCanAskNow(this::ccmShowMotionAddAsk) || !ccmNeedMotionAddAsk()) return;
+		final int pack = src.comitton.jni.CcmModels.PACK_MOTION;
+		src.comitton.jni.CcmModels.setAddAsked(this, pack);
+		String size = src.comitton.jni.CcmModels.mb(src.comitton.jni.CcmModels.remainingBytes(this, pack));
+		// 白い確認画面。画面のテーマが文字を白にするので、題と本文は CcmUi で黒系にする（しないと文字が見えない）
+		android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+				.setCustomTitle(src.comitton.dialog.CcmUi.title(this, ccmT("動きのモデルの追加分", "Motion model update", "动作模型追加部分")))
+				.setMessage(src.comitton.jni.CcmModels.partial(this, pack)
+						? ccmT("動きのモデルに、新しい版の追加分（" + size + "）があります。入れるまでは、動きは顔だけ動く簡易版（段階1）になります。",
+						"The motion models have an update (" + size + "). Until it is downloaded, motion uses the simple face-only stage 1.",
+						"动作模型有新版本的追加部分（" + size + "）。下载之前，动作使用仅脸部的简易版（阶段1）。")
+						: ccmT("擬音の解析をGPUで速くする追加分（" + size + "）があります。入れなくても、今まで通りCPUで動きます。",
+						"There is an add-on (" + size + ") that runs the onomatopoeia analysis on the GPU. Without it, it keeps running on the CPU as before.",
+						"有让拟声词分析在 GPU 上运行的追加部分（" + size + "）。不下载也会像以前一样在 CPU 上运行。"))
+				.setPositiveButton(ccmT("ダウンロード", "Download", "下载"), (d, w) -> src.comitton.dialog.CcmAiDialogs.showDownload(this, null))
+				.setNegativeButton(ccmT("あとで", "Later", "以后"), null)
+				.show();
+		android.widget.TextView tv = dlg.findViewById(android.R.id.message);
+		if (tv != null) src.comitton.dialog.CcmUi.dark(tv, true);
+	}
+
+	private static String ccmT(String ja, String en, String zh) {
+		return src.comitton.dialog.CcmMotionDialog.t(ja, en, zh);
+	}
+
+	/** 先読みボタン: 確認してから、このフォルダの本を1冊ずつ開いて全ページ先読み（着色＋動き） */
+	private void ccmBatchButton() {
+		if (CcmBatch.active()) {
+			CcmBatch.stop();
+			ccmUpdateToolbar();
+			Toast.makeText(this, ccmT("まるごと先読みを止めました", "Folder prefetch stopped", "已停止整个文件夹预读"), Toast.LENGTH_SHORT).show();
+			return;
+		}
+		final ArrayList<String> names = ccmBooks();
+		if (names.isEmpty()) {
+			Toast.makeText(this, ccmT("このフォルダには先読みできる本（ZIP・PDF・画像のフォルダなど）がありません", "No books (ZIP, PDF, image folders etc.) in this folder", "此文件夹中没有可预读的书（ZIP、PDF、图片文件夹等）"), Toast.LENGTH_LONG).show();
+			return;
+		}
+		final String folder = ccmFolder();
+		int done = CcmBatch.countDone(this, folder, names);
+		boolean coloring = CallCcmLibrary.coloringPref(this);
+		StringBuilder msg = new StringBuilder();
+		msg.append(ccmT("このフォルダの本 ", "Books in this folder: ", "此文件夹中的书 ")).append(names.size())
+				.append(ccmT("冊（済み ", " (done ", "本（已完成 ")).append(done).append(ccmT("冊）", ")", "本）")).append("\n");
+		msg.append(ccmT("ZIP・PDFなどのほか、画像の入ったフォルダも1冊として数えます（このフォルダに画像があればこのフォルダも）。画像の無いフォルダは開いてすぐ飛ばします。",
+				"Besides ZIP/PDF, each folder of images counts as a book (and this folder too if it has images). Folders without images are skipped right away.",
+				"除ZIP、PDF外，含图片的文件夹也算作一本书（此文件夹有图片时也包括此文件夹）。没有图片的文件夹会立即跳过。")).append("\n\n");
+		msg.append(ccmT("まだの本を1冊ずつ開いて、全ページを着色し、動きも解析して保存します。済んだら自動で次の本へ進みます。しおり・履歴は変えません。",
+				"Opens each remaining book in turn, colors every page and analyzes motion, then moves to the next book. Bookmarks and history are not changed.",
+				"逐本打开未完成的书，为所有页面上色并分析动作后保存，完成后自动进入下一本。不会更改书签和历史记录。")).append("\n\n");
+		msg.append(ccmT("・画面はつけたままになります（充電しながらがおすすめ）\n・途中で止めるときは戻るボタン\n・保存の上限（AI着色の設定）を超える分は塗りません",
+				"- The screen stays on (charging recommended)\n- Press Back to stop\n- Pages beyond the save limit (AI coloring settings) are skipped",
+				"・屏幕会保持常亮（建议边充电边使用）\n・中途停止请按返回键\n・超出保存上限（AI上色设置）的部分不会上色"));
+		if (!coloring) {
+			msg.append("\n\n").append(ccmT("※AI着色がオフです。メニューでAI着色をオンにしてから始めてください。",
+					"* AI coloring is off. Turn it on in the menu first.", "※AI上色已关闭。请先在菜单中打开AI上色。"));
+		}
+		android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this);
+		b.setCustomTitle(src.comitton.dialog.CcmUi.title(this, ccmT("フォルダをまるごと先読み", "Prefetch whole folder", "预读整个文件夹")));
+		b.setMessage(msg.toString());
+		if (coloring && done < names.size()) {
+			b.setPositiveButton(ccmT("始める", "Start", "开始"), (d, w) -> {
+				CcmBatch.start(folder, names);
+				ccmOpenNext();
+			});
+		}
+		if (done > 0) {
+			b.setNeutralButton(ccmT("済みの印を消す", "Clear done marks", "清除完成标记"), (d, w) -> {
+				CcmBatch.clearDone(this, folder, names);
+				ccmUpdateToolbar();
+			});
+		}
+		b.setNegativeButton(ccmT("やめる", "Cancel", "取消"), null);
+		android.app.AlertDialog dlg = b.show();
+		android.widget.TextView tv = dlg.findViewById(android.R.id.message);
+		if (tv != null) {
+			src.comitton.dialog.CcmUi.dark(tv, true);
+		}
+	}
+
+	/**
+	 * ComiColorMate: 長押しした本（書庫・フォルダ・画像ならこのフォルダ）の保存した着色・動きを消す。
+	 * 本の名前はビュワーが開いたときと同じ作り方（Uri + Path + File）。
+	 */
+	private void ccmClearBook(FileData data) {
+		String name = data.getName();
+		String path;
+		String file;
+		if (data.getType() == FileData.FILETYPE_IMG) {
+			path = mPath;
+			file = "";
+		}
+		else if (data.getType() == FileData.FILETYPE_DIR) {
+			path = DEF.relativePath(mActivity, mPath, name);
+			file = "";
+		}
+		else {
+			path = mPath;
+			file = name;
+		}
+		final String book = DEF.relativePath(mActivity, DEF.relativePath(mActivity, mURI, path), file);
+		final String label = data.getType() == FileData.FILETYPE_IMG ? FileAccess.filename(mActivity, mPath) : name;
+		src.comitton.dialog.CcmClear.choose(this, ccmT("保存を消す: ", "Delete saved data: ", "删除保存：") + label, false,
+				(color, motion) -> CallCcmLibrary.clearSaved(this, book, color, motion, n -> runOnUiThread(() ->
+						Toast.makeText(this, ccmT("保存を消しました（", "Deleted saved data (", "已删除保存（") + n
+								+ ccmT("件）", " files)", "个）"), Toast.LENGTH_SHORT).show())));
+	}
+
+	/** まるごと先読み: 次のまだの本を開く。無ければ終わり */
+	private boolean ccmOpenNext() {
+		String name = CcmBatch.next(this);
+		ccmUpdateToolbar();
+		if (name == null) {
+			Toast.makeText(this, ccmT("まるごと先読みが終わりました", "Folder prefetch finished", "整个文件夹预读已完成"), Toast.LENGTH_LONG).show();
+			CallCcmLibrary.log(CallCcmLibrary.LOG_INFO, "まるごと先読み: 終わり " + mPath);
+			return false;
+		}
+		CallCcmLibrary.log(CallCcmLibrary.LOG_INFO, "まるごと先読み: 開く " + CcmBatch.position() + " " + name);
+		setDrawEnable();
+		Intent intent = new Intent(FileSelectActivity.this, ImageActivity.class);
+		intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+		intent.putExtra("Server", mServer.getSelect());
+		intent.putExtra("Uri", mURI);
+		if (CCM_HERE.equals(name) || name.endsWith("/")) {
+			// 画像のフォルダ（openImageDir と同じ開き方）
+			intent.putExtra("Path", DEF.relativePath(mActivity, mPath, CCM_HERE.equals(name) ? "" : name));
+			intent.putExtra("File", "");
+		}
+		else {
+			intent.putExtra("Path", mPath);
+			intent.putExtra("File", name);
+		}
+		intent.putExtra("User", mServer.getUser());
+		intent.putExtra("Pass", mServer.getPass());
+		intent.putExtra("Image", "");
+		intent.putExtra("CcmBatch", true);
+		startActivityForResult(intent, DEF.REQUEST_IMAGE);
+		return true;
 	}
 
 	// Activityのバックグラウンド状態がしばらく継続
@@ -1527,7 +1801,7 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 						// ショートカットをHOMEに作成する
 						if (android.os.Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 							// Android 8 O API26 以降
-							Icon icon = Icon.createWithResource(mActivity, R.drawable.comittonxx);
+							Icon icon = Icon.createWithResource(mActivity, R.mipmap.ic_ccm);
 							ShortcutInfo shortcut = new ShortcutInfo.Builder(mActivity, title)
 									.setShortLabel(title)
 									.setLongLabel(title)
@@ -1544,7 +1818,7 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 
 							intent.putExtra(Intent.EXTRA_SHORTCUT_INTENT, shortcutIntent);
 							intent.putExtra(Intent.EXTRA_SHORTCUT_NAME, title);
-							Parcelable iconResource = Intent.ShortcutIconResource.fromContext(mActivity, R.drawable.icon);
+							Parcelable iconResource = Intent.ShortcutIconResource.fromContext(mActivity, R.mipmap.ic_ccm);
 							intent.putExtra(Intent.EXTRA_SHORTCUT_ICON_RESOURCE, iconResource);
 							intent.setAction("com.android.launcher.action.INSTALL_SHORTCUT");
 							sendBroadcast(intent);
@@ -1799,6 +2073,7 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 					}
 				});
 				dialog = dialogBuilder.create();
+				mCcmResumeDlg = dialog;
 				break;
 			}
 			case DEF.MESSAGE_RESETLOCAL:{
@@ -1987,7 +2262,8 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 		// ダウンロード数
 		menu.add(0, DEF.MENU_DOWLOAD_COUNT, Menu.NONE, res.getString(R.string.downloadCountMenu)).setIcon(android.R.drawable.ic_menu_info_details);
 		// ライセンス情報
-		//menu.add(0, DEF.MENU_LICENSE, Menu.NONE, res.getString(R.string.licenseMenu)).setIcon(android.R.drawable.ic_menu_info_details);
+		// ComiColorMate: ライセンス表記（ComittoNxX・AI着色・モデル）
+		menu.add(0, DEF.MENU_LICENSE, Menu.NONE, res.getString(R.string.licenseMenu)).setIcon(android.R.drawable.ic_menu_info_details);
 		// 終了
 		//menu.add(0, DEF.MENU_QUIT, Menu.NONE, res.getString(R.string.exitMenu)).setIcon(android.R.drawable.ic_menu_close_clear_cancel);
 		return ret;
@@ -2092,7 +2368,12 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 			mInformation.showDownloads(mHandler);
 		}
 		else if (id == DEF.MENU_LICENSE) {
-			// ライセンス情報
+			// ライセンス情報（ComiColorMate）
+			src.comitton.dialog.CcmLicenseDialog.show(this);
+		}
+		else if (id == DEF.MENU_CCM_AI) {
+			// ComiColorMate v0.4.1: AI着色・動きのまとめ画面（オン・オフ、モデルのダウンロード、着色モデルの選択）
+			src.comitton.dialog.CcmAiDialogs.showPanel(this, CallCcmLibrary.coloringPref(this), CallCcmLibrary.motionPref(this), null);
 		}
 	}
 
@@ -2173,6 +2454,7 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 		if (mFileList.getFileList(mMarker, mFilter, mApplyDir) != null) {
 			mListScreenView.setFileList(mFileList.getFileList(mMarker, mFilter, mApplyDir), false);
 		}
+		ccmUpdateToolbar();
 
 		// カーソル位置設定
 		if (mLoadListCursor != null && !mLoadListCursor.isEmpty()) {
@@ -2363,6 +2645,10 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 					case DEF.TOOLBAR_EXIT:
 						// アプリ終了
 						finishApplication();
+						break;
+					case DEF.TOOLBAR_CCM:
+						// ComiColorMate: フォルダまるごと先読み
+						ccmBatchButton();
 						break;
 				}
 			}
@@ -2570,10 +2856,10 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 		int i = 0;
 		if (mFileData.getType() == FileData.FILETYPE_IMG) {
 			if (mServer.getSelect() == DEF.INDEX_LOCAL) {
-				items = new String[2 + (delmenu ? 1 : 0) + (renmenu ? 1 : 0)];
+				items = new String[3 + (delmenu ? 1 : 0) + (renmenu ? 1 : 0)];
 			}
 			else {
-				items = new String[3 + (delmenu ? 1 : 0) + (renmenu ? 1 : 0)];
+				items = new String[4 + (delmenu ? 1 : 0) + (renmenu ? 1 : 0)];
 				// SMBのイメージファイルの時はダウンロード
 				items[i] = ope4;
 				mOperate[i] = OPERATE_DOWN;
@@ -2598,6 +2884,10 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 			// 親ディレクトリのサムネイルとして設定
 			items[i] = ope100;
 			mOperate[i] = OPERATE_SETTHUMBASDIR;
+			i++;
+			// ComiColorMate: このフォルダ（画像の本）の保存を消す
+			items[i] = ccmT("AI着色・動きの保存を消す…", "Delete saved AI colors / motion…", "删除AI上色・动作的保存…");
+			mOperate[i] = OPERATE_CCMCLEAR;
 			i++;
 		}
 		else {
@@ -2653,6 +2943,10 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 			}
 			if (mFileData.getType() != FileData.FILETYPE_DIR && mFileData.getType() != FileData.FILETYPE_TXT) {
 				// 先頭ページを範囲選択してサムネイルに設定
+				itemnum++;
+			}
+			if (mFileData.getType() != FileData.FILETYPE_TXT) {
+				// ComiColorMate: この作品の保存を消す
 				itemnum++;
 			}
 
@@ -2757,6 +3051,12 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 				// サムネイルキャッシュ削除
 				items[i] = ope9;
 				mOperate[i] = OPERATE_DELCACHE;
+				i++;
+			}
+			if (mFileData.getType() != FileData.FILETYPE_TXT) {
+				// ComiColorMate: この作品の保存を消す
+				items[i] = ccmT("AI着色・動きの保存を消す…", "Delete saved AI colors / motion…", "删除AI上色・动作的保存…");
+				mOperate[i] = OPERATE_CCMCLEAR;
 				i++;
 			}
 		}
@@ -2873,6 +3173,10 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 
 					case OPERATE_SETTHUMBASDIR:		// 親ディレクトリのサムネイルとして設定
 						mThumbnailLoader.setThumbnailCache(DEF.relativePath(mActivity, mURI, mPath, mFileData.getName()), DEF.relativePath(mActivity, mURI, mPath));
+						break;
+
+					case OPERATE_CCMCLEAR:		// ComiColorMate この作品の保存を消す
+						ccmClearBook(mFileData);
 						break;
 
 					case OPERATE_SETTHUMBCROPPED:		// クロップしてサムネイルに設定

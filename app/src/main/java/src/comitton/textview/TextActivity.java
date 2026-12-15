@@ -368,6 +368,8 @@ public class TextActivity extends AppCompatActivity implements OnTouchListener, 
 
 		RANGE_FLICK = (int)(50 * mDensity);
 
+		// ComiColorMate: 回転などで作り直すとき、メニューを戻せずに落ちないように
+		src.comitton.dialog.CcmFragmentGuard.install(this);
 		super.onCreate(savedInstanceState);
 
 		// タイトル非表示

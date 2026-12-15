@@ -14,6 +14,8 @@ public class CallImgLibrary {
 	private static int logLevel = Logcat.LOG_LEVEL_DEBUG;
 
 	static {
+		// ComiColorMate 着色コアを先に読み込む（無くても動く）
+		CallCcmLibrary.load();
 		// JNIライブラリのロード
 		System.loadLibrary("comitton");
 	}
@@ -39,6 +41,14 @@ public class CallImgLibrary {
 	private static native int ImageDraw(int index, int page, int half, int x, int y, Bitmap bitmap);
 	private static native int ImageScaleDraw(int index, int page, int rotate, int sx, int sy, int scx, int scy, int dx, int dy, int dcx, int dcy, int psel, Bitmap bm, int cutLeft, int cutRight, int cutTop, int cutBottom);
 	private static native int ImageCancel(int index, int flag);
+	private static native int ImageColorizeCached(int index, int page, int half);
+	private static native int ImageColorizeBegin(int index, int page, int half);
+	/** ComiColorMate: Begin で写したページを着色する（mLock を持たずに呼ぶ）。ページ送りでは止まらない */
+	public static native int ImageColorizeRun(int index);
+	/** ComiColorMate: Run の結果を書き戻す（mLock 保持中）。0=書き戻した, 1=ページが作り直されていたので捨てた */
+	public static native int ImageColorizeEnd(int index, int write);
+	/** ComiColorMate: 実行中の Run を止める（どのスレッドからでもよい） */
+	public static native void ImageColorizeRunCancel(int index);
 
 	public static native int ThumbnailInitialize(long id, int pagesize, int pagenum, int imageNum);
 	public static native int ThumbnailCheck(long id, int index);
@@ -181,6 +191,29 @@ public class CallImgLibrary {
 		Logcat.v(logLevel, "index=" + index);
 		int ret = ImageCancel(index, flag);
 		checkResult(context, handler, ret, "ImageCancel: index=" + index);
+		return ret;
+	}
+
+	/**
+	 * ComiColorMate: 拡大縮小済みのページをその場でAI着色する（キャッシュスレッド専用、mLock 保持中に呼ぶ）。
+	 * 戻り値は ImageColorize.cpp の ImageColorizeCached を参照。中断はエラー表示しない。
+	 */
+	public static int ImageColorizeCached(Context context, Handler handler, int index, int page, int half) {
+		int ret = ImageColorizeCached(index, page, half);
+		if (ret != DEF.ERROR_CODE_USER_CANCELED) {
+			checkResult(context, handler, ret, "ImageColorizeCached: index=" + index + ", page=" + page);
+		}
+		return ret;
+	}
+
+	/**
+	 * ComiColorMate: 着色の準備（mLock 保持中）。拡大縮小済みのページを作業用に写す。0 なら Run → End と続ける。
+	 */
+	public static int ImageColorizeBegin(Context context, Handler handler, int index, int page, int half) {
+		int ret = ImageColorizeBegin(index, page, half);
+		if (ret != 0) {
+			checkResult(context, handler, ret, "ImageColorizeBegin: index=" + index + ", page=" + page);
+		}
 		return ret;
 	}
 

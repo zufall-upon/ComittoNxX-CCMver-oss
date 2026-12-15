@@ -93,6 +93,7 @@ typedef struct imagedata {
 	short		SclFlag[3];
 	int		SclWidth[3];
 	int		SclHeight[3];
+	int		SclGen[3];	// ComiColorMate: 拡大縮小バッファが作り直し・解放されるたびに増える（着色の書き戻しの確認用）
 } IMAGEDATA;
 
 typedef struct buff_manage {
@@ -174,6 +175,14 @@ int ImageSharpen(int, int, int, int, int, int, int);
 int ImageBlur(int, int, int, int, int, int, int);
 int ImageInvert(int, int, int, int, int, int);
 int ImageGray(int, int, int, int, int, int);
+int ImageColorize(int, int, int, int, int, int);
+int ImageColorizeCached(int, int, int);
+void ImageColorizeCancel(int);
+int ImageColorizeBegin(int, int, int);
+int ImageColorizeRun(int);
+int ImageColorizeEnd(int, int);
+void ImageColorizeRunCancel(int);
+void BumpSclGen(int, int, int);
 int ImageBright(int, int, int, int, int, int, int, int);
 
 int CreateScaleNear(int, int, int, int, int, int, int, int);

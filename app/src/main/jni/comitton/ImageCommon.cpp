@@ -860,6 +860,10 @@ int ReleaseBuff(int index, int page, int type, int half)
 {
 	// ページデータ解放
 	int	i;
+	if (type == 1 || type == -1) {
+		// ComiColorMate: 拡大縮小バッファが捨てられる（裏で着色中の結果は書き戻さない）
+		BumpSclGen(index, page, half);
+	}
 	for (i = 0 ; i < gBuffNum[index] ; i ++) {
 		if (gBuffMng[index][i].Page == page || page == -1) {
 			if (gBuffMng[index][i].Type == type || type == -1) {
@@ -876,4 +880,24 @@ int ReleaseBuff(int index, int page, int type, int half)
 		}
 	}
 	return 0;
+}
+
+// ComiColorMate: page/half の拡大縮小バッファの世代を進める（page=-1 は全ページ、half=-1 は3つとも）
+void BumpSclGen(int index, int page, int half)
+{
+	if (index < 0 || MAX_BUFFER_INDEX <= index || gImageData[index] == nullptr) {
+		return;
+	}
+	int p0 = page < 0 ? 0 : page;
+	int p1 = page < 0 ? (int)gTotalPages[index] : page + 1;
+	if (p1 > gTotalPages[index]) {
+		p1 = (int)gTotalPages[index];
+	}
+	for (int p = p0 ; p < p1 ; p ++) {
+		for (int h = 0 ; h < 3 ; h ++) {
+			if (half < 0 || half == h) {
+				gImageData[index][p].SclGen[h] ++;
+			}
+		}
+	}
 }

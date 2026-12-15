@@ -133,6 +133,9 @@
     <string name="sharpenMenu">画像シャープ化(%)</string>
     <string name="invertMenu">色反転</string>
     <string name="grayMenu">グレースケール化</string>
+    <string name="colorizeSettingsMenu">AI着色の設定…</string>
+    <string name="ccmAiMenu">AI着色・動き（モデル・オンオフ）</string>
+    <string name="colorizeMenu">AI着色</string>
     <string name="coloringMenu">自動着色</string>
     <string name="moireMenu">モアレ軽減</string>
     <string name="topsingleMenu">先頭ページを単独表示</string>
@@ -529,6 +532,7 @@
     <string name="ToolbarSearch">検索文字列設定\n(テキストビュワーのみ)</string>
     <string name="ToolbarShare">共有\n(イメージビュワーのみ)</string>
     <string name="ToolbarRotate">画面方向切り替え</string>
+    <string name="ToolbarCcmColor">AI着色・動き\n(イメージビュワーのみ、長押しで設定)</string>
     <string name="ToolbarRotateImage">画像の回転\n(イメージビュワーのみ)</string>
     <string name="ToolbarSelectThum">サムネイルに設定\n(イメージビュワーのみ)</string>
     <string name="ToolbarTrimThumb">範囲選択してサムネイルに設定\n(イメージビュワーのみ)</string>

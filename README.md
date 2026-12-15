@@ -1,3 +1,23 @@
+# ComittoNxX-CCMver
+
+このリポジトリは [ComittoNxX](https://github.com/ComittoNxA/ComittoNxX)（Unlicense）のフォークで、
+[ComiColorMate](https://github.com/zufall-upon/ComiColorMate) の AI着色と動き（軽量アニメ）を加えた Android 版
+「ComittoNxX-CCMver」のソースです。This is a fork of ComittoNxX with ComiColorMate's AI coloring and motion added.
+
+- APK: このリポジトリの [Releases](https://github.com/zufall-upon/ComittoNxX-CCMver-oss/releases)
+- AIモデル（アプリが初回にダウンロードするもの）とそのライセンス・出典・改変内容:
+  [ComittoNxX-CCMver-models](https://github.com/zufall-upon/ComittoNxX-CCMver-models)
+- 各部分のライセンス: `app/src/main/assets/ccm_licenses.txt`（アプリのメニュー「AIモデルのライセンス」と同じ）
+  - ComittoNxX 由来の部分: Unlicense（下の元の README のとおり）
+  - ComiColorMate の追加部分（`ccm-core`、`ccm-motion` など）: MIT
+- 使い方: [docs/CCM-GUIDE.md](docs/CCM-GUIDE.md)
+- 署名鍵とパスワードはこのリポジトリに含めていません（`signingConfigs/release.gradle` は外のファイルを読むだけです）。
+- 公開しているのは v0.4.1fix1 時点のソースです。
+
+以下は元の ComittoNxX の README です。
+
+---
+
 # ComittoNxX
 
 <img src="app/src/main/res/drawable-hdpi/comittonxx.png" width="100" align="right" alt="logo">

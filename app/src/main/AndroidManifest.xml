@@ -161,6 +161,18 @@
             android:resizeableActivity="true" >
         </activity>
 
+        <!-- ComiColorMate v0.4.1: 自分の着色モデルをファイル選択で取り込む（画面は透明） -->
+        <activity
+            android:name="src.comitton.dialog.CcmPickModelActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:exported="false" />
+
+        <!-- ComiColorMate: XNNPACK を別プロセスで試す（落ちても本体は落ちない） -->
+        <service
+            android:name="src.comitton.jni.CcmTrialService"
+            android:process=":ccmtrial"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.provider"
@@ -183,5 +195,6 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 </manifest>

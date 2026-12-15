@@ -1,0 +1,13 @@
+// ComiColorMate: Google Play 用 AAB のモデルパック（Play Asset Delivery）。
+// install-time なのでアプリと一緒に入り、本体の assets と同じに AssetManager から読める（展開の処理は変えない）。
+// 中身は ccm-assets/ccm（.gitignore 済み、手で入れる APK の debug と同じファイル）。
+plugins {
+    id 'com.android.asset-pack'
+}
+
+assetPack {
+    packName = "ccm_models"
+    dynamicDelivery {
+        deliveryType = "install-time"
+    }
+}

@@ -29,6 +29,7 @@ import android.graphics.Color;
 import android.graphics.Point;
 import android.graphics.pdf.PdfRenderer;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.os.Message;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
@@ -42,6 +43,7 @@ import src.comitton.fileview.data.FileData;
 import src.comitton.fileaccess.FileAccessException;
 import src.comitton.fileaccess.WorkStream;
 import src.comitton.jni.CallImgLibrary;
+import src.comitton.jni.CallCcmLibrary;
 import src.comitton.jni.CallJniLibrary;
 import src.comitton.fileview.data.FileListItem;
 import src.comitton.fileaccess.RarInputStream;
@@ -1409,6 +1411,7 @@ public class ImageManager extends InputStream implements Runnable {
 	public void reverseOrder() {
 		mCacheBreak = true;
 		CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 1);
+		ccmCancelRun();
 		synchronized (mLock) {
 			if (!mCloseFlag) {
 				CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 0);
@@ -1441,6 +1444,7 @@ public class ImageManager extends InputStream implements Runnable {
 	public void clearMemCache() {
 		mCacheBreak = true;
 		CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 1);
+		ccmCancelRun();
 		synchronized (mLock) {
 			if (!mCloseFlag) {
 				CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 0);
@@ -1481,14 +1485,18 @@ public class ImageManager extends InputStream implements Runnable {
 			// 処理中断フラグ
 			boolean fContinue = false;
 
-			if (sleepTimer > 0) {
-				try {
-					// 指定秒数スリープ
-					Thread.sleep(sleepTimer);
-				}
-				catch (InterruptedException e) {
+			// ComiColorMate v0.4.1: 準備した着色をロックの外で行う（その間もめくりは止まらない）
+			CcmJob ccmJob = mCcmJob;
+			if (ccmJob != null) {
+				mCcmJob = null;
+				ccmRunJob(ccmJob);
+				sleepTimer = 50;
+				continue;
+			}
 
-				}
+			if (sleepTimer > 0) {
+				// 指定秒数スリープ（ComiColorMate: 表示ページができたら ccmWake で途中で起きる）
+				ccmSleep(sleepTimer, false);
 			}
 			sleepTimer = 50;
 
@@ -1501,11 +1509,9 @@ public class ImageManager extends InputStream implements Runnable {
 					prevReadPage = -1;
 				}
 
-				try {
-					Thread.sleep(300);
-				}
-				catch (InterruptedException e) {
-
+				// ComiColorMate v0.4.1: めくりの拡大縮小が済んだら（ccmWake）300ミリ秒待たずに続ける
+				if (ccmSleep(300, true) && !mCacheBreak && !mCacheSleep) {
+					sleepTimer = 0;
 				}
 				continue;
 			}
@@ -1513,6 +1519,10 @@ public class ImageManager extends InputStream implements Runnable {
 			synchronized (mLock) {
 				if (mCloseFlag) {
 					break;
+				}
+				// ComiColorMate: 表示中（と次）のページを先に着色する。1回に1ページだけ
+				if (ccmColorizeStep(true)) {
+					continue;
 				}
 				if (fMemCacheExec) {
 					int iPrio;
@@ -1728,6 +1738,14 @@ public class ImageManager extends InputStream implements Runnable {
 				}
 				if (fContinue) {
 					// スケール作成した
+					continue;
+				}
+				// ComiColorMate: 先読み済みのページを着色する（読み込むページが無いとき）
+				if (page == -1 && !mCacheBreak && ccmColorizeStep(false)) {
+					continue;
+				}
+				// ComiColorMate: それも無ければ、メモリの外のページを先回りして着色する（全ページの設定のとき）
+				if (page == -1 && !fMemCacheExec && !mCacheBreak && ccmPrefetchStep()) {
 					continue;
 				}
 
@@ -2043,6 +2061,9 @@ public class ImageManager extends InputStream implements Runnable {
 	// ビットマップ読み込み開始
 	public ImageData loadBitmap(int page, boolean notice) throws IOException {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
+		if (mColoring != 0) {
+			CallCcmLibrary.log(CallCcmLibrary.LOG_DEBUG, "ページ読み込み page=" + page);
+		}
 		// パラメタチェック
 		if (mFileList != null && page < 0 && mFileList.length <= page) {
 			return null;
@@ -2051,6 +2072,8 @@ public class ImageManager extends InputStream implements Runnable {
 		ImageData id = null;
 		mCacheBreak = true;
 		CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 1);
+		// ComiColorMate v0.4.1: 裏で別のページを着色中なら止めて、めくった先を先に塗る
+		ccmPreemptFor(page);
 		synchronized (mLock) {
 			if (!mCloseFlag) {
 				mCacheBreak = false;
@@ -2274,6 +2297,12 @@ public class ImageManager extends InputStream implements Runnable {
 				if (!mCloseFlag) {
 					Logcat.v(logLevel, "mCloseFlag=false");
 					mCloseFlag = true;
+					// ComiColorMate: 着色中の推論を止める（数十ミリ秒で止まる）
+					CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 1);
+					// v0.4.1: ロックの外の着色も止める（GPU は止まらないが、書き戻しはしない）
+					if (mCacheIndex >= 0) {
+						CallImgLibrary.ImageColorizeRunCancel(mCacheIndex);
+					}
 					if (mThread != null) {
 						Logcat.v(logLevel, "mThread.interrupt()");
 						mThread.interrupt();
@@ -2309,7 +2338,11 @@ public class ImageManager extends InputStream implements Runnable {
 						mPdfRenderer = null;
 					}
 					Logcat.v(logLevel, "CallImgLibrary.ImageTerminate(mActivity, mHandler, mCacheIndex=" + mCacheIndex + ")");
-					int returnCode = CallImgLibrary.ImageTerminate(mActivity, mHandler, mCacheIndex);
+					int returnCode;
+					// ComiColorMate: キャッシュスレッドがバッファを使い終わってから解放する
+					synchronized (mLock) {
+						returnCode = CallImgLibrary.ImageTerminate(mActivity, mHandler, mCacheIndex);
+					}
 					Logcat.v(logLevel, "returnCode=" + returnCode);
 				}
 				else {
@@ -2735,6 +2768,8 @@ public class ImageManager extends InputStream implements Runnable {
 	private static class MemCacheFlag {
 		public boolean fSource = false;
 		public boolean[] fScale = { false, false, false };
+		/** ComiColorMate: 今の拡大縮小結果をAI着色の処理に通した（着色済み・カラーページで塗らない・エラーを含む） */
+		public boolean[] fColor = { false, false, false };
 	}
 
 	private boolean MemoryCacheInit(int memsize, int next, int prev, int total, long maxorglen) {
@@ -3450,6 +3485,24 @@ public class ImageManager extends InputStream implements Runnable {
 		return id;
 	}
 
+	/**
+	 * ComiColorMate: アニメGIF表示用に、そのページのファイルをそのまま読む（表示のスレッド以外から呼ぶ）。
+	 * GIFでない・大きすぎる・PDF などは null。
+	 */
+	public byte[] ccmGifBytes(int page, int maxBytes) {
+		synchronized (mLock) {
+			if (mCloseFlag || mFileList == null || page < 0 || page >= mFileList.length || mFileType == FileData.FILETYPE_PDF) {
+				return null;
+			}
+			FileListItem f = mFileList[page];
+			if (f == null || f.name == null || !f.name.toLowerCase(java.util.Locale.ROOT).endsWith(".gif")
+					|| f.orglen <= 0 || f.orglen > maxBytes) {
+				return null;
+			}
+			return loadExpandData(f.name);
+		}
+	}
+
 	public byte[] loadExpandData(String filename) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します. filename=" + filename + ", mFileList.length=" + mFileList.length);
@@ -4001,6 +4054,7 @@ public class ImageManager extends InputStream implements Runnable {
 	private int mSharpen;	// シャープ化
 	private int mInvert;	// カラー反転
 	private int mGray;		// グレースケール
+	private int mColoring;	// ComiColorMate AI着色
 	private int mMoire;		// モアレ軽減
 	private int mTopSingle;	// 先頭単ページ
 	private int mGamma;		// ガンマ補正
@@ -4015,6 +4069,7 @@ public class ImageManager extends InputStream implements Runnable {
 	public void setViewSize(int width, int height) {
 		mScrWidth = width;
 		mScrHeight = height;
+		ccmResetPrefetch();
 
 		CallImgLibrary.ImageScaleFree(mActivity, mHandler, mCacheIndex, -1, -1);
 		if (mFileList != null && mMemCacheFlag != null) {
@@ -4025,6 +4080,591 @@ public class ImageManager extends InputStream implements Runnable {
 					mMemCacheFlag[i].fScale[1] = false;
 					mMemCacheFlag[i].fScale[2] = false;
 				}
+			}
+		}
+	}
+
+	/** AI着色そのもの（mColoring は「着色の処理に通す」= 着色か動きのどちらかがオン） */
+	private boolean mCcmColor;
+
+	// ComiColorMate: AI着色・動きのオンオフ（別々）。どちらかがオンならページを着色の処理に通し
+	// （白黒ページはその前に動きの解析へ回る）、着色がオフならそこで白黒のまま戻る
+	public void setCcm(boolean coloring, boolean motion) {
+		int value = (coloring || motion) ? 1 : 0;
+		boolean colorChanged = mCcmColor != coloring;
+		boolean wasOn = mColoring != 0;
+		mCcmColor = coloring;
+		if (mColoring == value && !colorChanged) {
+			return;
+		}
+		mColoring = value;
+		ccmResetPrefetch();
+		CallCcmLibrary.log(CallCcmLibrary.LOG_INFO, "AI着色 " + (coloring ? "オン" : "オフ") + "・動き " + (motion ? "オン" : "オフ"));
+		if (mCacheIndex >= 0 && (value == 0 || (wasOn && colorChanged))) {
+			// 着色済みの拡大縮小結果を白黒に作り直す／動きだけで通したページを塗り直す。
+			// 全部オフからオンにするときは作り直さない（裏でその場で塗る）
+			freeScaleCache();
+		}
+	}
+
+	// ---------------------------------------------------------------- ComiColorMate
+
+	/** この時刻（uptimeMillis）までは着色しない。表紙の色を覚える間や、エンジンが使用中のとき */
+	private volatile long mCcmHoldUntil = 0;
+
+	/** 表紙の色を覚えている間は着色を待たせる（最大 ms ミリ秒）。0 で解除 */
+	public void setCcmHold(long ms) {
+		mCcmHoldUntil = ms > 0 ? SystemClock.uptimeMillis() + ms : 0;
+	}
+
+	// ---------------------------------------------------------------- v0.4.1 ロックの外の着色
+	// 以前は mLock を持ったまま着色していたので、中断できない GPU 推論の間はめくりが mLock を待って止まった。
+	// 今は Begin（mLock あり: ページを写す）→ Run（ロックなし）→ End（mLock あり: 書き戻す）。
+	// その間にページが作り直し・解放されていれば、ネイティブ側の世代番号（SclGen）が変わっていて書き戻さない。
+
+	private static final class CcmJob {
+		int page;
+		int half;
+		/** 準備したときの mMemCacheFlag[page]（キャッシュを作り直したら別物になる） */
+		MemCacheFlag flag;
+		/** 本の全ページ先回りの着色（済んだらメモリから捨てる） */
+		boolean prefetch;
+		boolean redo;
+		/** 先回りの記録（設定が変わって作り直されたら別物になる） */
+		boolean[] done;
+		byte[] halfDone;
+		long start;
+	}
+
+	/** v0.4.1: キャッシュスレッドの待ちを途中で起こす（interrupt は読み込み中のファイルを壊しうるので使わない） */
+	private final Object mCcmWakeLock = new Object();
+	private boolean mCcmWakeFlag;
+
+	/** 表示するページの拡大縮小が済んだ: 着色の待ちをすぐ起こす */
+	public void ccmWake() {
+		if (mColoring == 0) {
+			return;
+		}
+		synchronized (mCcmWakeLock) {
+			mCcmWakeFlag = true;
+			mCcmWakeLock.notifyAll();
+		}
+	}
+
+	/**
+	 * ms ミリ秒待つ。着色がオンなら ccmWake で途中で起きる。
+	 * @param consume true なら起こされた印を消す（false はめくりの途中なら印を残し、次の待ちもすぐ抜ける）
+	 * @return 起こされたら true
+	 */
+	private boolean ccmSleep(long ms, boolean consume) {
+		if (mColoring == 0) {
+			try {
+				Thread.sleep(ms);
+			} catch (InterruptedException ignored) {
+			}
+			return false;
+		}
+		synchronized (mCcmWakeLock) {
+			long until = SystemClock.uptimeMillis() + ms;
+			try {
+				while (!mCcmWakeFlag && mRunningFlag) {
+					long left = until - SystemClock.uptimeMillis();
+					if (left <= 0) break;
+					mCcmWakeLock.wait(left);
+				}
+			} catch (InterruptedException ignored) {
+			}
+			boolean woke = mCcmWakeFlag;
+			if (woke && (consume || !mCacheBreak)) {
+				mCcmWakeFlag = false;
+			}
+			return woke;
+		}
+	}
+
+	/** run() の先頭でロックの外で着色するページ。キャッシュスレッドだけが読み書きする */
+	private CcmJob mCcmJob;
+	/** ロックの外で着色中のページ（-1 なし）。ほかのスレッドが見る */
+	private volatile int mCcmRunPage = -1;
+
+	/** 先回りで塗る半分（1ページ全体か、半分表示の横長ページなら左右） */
+	private int[] ccmPrefetchHalves(int page) {
+		return isHalfView() && !DEF.checkPortrait(mFileList[page].width, mFileList[page].height, mScrRotate)
+				? new int[]{ImageData.HALF_LEFT, ImageData.HALF_RIGHT} : new int[]{ImageData.HALF_NONE};
+	}
+
+	/** mLock 保持中: page/half を写して、次の周回でロックの外で着色する。@return 何か処理した（または待つ）なら true */
+	private boolean ccmBeginJob(int page, int half, MemCacheFlag flag, boolean prefetch) {
+		boolean redo = ccmRedoBegin(page, half);
+		int ret = CallImgLibrary.ImageColorizeBegin(mActivity, mHandler, mCacheIndex, page, half);
+		if (ret != 0) {
+			ccmRedoEnd(redo, page, half, DEF.ERROR_CODE_USER_CANCELED);
+			if (ret == CallCcmLibrary.RESULT_BUSY) {
+				// 前の本の着色がまだ終わっていない
+				mCcmHoldUntil = SystemClock.uptimeMillis() + 500;
+				return false;
+			}
+			// 写せなかった（メモリ不足など）。このページは着色を通したことにする（以前の失敗と同じ扱い）
+			flag.fColor[half] = true;
+			CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, "着色の準備に失敗 page=" + page + " half=" + half + " ret=" + ret);
+			return true;
+		}
+		CcmJob job = new CcmJob();
+		job.page = page;
+		job.half = half;
+		job.flag = flag;
+		job.prefetch = prefetch;
+		job.redo = redo;
+		job.done = mCcmDone;
+		job.halfDone = mCcmHalfDone;
+		job.start = SystemClock.uptimeMillis();
+		mCcmJob = job;
+		return true;
+	}
+
+	/** ロックの外: 着色して、mLock を取って仕上げる（Begin が通ったら必ず End まで行く） */
+	private void ccmRunJob(CcmJob job) {
+		int ret = DEF.ERROR_CODE_USER_CANCELED;
+		mCcmRunPage = job.page;
+		try {
+			if (!mCloseFlag && mColoring != 0) {
+				ret = CallImgLibrary.ImageColorizeRun(mCacheIndex);
+			}
+		} finally {
+			mCcmRunPage = -1;
+			synchronized (mLock) {
+				ccmFinishJob(job, ret);
+			}
+		}
+	}
+
+	/** mLock 保持中: 着色の結果を書き戻す（ページが作り直されていたら捨てる） */
+	private void ccmFinishJob(CcmJob job, int ret) {
+		final int page = job.page;
+		final int half = job.half;
+		boolean colored = ret == CallCcmLibrary.RESULT_MODEL || ret == CallCcmLibrary.RESULT_DUMMY;
+		boolean flagOk = !mCloseFlag && mColoring != 0 && mMemCacheFlag != null && page < mMemCacheFlag.length
+				&& mMemCacheFlag[page] == job.flag && job.flag.fScale[half] && !job.flag.fColor[half];
+		int end = CallImgLibrary.ImageColorizeEnd(mCacheIndex, flagOk && colored ? 1 : 0);
+		long ms = SystemClock.uptimeMillis() - job.start;
+		try {
+			if (ret == DEF.ERROR_CODE_USER_CANCELED) {
+				ccmRedoEnd(job.redo, page, half, ret);
+				CallCcmLibrary.log(CallCcmLibrary.LOG_DEBUG, "着色中断 page=" + page + " half=" + half + " " + ms + "ms");
+				return;
+			}
+			if (ret == CallCcmLibrary.RESULT_BUSY || ret == CallCcmLibrary.RESULT_NOT_READY) {
+				// 読み込み中・表紙の学習中。少し待ってからやり直す（待つ間もページ送りは止めない）
+				ccmRedoEnd(job.redo, page, half, ret);
+				mCcmHoldUntil = SystemClock.uptimeMillis() + 500;
+				return;
+			}
+			if (job.prefetch && job.done == mCcmDone && job.halfDone == mCcmHalfDone && job.halfDone != null
+					&& page < job.halfDone.length) {
+				// 先回りは保存できれば目的を果たしている（書き戻せなくても、表示するときは保存から一瞬で戻る）
+				job.halfDone[page] |= (byte) (1 << half);
+				boolean all = true;
+				if (page < mFileList.length) {
+					for (int h : ccmPrefetchHalves(page)) {
+						if ((job.halfDone[page] & (1 << h)) == 0) all = false;
+					}
+				}
+				if (all) job.done[page] = true;
+			}
+			if (!flagOk || (colored && end != 0)) {
+				// 着色の間にページが作り直された・メモリから捨てられた。白黒のまま残し、あとで（保存から）やり直す
+				ccmRedoEnd(job.redo, page, half, DEF.ERROR_CODE_USER_CANCELED);
+				CallCcmLibrary.log(CallCcmLibrary.LOG_DEBUG, "着色したがページが変わったので捨てた page=" + page + " half=" + half + " " + ms + "ms");
+				return;
+			}
+			ccmRedoEnd(job.redo, page, half, ret);
+			job.flag.fColor[half] = true;
+			ccmNoteResult(page, ret);
+			if (!job.prefetch && mCcmDone != null && page < mCcmDone.length) {
+				mCcmDone[page] = true;
+			}
+			if (ret < 0) {
+				CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, "着色失敗 page=" + page + " half=" + half + " ret=" + ret);
+			}
+			else {
+				CallCcmLibrary.log(CallCcmLibrary.LOG_DEBUG, (job.prefetch ? "先回り着色" : "着色") + " page=" + page + " half=" + half + " ret=" + ret + " " + ms + "ms");
+			}
+			if (colored && !job.prefetch) {
+				sendMessage(mHandler, DEF.HMSG_CCM_COLORED, page, half, null);
+			}
+		} finally {
+			if (job.prefetch && !mCloseFlag && mMemCacheFlag != null && page < mMemCacheFlag.length) {
+				// 表示用の範囲に入っていなければメモリから捨てる（範囲に入ったならそのまま使う）
+				int c = mCurrentPage;
+				boolean keep = c - mMemPrevPages <= page && page <= c + mMemNextPages;
+				if (!keep && mMemCacheFlag[page].fSource) {
+					memFreeCache(page);
+				}
+			}
+		}
+	}
+
+	/**
+	 * めくった先のページがまだ白黒なら、裏で着色中の別のページを止めて先に回す（CPU なら数十ミリ秒で止まる。
+	 * GPU は止まらないが、ロックを持っていないのでめくりは待たない）。どのスレッドからでもよい。
+	 */
+	private void ccmPreemptFor(int page) {
+		int run = mCcmRunPage;
+		if (run < 0 || run == page || run == page + 1 || mCacheIndex < 0) {
+			return;
+		}
+		MemCacheFlag[] flags = mMemCacheFlag;
+		if (flags != null && page >= 0 && page < flags.length) {
+			MemCacheFlag f = flags[page];
+			if (f.fColor[0] || f.fColor[1] || f.fColor[2]) {
+				return;
+			}
+		}
+		CallCcmLibrary.log(CallCcmLibrary.LOG_DEBUG, "めくった先を先に塗るため裏の着色を止める run=" + run + " page=" + page);
+		CallImgLibrary.ImageColorizeRunCancel(mCacheIndex);
+	}
+
+	/** 設定変更・本を閉じるとき: 裏の着色を止める（結果は End で捨てる） */
+	private void ccmCancelRun() {
+		if (mCcmRunPage >= 0 && mCacheIndex >= 0) {
+			CallImgLibrary.ImageColorizeRunCancel(mCacheIndex);
+		}
+	}
+
+	/**
+	 * 拡大縮小済みでまだ着色していないページを1つだけ、その場で着色する（キャッシュスレッドから mLock を持って呼ぶ）。
+	 * 表示中のページは先に白黒で出ていて、着色が済んだら HMSG_CCM_COLORED で描き直してもらう。
+	 * ページ送りなどで ImageCancel が呼ばれると推論は数十ミリ秒で止まり、ページは白黒のまま残る（あとでやり直す）。
+	 * @param displayedOnly true なら現在ページと次の1ページだけを見る
+	 * @return 何か処理した（または中断された）ら true
+	 */
+	private boolean ccmColorizeStep(boolean displayedOnly) {
+		if (mColoring == 0 || mGray != 0 || mInvert != 0 || mCacheIndex < 0 || mCacheBreak) {
+			return false;
+		}
+		if (mFileList == null || mMemCacheFlag == null || mMemPriority == null || !CallCcmLibrary.isLoaded()) {
+			return false;
+		}
+		if (SystemClock.uptimeMillis() < mCcmHoldUntil) {
+			return false;
+		}
+		// displayedOnly: 表示中のページから先へ「先読みして着色」のページ数まで（読み込みより先に塗る）。
+		// そうでないとき: 読み込みが一段落してから、前のページ（戻ったときのため）。
+		// 「全ページ」の設定ではメモリにある前後のページ全部、メモリの外は ccmPrefetchStep が受け持つ。
+		// 一度塗ったページは保存から一瞬で戻る。
+		boolean all = CallCcmLibrary.aheadSetting() == 0;
+		int ahead = CallCcmLibrary.aheadPages();
+		int count = displayedOnly ? (int) Math.min((long) ahead + 2, mFileList.length) : (all ? Math.max(1, mMemPrevPages) : 1);
+		for (int i = 0; i < count; i++) {
+			int page = mCurrentPage + (displayedOnly ? i : -1 - i);
+			if (page < 0 || page >= mFileList.length || page >= mMemCacheFlag.length) {
+				continue;
+			}
+			MemCacheFlag flag = mMemCacheFlag[page];
+			if (!flag.fSource) {
+				continue;
+			}
+			for (int half = 0; half < 3; half++) {
+				if (!flag.fScale[half] || flag.fColor[half]) {
+					continue;
+				}
+				if (mCacheBreak || mCloseFlag) {
+					return true;
+				}
+				// v0.4.1: ここでは写すだけ。着色はロックを外して run() の先頭で（ccmRunJob）
+				return ccmBeginJob(page, half, flag, false);
+			}
+		}
+		return false;
+	}
+
+	/** 見開き表示か（「このページを解析し直す」で2ページともやり直す） */
+	public boolean ccmIsDualView() {
+		return isDualView();
+	}
+
+	/** 「このページを解析し直す」の対象 page → まだやり直していない half（0..2 のビット） */
+	private final java.util.Map<Integer, Integer> mCcmRedo = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/** 「このページを解析し直す」: 保存した色を使わずに塗り直す（表示を作り直す）。動きは CallCcmLibrary.redoMotionPage */
+	public void ccmRedoPages(int... pages) {
+		for (int p : pages) {
+			if (p >= 0) mCcmRedo.put(p, 7);
+		}
+		if (mCacheIndex >= 0) {
+			freeScaleCache();
+		}
+	}
+
+	private boolean ccmRedoBegin(int page, int half) {
+		Integer bits = mCcmRedo.get(page);
+		boolean redo = bits != null && (bits & (1 << half)) != 0;
+		if (redo) CallCcmLibrary.setRedo(true);
+		return redo;
+	}
+
+	private void ccmRedoEnd(boolean redo, int page, int half, int ret) {
+		if (!redo) return;
+		CallCcmLibrary.setRedo(false);
+		if (ret == DEF.ERROR_CODE_USER_CANCELED || ret == CallCcmLibrary.RESULT_BUSY || ret == CallCcmLibrary.RESULT_NOT_READY) {
+			return;
+		}
+		Integer bits = mCcmRedo.get(page);
+		if (bits == null) return;
+		int left = bits & ~(1 << half);
+		// その表示で使う半分が済んだら終わり（見開きの左右・1ページ全体のどれか）
+		if (left == 0 || half == ImageData.HALF_NONE || (left & ((1 << ImageData.HALF_LEFT) | (1 << ImageData.HALF_RIGHT))) == 0) {
+			mCcmRedo.remove(page);
+		} else {
+			mCcmRedo.put(page, left);
+		}
+	}
+
+	/** ComiColorMate: 今の表示設定で着色の処理に通したページ（本の全ページ先回り用）。設定が変わったら作り直す */
+	private boolean[] mCcmDone;
+	// v0.4.1: 先回りで着色まで済んだ半分（ページごとに 1 << half のビット）。mCcmDone と一緒に作り直す
+	private byte[] mCcmHalfDone;
+	/** 先回りでメモリが足りなかったとき、この時刻まで先回りを休む */
+	private long mCcmPrefetchPauseUntil = 0;
+
+	/**
+	 * 画面内表示用: 本の全ページ先回り着色の進み具合（着色がオフ・ページ数指定なら null）。
+	 * @param t 日英中の言い分け（ImageActivity.ccmT）
+	 */
+	public String ccmPrefetchSummary(java.util.function.Function<String[], String> t) {
+		if (mColoring == 0 || mFileList == null || CallCcmLibrary.aheadSetting() != 0) {
+			return null;
+		}
+		String head = t.apply(new String[]{"先回り着色", "Coloring ahead", "预先上色"});
+		if (mHostType != DEF.ACCESS_TYPE_LOCAL && !mCcmBatch) {
+			return head + t.apply(new String[]{": ネットワーク上の本は近くのページだけ", ": nearby pages only for books on the network", "：网络上的书仅附近页"});
+		}
+		if (isDualView()) {
+			return head + t.apply(new String[]{": 見開き表示では近くのページだけ", ": nearby pages only in two-page view", "：双页显示时仅附近页"});
+		}
+		int limit = CallCcmLibrary.aheadAllLimitPages();
+		if (limit <= 0) {
+			return head + t.apply(new String[]{": 保存がオフなので近くのページだけ", ": saving is off, so nearby pages only", "：保存已关闭，仅附近页"});
+		}
+		boolean[] done = mCcmDone;
+		int n = mFileList.length;
+		int count = 0;
+		if (done != null) {
+			for (boolean d : done) {
+				if (d) count++;
+			}
+		}
+		String s = head + " " + count + "/" + n + t.apply(new String[]{"ページ", " pages", "页"});
+		if (count >= n) {
+			s += t.apply(new String[]{"（全部済み）", " (all done)", "（全部完成）"});
+		}
+		else if (count >= limit) {
+			s += t.apply(new String[]{"（保存の上限で止めた）", " (stopped at the save limit)", "（已达保存上限）"});
+		}
+		else if (SystemClock.uptimeMillis() < mCcmPrefetchPauseUntil) {
+			s += t.apply(new String[]{"（メモリ不足で少し休み中）", " (pausing: low memory)", "（内存不足，暂停中）"});
+		}
+		return s;
+	}
+
+	/** ページごとの着色の結果（0 まだ, 1 塗った, 2 カラー・白紙で素通し）。ゲージ用 */
+	private volatile byte[] mCcmResult;
+
+	private void ccmNoteResult(int page, int ret) {
+		FileListItem[] list = mFileList;
+		if (list == null || page < 0 || page >= list.length) return;
+		byte[] r = mCcmResult;
+		if (r == null || r.length != list.length) {
+			r = new byte[list.length];
+			mCcmResult = r;
+		}
+		if (ret == CallCcmLibrary.RESULT_SKIPPED) r[page] = 2;
+		else if (ret >= 0 && r[page] != 2) r[page] = 1;
+	}
+
+	/** ゲージ用: そのページは元からカラー（か白紙）で、着色を飛ばしたか */
+	public boolean ccmPageSkipped(int page) {
+		byte[] r = mCcmResult;
+		return r != null && page >= 0 && page < r.length && r[page] == 2;
+	}
+
+	/**
+	 * ゲージ用: 本の全ページ先回り着色の {済み, 全ページ, 保存の上限}。全ページ先回りをしないときは null。
+	 */
+	public int[] ccmPrefetchCounts() {
+		if (mColoring == 0 || mFileList == null || CallCcmLibrary.aheadSetting() != 0) {
+			return null;
+		}
+		if ((mHostType != DEF.ACCESS_TYPE_LOCAL && !mCcmBatch) || isDualView()) {
+			return null;
+		}
+		int limit = CallCcmLibrary.aheadAllLimitPages();
+		if (limit <= 0) {
+			return null;
+		}
+		boolean[] done = mCcmDone;
+		int count = 0;
+		if (done != null) {
+			for (boolean d : done) {
+				if (d) count++;
+			}
+		}
+		return new int[]{count, mFileList.length, limit};
+	}
+
+	/** まるごと先読みの1冊として開いた（ネットワーク上の本も全ページ先回りする・動きの解析を待ちながら進める） */
+	private boolean mCcmBatch = false;
+
+	public void setCcmBatch(boolean batch) {
+		mCcmBatch = batch;
+	}
+
+	/**
+	 * まるごと先読みの進み具合 {済みページ, 全ページ, 保存の上限ページ}。
+	 * 済み = 先回りで処理した・表示用に塗った・読めないページ。
+	 */
+	public int[] ccmBatchProgress() {
+		FileListItem[] list = mFileList;
+		if (list == null) {
+			return new int[]{0, 0, 0};
+		}
+		int n = list.length;
+		boolean[] done = mCcmDone;
+		MemCacheFlag[] flags = mMemCacheFlag;
+		int count = 0;
+		for (int p = 0; p < n; p++) {
+			boolean d = list[p].error || (done != null && p < done.length && done[p]);
+			if (!d && flags != null && p < flags.length && flags[p] != null) {
+				for (boolean c : flags[p].fColor) {
+					d |= c;
+				}
+			}
+			if (d) count++;
+		}
+		return new int[]{count, n, CallCcmLibrary.aheadAllLimitPages()};
+	}
+
+	/** 表示サイズ・拡大縮小の設定・着色のオンオフが変わったら、先回りをやり直す */
+	public void ccmResetPrefetch() {
+		mCcmDone = null;
+		mCcmHalfDone = null;
+		mCcmPrefetchPauseUntil = 0;
+	}
+
+	/**
+	 * 本の全ページを先回りして着色する（「先読みして着色」が全ページのとき）。メモリに置く前後のページの外を、
+	 * 表示中のページの先から順に（最後まで行ったら手前へ）1ページずつ読み込み・拡大縮小・着色して保存し、すぐメモリから捨てる。
+	 * 表示用のページはメモリから追い出さない（足りなければ休む）。ページを飛ばしたら、その時点の表示中ページの先からになる。
+	 * キャッシュスレッドから mLock を持って、ほかに読むページが無いときだけ呼ぶ。
+	 * 対象: この端末のファイル（ネットワーク上の本は読み込みが重いのでしない）、見開き表示はしない（2ページ組の作り方が表示側と同じにならないため）。
+	 * @return 何か処理した（または中断された）ら true
+	 */
+	private boolean ccmPrefetchStep() {
+		if (mColoring == 0 || mGray != 0 || mInvert != 0 || mCacheIndex < 0 || mCacheBreak || mCloseFlag) {
+			return false;
+		}
+		if (mFileList == null || mMemCacheFlag == null || !CallCcmLibrary.isLoaded() || CallCcmLibrary.diagRunning()) {
+			return false;
+		}
+		if ((mHostType != DEF.ACCESS_TYPE_LOCAL && !mCcmBatch) || isDualView()) {
+			return false;
+		}
+		long now = SystemClock.uptimeMillis();
+		if (now < mCcmHoldUntil || now < mCcmPrefetchPauseUntil) {
+			return false;
+		}
+		if (mCcmBatch && CallCcmLibrary.motionPending() >= 4) {
+			// まるごと先読み: 動きの解析待ちが溜まると古い待ちが捨てられるので、減るまで着色を待つ
+			mCcmHoldUntil = now + 1000;
+			return false;
+		}
+		int limit = CallCcmLibrary.aheadAllLimitPages();
+		int n = mFileList.length;
+		if (limit <= 0 || n == 0) {
+			return false;
+		}
+		if (mCcmDone == null || mCcmDone.length != n || mCcmHalfDone == null || mCcmHalfDone.length != n) {
+			mCcmHalfDone = new byte[n];
+			mCcmDone = new boolean[n];
+		}
+		int done = 0;
+		for (boolean d : mCcmDone) {
+			if (d) done++;
+		}
+		if (done >= limit) {
+			return false;
+		}
+		int cur = Math.max(0, Math.min(n - 1, mCurrentPage));
+		int lo = cur - mMemPrevPages;
+		int hi = cur + mMemNextPages;
+		int target = -1;
+		for (int p = hi + 1; p < n && target < 0; p++) {
+			if (!mCcmDone[p] && !mFileList[p].error) target = p;
+		}
+		for (int p = lo - 1; p >= 0 && target < 0; p--) {
+			if (!mCcmDone[p] && !mFileList[p].error) target = p;
+		}
+		if (target < 0) {
+			return false;
+		}
+		final int page = target;
+		boolean keep = false;
+		boolean started = false;
+		try {
+			ImageData id = null;
+			if (!mMemCacheFlag[page].fSource) {
+				try {
+					mCheWriteFlag = false;
+					id = LoadImage(page, false);
+				} catch (IOException e) {
+					CallCcmLibrary.log(CallCcmLibrary.LOG_DEBUG, "先回り: 読み込み失敗 page=" + page + " " + e);
+					mCcmDone[page] = true;
+					return true;
+				}
+				if (mCacheBreak || mCloseFlag) {
+					return true;
+				}
+			}
+			if (!mMemCacheFlag[page].fSource) {
+				// メモリが足りない（表示用のページは追い出さない）。しばらく休む
+				mCcmPrefetchPauseUntil = SystemClock.uptimeMillis() + 10000;
+				CallCcmLibrary.log(CallCcmLibrary.LOG_DEBUG, "先回り: メモリ不足で休む page=" + page);
+				return false;
+			}
+			for (int half : ccmPrefetchHalves(page)) {
+				if (mCacheBreak || mCloseFlag) {
+					return true;
+				}
+				if ((mCcmHalfDone[page] & (1 << half)) != 0) {
+					// v0.4.1: 前の回に着色して保存まで済んだ半分（いったんメモリから捨てても、やり直さない）
+					continue;
+				}
+				if (!mMemCacheFlag[page].fScale[half] && !ImageScaling(page, -1, half, ImageData.HALF_NONE, null, null)) {
+					mCcmPrefetchPauseUntil = SystemClock.uptimeMillis() + 10000;
+					return false;
+				}
+				if (!mMemCacheFlag[page].fScale[half]) {
+					mCcmPrefetchPauseUntil = SystemClock.uptimeMillis() + 10000;
+					CallCcmLibrary.log(CallCcmLibrary.LOG_DEBUG, "先回り: 拡大縮小できず休む page=" + page);
+					return false;
+				}
+				if (mMemCacheFlag[page].fColor[half]) {
+					continue;
+				}
+				// v0.4.1: 写すだけ。着色はロックの外、仕上げ（書き戻し・メモリから捨てる）は ccmFinishJob
+				ccmBeginJob(page, half, mMemCacheFlag[page], true);
+				started = mCcmJob != null;
+				return true;
+			}
+			mCcmDone[page] = true;
+			return true;
+		} finally {
+			// 表示用の範囲に入っていなければすぐメモリから捨てる（範囲に入ったならそのまま使う）。
+			// 着色を準備したときは、書き戻してから ccmFinishJob が捨てる
+			int c = mCurrentPage;
+			keep = c - mMemPrevPages <= page && page <= c + mMemNextPages;
+			if (!started && !keep && mMemCacheFlag[page].fSource) {
+				memFreeCache(page);
 			}
 		}
 	}
@@ -4060,6 +4700,9 @@ public class ImageManager extends InputStream implements Runnable {
 		mGray = gray ? 1 : 0;
 		mQuality = quality;
 		mPseLand = pseland;
+		ccmResetPrefetch();
+		// ComiColorMate: 縦持ちではページが右へ90度回って拡大縮小されるので、動きの解析へ元の向きを伝える
+		src.comitton.jni.CallCcmLibrary.setMotionRotated(pseland);
 		mMoire = moire ? 1 : 0;
 		mTopSingle = topsingle ? 1 : 0;
 		mEpubOrder = epubOrder;
@@ -4076,9 +4719,18 @@ public class ImageManager extends InputStream implements Runnable {
 		freeScaleCache();
 	}
 
+	/** AI着色の参照が変わったとき、着色済みの拡大縮小キャッシュを捨てる。 */
+	public void refreshColoring() {
+		if (mColoring != 0 && mCacheIndex >= 0) {
+			freeScaleCache();
+		}
+	}
+
 	private void freeScaleCache() {
+		ccmResetPrefetch();
 		mCacheBreak = true;
 		CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 1);
+		ccmCancelRun();
 		synchronized (mLock) {
 			if (!mCloseFlag) {
 				CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 0);
@@ -4110,6 +4762,8 @@ public class ImageManager extends InputStream implements Runnable {
 				ret = ImageScaling(page1, page2, half1, half2, img1, img2);
 			}
 		}
+		// ComiColorMate v0.4.1: 表示する白黒ページができたので、待っているキャッシュスレッドをすぐ起こして塗らせる
+		ccmWake();
 		return ret;
 	}
 
@@ -4637,10 +5291,12 @@ public class ImageManager extends InputStream implements Runnable {
 					// スケール作成
 					sendMessage(mHandler, DEF.HMSG_CACHE, 0, 2, null);
 //					long sttime = SystemClock.uptimeMillis();
+					// ComiColorMate: 着色はここではせず、キャッシュスレッドがあとでその場で行う（ccmColorizeStep）
 					int param = CallImgLibrary.ImageScaleParam(mInvert, mGray, 0, mMoire, pseland);
 					if (CallImgLibrary.ImageScale(mActivity, mHandler, mCacheIndex, page1, half1, width[0], height[0], left[0], right[0], top[0], bottom[0], mScrAlgoMode, mScrRotate, mMarginCut, mMarginCutColor, mSharpen, mBright, mGamma, param, size) >= 0) {
 						Logcat.v(logLevel, "Page=" + page1 + ", Half=" + half1 + ", 完成サイズP1 size_w=" + size[0] + ", size_h=" + size[1]);
 						mMemCacheFlag[page1].fScale[half1] = true;
+						mMemCacheFlag[page1].fColor[half1] = false;
 						if (img1 != null) {
 							img1.SclWidth = width[0];
 							img1.SclHeight = height[0];
@@ -4681,10 +5337,12 @@ public class ImageManager extends InputStream implements Runnable {
 					// スケール作成
 					sendMessage(mHandler, DEF.HMSG_CACHE, 0, 2, null);
 //					long sttime = SystemClock.uptimeMillis();
+					// ComiColorMate: 着色はここではせず、キャッシュスレッドがあとでその場で行う（ccmColorizeStep）
 					int param = CallImgLibrary.ImageScaleParam(mInvert, mGray, 0, mMoire, pseland);
 					if (CallImgLibrary.ImageScale(mActivity, mHandler, mCacheIndex, page2, half2, width[1], height[1], left[1], right[1], top[1], bottom[1], mScrAlgoMode, mScrRotate, mMarginCut, mMarginCutColor, mSharpen, mBright, mGamma, param, size) >= 0) {
 						Logcat.d(logLevel, "Page=" + page2 + ", Half=" + half2 + ", 完成サイズP2 size_w=" + size[0] + ", size_h=" + size[1]);
 						mMemCacheFlag[page2].fScale[half2] = true;
+						mMemCacheFlag[page2].fColor[half2] = false;
 						if (img2 != null) {
 							img2.SclWidth = width[1];
 							img2.SclHeight = height[1];
