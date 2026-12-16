@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ComittoNxX-CCMver | Androidの漫画ビュワーにAI着色と動きを</title>
+<meta name="description" content="Androidの漫画・画像ビュワーComittoNxXに、ComiColorMateのAI着色と人物の動きを加えたフォーク版。APKとソースを公開しています。">
+<link rel="canonical" href="https://zufall-upon.github.io/ComittoNxX-CCMver-oss/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ComittoNxX-CCMver | Androidの漫画ビュワーにAI着色と動きを">
+<meta property="og:description" content="ComittoNxXのフォーク。白黒の漫画をAIで塗り、人物を小さく動かすAndroidアプリ。">
+<meta property="og:url" content="https://zufall-upon.github.io/ComittoNxX-CCMver-oss/">
+<meta name="theme-color" content="#fff8ee">
+<style>
+:root{color-scheme:light;--paper:#fff8ee;--sheet:#fffcf5;--ink:#281c32;--soft:#6a5261;--rule:#e6d4c9;--plum:#7e2853;--pink:#f4d7df;--max:1080px;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans JP",sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);line-height:1.75}a{color:var(--plum);text-underline-offset:.25em}a:focus-visible{outline:3px solid #b23a69;outline-offset:4px}.wrap{width:min(var(--max),calc(100% - 48px));margin-inline:auto}.top{border-bottom:1px solid var(--rule)}.top .wrap,.foot .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:4.2rem;flex-wrap:wrap}.brand{color:var(--ink);text-decoration:none;font-size:1.15rem;font-weight:900;letter-spacing:-.03em}nav{display:flex;flex-wrap:wrap;gap:.25rem 1.2rem}nav a{font-size:.9rem;font-weight:730;text-decoration:none}nav a:hover{text-decoration:underline}.hero{padding:clamp(2.2rem,5vw,4.6rem) 0;background:radial-gradient(ellipse at 93% 9%,#f6d7df 0,transparent 55%),var(--paper)}.eyebrow{margin:0 0 .8rem;font-size:.84rem;letter-spacing:.12em;font-weight:850;color:var(--plum)}h1,h2,h3{margin:0;line-height:1.3}h1{font-size:clamp(1.9rem,4.2vw,3.2rem);letter-spacing:-.05em;font-weight:920}h2{font-size:clamp(1.5rem,3vw,2.2rem);letter-spacing:-.035em;margin-bottom:1rem}h3{font-size:1.12rem}.lead{max-width:44rem;color:var(--soft);font-size:clamp(1rem,1.7vw,1.13rem);margin:1.2rem 0}.actions{display:flex;flex-wrap:wrap;gap:.65rem 1.1rem;align-items:center;margin:1.3rem 0}.btn{display:inline-flex;align-items:center;min-height:2.9rem;padding:.5rem 1rem;background:var(--plum);color:#fff;border:1px solid var(--plum);border-radius:.5rem;text-decoration:none;font-weight:790}.btn:hover{background:#611d41}.btn.alt{background:transparent;color:var(--plum)}.btn.alt:hover{background:var(--pink)}.meta{font-size:.9rem;color:var(--soft)}.section{padding:clamp(2.2rem,5vw,4rem) 0;border-top:1px solid var(--rule)}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem}.card{background:var(--sheet);border:1px solid var(--rule);border-radius:.8rem;padding:1.1rem 1.2rem}.card p{color:var(--soft);margin:.4rem 0 0}.table{overflow-x:auto;border:1px solid var(--rule);border-radius:.6rem;background:var(--sheet)}table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{text-align:left;padding:.55rem .75rem;border-bottom:1px solid var(--rule);vertical-align:top}th{background:#f8e7e5;white-space:nowrap}tr:last-child td{border-bottom:0}code{font-family:ui-monospace,monospace;font-size:.9em;background:#f1e1db;padding:.1em .28em;border-radius:.25em;overflow-wrap:anywhere}ul,ol{padding-left:1.4rem}li{margin:.25rem 0}.note{color:var(--soft);font-size:.93rem}.foot{border-top:1px solid var(--rule)}.foot p{margin:0;color:var(--soft);font-size:.9rem}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="./">ComittoNxX-CCMver</a>
+<nav aria-label="関連リンク"><a href="#features">できること</a><a href="#install">入れ方</a><a href="#license">ライセンス</a><a href="https://github.com/zufall-upon/ComittoNxX-CCMver-oss">GitHub</a></nav>
+</div></header>
+<main>
+<section class="hero"><div class="wrap">
+<p class="eyebrow">漫画のAI着色と動き · ANDROID</p>
+<h1>いつものビュワーで、<br>白黒の漫画に色と動きを。</h1>
+<p class="lead">ComittoNxX-CCMver は、Androidのオープンソースの漫画・画像ビュワー <a href="https://github.com/ComittoNxA/ComittoNxX">ComittoNxX</a> のフォークです。Windows版 <a href="https://zufall-upon.github.io/ComiColorMate/">ComiColorMate</a> のAI着色と、人物を小さく動かす「動き」を加えました。処理は端末の中で行い、漫画ファイルは書き換えません。</p>
+<div class="actions"><a class="btn" href="https://github.com/zufall-upon/ComittoNxX-CCMver-oss/releases/latest">APKを入手する</a><a class="btn alt" href="https://github.com/zufall-upon/ComittoNxX-CCMver-oss">ソースを見る</a></div>
+<p class="meta">Android 7.0 以上 · arm64 · お試し版</p>
+</div></section>
+
+<section class="section" id="features"><div class="wrap">
+<h2>できること</h2>
+<div class="cards">
+<article class="card"><h3>AI着色</h3><p>白黒のページをAIで塗ります。オン・オフはツールバーのボタンで切り替えられ、塗った結果は保存して次から使えます。</p></article>
+<article class="card"><h3>動き</h3><p>人物の頭・体・腰などを小さく動かします。着色とは別に切り替えられ、表情や擬音に合わせた動きもあります。</p></article>
+<article class="card"><h3>フォルダまるごと先読み</h3><p>ファイル一覧の「AI先読み」ボタンで、フォルダの本を1冊ずつ着色・解析して保存します。</p></article>
+<article class="card"><h3>GIFに保存</h3><p>表示中のページの動きを6秒のGIFにして保存・共有できます。</p></article>
+</div>
+<p class="note">GPUでの着色・解析にも対応していますが、まだ作り込みの途中です。端末によってはCPUで動き、遅くなります。詳しい使い方は <a href="https://github.com/zufall-upon/ComittoNxX-CCMver-oss/blob/ccmver/docs/CCM-GUIDE.md">CCM-GUIDE</a> にあります。</p>
+</div></section>
+
+<section class="section" id="install"><div class="wrap">
+<h2>入れ方</h2>
+<ol>
+<li><a href="https://github.com/zufall-upon/ComittoNxX-CCMver-oss/releases/latest">Releases</a> からAPKを落として入れます。</li>
+<li>初めて起動したときの案内か、メニューの「AIモデルのダウンロード」からAIモデルを入れます。モデルは <a href="https://zufall-upon.github.io/ComittoNxX-CCMver-models/">ComittoNxX-CCMver-models</a> から落とします。</li>
+<li>v0.4.0 から入れ替えるときは、一度アンインストールしてから入れてください（署名が変わったため）。</li>
+</ol>
+<p class="note">ふつうのビュワーとしての使い方は ComittoNxX と同じです。</p>
+</div></section>
+
+<section class="section" id="license"><div class="wrap">
+<h2>ライセンス</h2>
+<ul>
+<li>ComittoNxX 由来の部分: Unlicense</li>
+<li>ComiColorMate の追加部分（<code>ccm-core</code>、<code>ccm-motion</code> など）: MIT</li>
+<li>使っているライブラリとモデルのライセンス: アプリのメニュー「AIモデルのライセンス」と <code>app/src/main/assets/ccm_licenses.txt</code></li>
+<li>AIモデルごとの出典・ライセンス・改変の内容: <a href="https://zufall-upon.github.io/ComittoNxX-CCMver-models/">ComittoNxX-CCMver-models</a></li>
+</ul>
+<p class="note">このアプリは本家 ComittoNxX の公式版ではありません。元のビュワーを作った ComittoNxX の作者の方々に感謝します。</p>
+</div></section>
+</main>
+<footer class="foot"><div class="wrap"><p>ComittoNxX-CCMver · zufall-upon</p><a href="https://github.com/zufall-upon/ComittoNxX-CCMver-oss/issues">不具合・要望を報告</a></div></footer>
+</body></html>
