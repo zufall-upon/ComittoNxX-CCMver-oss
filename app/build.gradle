@@ -237,11 +237,28 @@ def cargoNdkBuild = tasks.register('cargoNdkBuild', Exec) {
 tasks.named('preBuild') { dependsOn cargoNdkBuild }
 
 // v0.4.1: APK に同梱する小さいファイルだけを集める（大きいモデルはダウンロード）
+// 3つはリポジトリに入っている（出どころとライセンスは docs/ccm-small-assets.md）。
+// 無い・中身が違うまま APK を作ると着色が動かないので、ここでビルドを止める。
+def ccmSmallFiles = [
+    'null-tokens.bin'  : '37523a2703eb1fdf9e2a78c0df34314a39cfb3d0cb737aea8c9075fb6317c402',
+    'selected_tags.csv': '298633d94d0031d2081c0893f29c82eab7f0df00b08483ba8f29d1e979441217',
+    'trial-page.gray'  : '95d005176237da475356313a10d61363d77ee04e98bc74078f1a26220dcadd8d',
+]
 def ccmSmallAssets = tasks.register('ccmSmallAssets', Sync) {
-    from("${rootDir}/ccm-assets/ccm") {
-        include 'null-tokens.bin', 'selected_tags.csv', 'trial-page.gray'
+    def srcDir = file("${rootDir}/ccm-assets/ccm")
+    inputs.property('ccmSmallFiles', ccmSmallFiles)
+    from(srcDir) {
+        include ccmSmallFiles.keySet()
     }
     into "${buildDir}/ccm-small/ccm"
+    doFirst {
+        ccmSmallFiles.each { name, sha ->
+            def f = new File(srcDir, name)
+            if (!f.isFile()) throw new GradleException("ccm-assets/ccm/${name} がありません（docs/ccm-small-assets.md）")
+            def got = java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString()
+            if (got != sha) throw new GradleException("ccm-assets/ccm/${name} の sha256 が違います: ${got}（期待 ${sha}）")
+        }
+    }
 }
 tasks.named('preBuild') { dependsOn ccmSmallAssets }
 tasks.configureEach { t ->

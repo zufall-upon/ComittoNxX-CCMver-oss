@@ -17,7 +17,7 @@ ComittoNxX-CCMver ライセンス表記
 ■ モデル
 v0.4.1 から、次のモデルはアプリに含めず、初めて使うときにモデル専用の公開リポ
 （https://github.com/zufall-upon/ComittoNxX-CCMver-models）のリリースからダウンロードします
-（null-tokens.bin、selected_tags.csv、試し用のページだけアプリに含みます）。ライセンスはダウンロードしたものにも同じく適用されます。
+（null-tokens.bin、selected_tags.csv、試し用のページ trial-page.gray だけアプリに含みます。試し用のページは ComiColorMate の作例画像で MIT です）。ライセンスはダウンロードしたものにも同じく適用されます。
 「着色モデルの選択」で自分で用意したモデルを使う場合、そのモデルはアプリにも配布物にも含まれません。
 そのモデルのライセンスと使い方は、使う人ご自身で確かめてください（例: Manga Light Colorizer V6 は CC BY-NC-SA 4.0 とされています）。
 - ColorUNet-Manga-61M（PianoNic、https://huggingface.co/PianoNic/ColorUNet-Manga-61M）: MIT

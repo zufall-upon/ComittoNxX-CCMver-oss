@@ -4,3 +4,8 @@ ccm/*.bin
 ccm/*.csv
 ccm/*.tfl
 ccm/*.gray
+
+# APK に同梱する小さいファイル3つはリポジトリに入れる（出どころとライセンスは docs/ccm-small-assets.md）
+!ccm/null-tokens.bin
+!ccm/selected_tags.csv
+!ccm/trial-page.gray
