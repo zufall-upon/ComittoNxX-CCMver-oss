@@ -12,7 +12,7 @@
   - ComiColorMate の追加部分（`ccm-core`、`ccm-motion` など）: MIT
 - 使い方: [docs/CCM-GUIDE.md](docs/CCM-GUIDE.md)
 - 署名鍵とパスワードはこのリポジトリに含めていません（`signingConfigs/release.gradle` は外のファイルを読むだけです）。
-- 公開しているのは v0.4.1fix1 時点のソースです。
+- 公開しているのは v0.4.1fix2 時点のソースです。
 
 以下は元の ComittoNxX の README です。
 

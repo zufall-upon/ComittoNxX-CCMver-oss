@@ -150,11 +150,11 @@ public final class CcmDiag {
 		final Context app = activity.getApplicationContext();
 		final File modelDir = CallCcmLibrary.modelDir();
 		if (!CallCcmLibrary.isLoaded() || modelDir == null) {
-			Toast.makeText(activity, "モデルの準備がまだです。少し待ってからもう一度押してください", Toast.LENGTH_LONG).show();
+			Toast.makeText(activity, CcmModels.t("モデルの準備がまだです。少し待ってからもう一度押してください", "The models are not ready yet. Wait a little, then press again", "模型尚未准备好。请稍候再按一次"), Toast.LENGTH_LONG).show();
 			return;
 		}
 		if (running()) {
-			Toast.makeText(activity, "GPU診断はもう動いています", Toast.LENGTH_SHORT).show();
+			Toast.makeText(activity, CcmModels.t("GPU診断はもう動いています", "The GPU check is already running", "GPU诊断已在运行"), Toast.LENGTH_SHORT).show();
 			return;
 		}
 		final ArrayList<String> items = items(app, quick);
@@ -162,12 +162,12 @@ public final class CcmDiag {
 		tv.setPadding(48, 32, 48, 16);
 		tv.setTextSize(14);
 		src.comitton.dialog.CcmUi.dark(tv, true);
-		tv.setText("準備中…");
+		tv.setText(CcmModels.t("準備中…", "Preparing…", "准备中…"));
 		final AlertDialog dialog = new AlertDialog.Builder(activity)
-				.setCustomTitle(src.comitton.dialog.CcmUi.title(activity, "GPU診断"))
+				.setCustomTitle(src.comitton.dialog.CcmUi.title(activity, CcmModels.t("GPU診断", "GPU check", "GPU诊断")))
 				.setView(tv)
 				.setCancelable(false)
-				.setNegativeButton("中止", (d, w) -> {
+				.setNegativeButton(CcmModels.t("中止", "Stop", "停止"), (d, w) -> {
 					sCancel = true;
 					killTrial(app);
 				})
@@ -211,13 +211,13 @@ public final class CcmDiag {
 		try {
 			// いつもの試しが動いていれば止めて診断を優先する（待たない。止めた試しは診断のあとでやり直す）
 			if (CallCcmLibrary.trialWatchAlive() || CallCcmLibrary.trialRunning(app)) {
-				progress.show("いつもの試しを止めています…");
+				progress.show(CcmModels.t("いつもの試しを止めています…", "Stopping the usual trials…", "正在停止平常的试运行…"));
 				CallCcmLibrary.stopTrialsForDiag(app);
 			}
 			// 裏の着色・動きの解析を止めて、いま動いている1件が終わるのを待つ（重なると CPU の時間が倍になる）
 			CallCcmLibrary.setPaused(true);
 			for (int i = 0; i < 120 && CallCcmLibrary.busy() && !sCancel; i++) {
-				progress.show("裏の解析が一区切りつくのを待っています…（" + (i / 2) + "秒）");
+				progress.show(CcmModels.t("裏の解析が一区切りつくのを待っています…（", "Waiting for background analysis to pause… (", "正在等待后台分析告一段落…（") + (i / 2) + CcmModels.t("秒）", " s)", "秒）"));
 				Thread.sleep(500);
 			}
 			pausedOk = !CallCcmLibrary.busy();
@@ -266,9 +266,9 @@ public final class CcmDiag {
 						if (new File(out, fileName(it)).isFile()) done++;
 					}
 					long sec = (SystemClock.uptimeMillis() - currentSince) / 1000;
-					progress.show("GPU診断中 " + done + "/" + items.size() + "\n"
-							+ (current != null ? label(current) + "（" + sec + "秒）" : "") + "\n\n"
-							+ "全部で5分ほどかかります。終わると共有の画面が出ます。\nこの画面のままお待ちください。");
+					progress.show(CcmModels.t("GPU診断中 ", "Checking the GPU ", "GPU诊断中 ") + done + "/" + items.size() + "\n"
+							+ (current != null ? CcmModels.t(label(current), current, current) + CcmModels.t("（", " (", "（") + sec + CcmModels.t("秒）", " s)", "秒）") : "") + "\n\n"
+							+ CcmModels.t("全部で5分ほどかかります。終わると共有の画面が出ます。\nこの画面のままお待ちください。", "This takes about 5 minutes. A share screen opens when it is done.\nPlease keep this screen open.", "全部约需5分钟。结束后会出现分享画面。\n请停留在此画面等待。"));
 					if (current != null && SystemClock.uptimeMillis() - currentSince > limitMs(current)) {
 						File trying = new File(out, fileName(current) + ".try");
 						String stage = CallCcmLibrary.readText(trying);
@@ -525,12 +525,12 @@ public final class CcmDiag {
 			send.putExtra(Intent.EXTRA_STREAM, uri);
 			send.putExtra(Intent.EXTRA_SUBJECT, file.getName());
 			send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-			activity.startActivity(Intent.createChooser(send, "GPU診断の結果を共有"));
+			activity.startActivity(Intent.createChooser(send, CcmModels.t("GPU診断の結果を共有", "Share the GPU check result", "分享GPU诊断结果")));
 		} catch (Throwable t) {
 			Intent send = new Intent(Intent.ACTION_SEND);
 			send.setType("text/plain");
 			send.putExtra(Intent.EXTRA_TEXT, text.length() > 90000 ? text.substring(0, 90000) : text);
-			activity.startActivity(Intent.createChooser(send, "GPU診断の結果を共有"));
+			activity.startActivity(Intent.createChooser(send, CcmModels.t("GPU診断の結果を共有", "Share the GPU check result", "分享GPU诊断结果")));
 		}
 	}
 }

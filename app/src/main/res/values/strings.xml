@@ -462,6 +462,9 @@
     <string name="selectFile">Select File.</string>
     <string name="selectOrEnterFile">Select or enter a file.</string>
     <string name="SaveConfig">Save settings to file.</string>
+    <string name="exportCreateError">Could not create the file.</string>
+    <string name="exportWriteError">Could not write the file.</string>
+    <string name="exportCloseError">Could not finish writing the file.</string>
     <string name="LoadConfig">Load setting from file.</string>
     <string name="FileNotExist">File not exist.</string>
 

@@ -101,9 +101,9 @@ pub fn add(px: &[u8], bw: usize, bh: usize, stride: usize, x: i32, y: i32, w: i3
 /// Ends the recording and writes the GIF to `path`. Ok(false) when nothing moved (nothing
 /// is written), Err when there is nothing to save or the file cannot be written.
 pub fn finish(path: &std::path::Path) -> Result<bool, String> {
-    let Some(clip) = rec().take() else { return Err("録画していません".into()) };
+    let Some(clip) = rec().take() else { return Err(tr!("録画していません", "Nothing is being recorded", "没有在录制")) };
     if clip.frames.len() < 2 {
-        return Err("コマが足りません".into());
+        return Err(tr!("コマが足りません", "Not enough frames", "帧数不足"));
     }
     if !moves(&clip) {
         return Ok(false);

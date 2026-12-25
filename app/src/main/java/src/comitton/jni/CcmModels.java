@@ -304,7 +304,7 @@ public final class CcmModels {
 				CallCcmLibrary.log(CallCcmLibrary.LOG_INFO, "モデルのダウンロードをやめた（続きから再開できます）");
 			} catch (Throwable e) {
 				err = e.getMessage() == null ? e.toString() : e.getMessage();
-				CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, "モデルのダウンロード失敗: " + err);
+				CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, t("モデルのダウンロード失敗: ", "Model download failed: ", "模型下载失败: ") + err);
 			}
 			CallCcmLibrary.onModelsChanged(app);
 			Listener l = sListener;
@@ -337,7 +337,7 @@ public final class CcmModels {
 			} catch (IOException e) {
 				// 回線が一瞬切れたときなど。3回まで続きから
 				if (attempt >= 3) throw e;
-				CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, "ダウンロードやり直し（" + it.name + "）: " + e.getMessage());
+				CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, t("ダウンロードやり直し（", "Downloading again (", "重新下载（") + it.name + t("）: ", "): ", "）: ") + e.getMessage());
 				try {
 					Thread.sleep(2000L * (attempt + 1));
 				} catch (InterruptedException ie) {

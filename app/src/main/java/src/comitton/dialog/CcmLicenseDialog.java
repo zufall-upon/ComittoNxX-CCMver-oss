@@ -22,7 +22,7 @@ public class CcmLicenseDialog {
 			}
 			text = new String(out.toByteArray(), StandardCharsets.UTF_8);
 		} catch (Exception e) {
-			text = "ライセンス表記を読み込めませんでした: " + e;
+			text = CcmMotionDialog.t("ライセンス表記を読み込めませんでした: ", "Could not read the licenses: ", "无法读取许可信息: ") + e;
 		}
 		float density = activity.getResources().getDisplayMetrics().density;
 		int pad = (int) (16 * density);
@@ -35,9 +35,9 @@ public class CcmLicenseDialog {
 		ScrollView scroll = new ScrollView(activity);
 		scroll.addView(view);
 		new AlertDialog.Builder(activity)
-				.setCustomTitle(CcmUi.title(activity, "ライセンス表記"))
+				.setCustomTitle(CcmUi.title(activity, CcmMotionDialog.t("ライセンス表記", "Licenses", "许可信息")))
 				.setView(scroll)
-				.setPositiveButton("閉じる", null)
+				.setPositiveButton(CcmMotionDialog.t("閉じる", "Close", "关闭"), null)
 				.show();
 	}
 }

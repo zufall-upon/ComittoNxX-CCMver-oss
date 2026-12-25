@@ -26,6 +26,7 @@ import java.io.OutputStream;
 public class CallCcmLibrary {
 	private static final String TAG = "CallCcmLibrary";
 	private static boolean sLoaded = false;
+	private static String sLang = "";	// 着色コアに渡した言語
 
 	static {
 		load();
@@ -37,6 +38,7 @@ public class CallCcmLibrary {
 			try {
 				System.loadLibrary("ccm_core");
 				sLoaded = true;
+				syncLang();
 				try {
 					nativeInitLiteRt(CcmLiteRt.class);
 				} catch (Throwable e) {
@@ -48,6 +50,20 @@ public class CallCcmLibrary {
 		}
 		return sLoaded;
 	}
+
+	/** 着色コアが作る文（状態・エラー）も端末の言語にする。言語の設定は使っている間に変わることがある。 */
+	private static void syncLang() {
+		String lang = java.util.Locale.getDefault().getLanguage();
+		if (!sLoaded || lang.equals(sLang)) return;
+		try {
+			nativeSetLang(lang);
+			sLang = lang;
+		} catch (Throwable e) {
+			Log.w(TAG, "nativeSetLang: " + e);
+		}
+	}
+
+	private static native void nativeSetLang(String code);
 
 	public static boolean isLoaded() {
 		return sLoaded;
@@ -136,7 +152,7 @@ public class CallCcmLibrary {
 			try {
 				r.run();
 			} catch (Throwable e) {
-				log(LOG_ERROR, "裏処理でエラー: " + e);
+				log(LOG_ERROR, CcmModels.t("裏処理でエラー: ", "Error in the background: ", "后台处理出错: ") + e);
 			}
 		});
 	}
@@ -155,7 +171,7 @@ public class CallCcmLibrary {
 
 	/** 直近の警告・エラー（時刻つき）。無ければ空文字。 */
 	public static String lastError() {
-		if (sPrepareError != null) return "モデルの準備に失敗: " + sPrepareError;
+		if (sPrepareError != null) return CcmModels.t("モデルの準備に失敗: ", "Could not prepare the models: ", "模型准备失败: ") + sPrepareError;
 		return sLoaded ? nativeLastError() : "";
 	}
 
@@ -239,7 +255,7 @@ public class CallCcmLibrary {
 					if (!reported) {
 						reported = true;
 						stallStart = now - late;
-						StringBuilder b = new StringBuilder("UIが止まっている（" + (late / 1000) + "秒）:");
+						StringBuilder b = new StringBuilder(CcmModels.t("UIが止まっている（", "The screen is frozen (", "界面已停顿（") + (late / 1000) + CcmModels.t("秒）:", " s):", "秒）:"));
 						StackTraceElement[] st = android.os.Looper.getMainLooper().getThread().getStackTrace();
 						for (int i = 0; i < st.length && i < 14; i++) {
 							b.append("\n  at ").append(st[i]);
@@ -251,7 +267,7 @@ public class CallCcmLibrary {
 				}
 				else if (reported) {
 					reported = false;
-					String msg = "UIが戻った（止まっていた時間 約" + ((now - stallStart) / 1000) + "秒）";
+					String msg = CcmModels.t("UIが戻った（止まっていた時間 約", "The screen is back (frozen for about ", "界面已恢复（停顿约") + ((now - stallStart) / 1000) + CcmModels.t("秒）", " s)", "秒）");
 					log(LOG_WARN, msg);
 					appendDiag(msg);
 				}
@@ -435,17 +451,19 @@ public class CallCcmLibrary {
 	}
 
 	public static String status() {
-		if (!sLoaded) return "着色コア未同梱";
-		if (sPreparing) return "モデルを準備中（初回のみ。少し待ってからオンにし直してください）";
-		if (sPrepareError != null) return "モデルの準備に失敗: " + sPrepareError;
+		syncLang();
+		if (!sLoaded) return CcmModels.t("着色コア未同梱", "The coloring core is not included", "未包含上色核心");
+		if (sPreparing) return CcmModels.t("モデルを準備中（初回のみ。少し待ってからオンにし直してください）", "Preparing the models (first time only). Wait a little, then turn it on again", "正在准备模型（仅首次）。请稍候再重新打开");
+		if (sPrepareError != null) return CcmModels.t("モデルの準備に失敗: ", "Could not prepare the models: ", "模型准备失败: ") + sPrepareError;
 		return nativeStatus();
 	}
 
 	/** 画面に出す1行（最後の1ページの着色時間と平均）。 */
 	public static String stats() {
-		if (!sLoaded) return "AI着色: 着色コア未同梱";
-		if (sPreparing) return "AI着色: モデルを準備中（初回のみ）";
-		if (sPrepareError != null) return "AI着色: モデルの準備に失敗: " + sPrepareError;
+		syncLang();
+		if (!sLoaded) return CcmModels.t("AI着色: 着色コア未同梱", "AI coloring: the coloring core is not included", "AI上色: 未包含上色核心");
+		if (sPreparing) return CcmModels.t("AI着色: モデルを準備中（初回のみ）", "AI coloring: preparing the models (first time only)", "AI上色: 正在准备模型（仅首次）");
+		if (sPrepareError != null) return CcmModels.t("AI着色: モデルの準備に失敗: ", "AI coloring: could not prepare the models: ", "AI上色: 模型准备失败: ") + sPrepareError;
 		return nativeStats();
 	}
 
@@ -797,10 +815,10 @@ public class CallCcmLibrary {
 
 	/** GIF を書く（裏のスレッドから）。"" は保存した、"still" は動かなかったので保存しない、それ以外は失敗の理由。 */
 	public static String gifFinish(File file) {
-		if (!sLoaded) return "着色コア未同梱";
+		if (!sLoaded) return CcmModels.t("着色コア未同梱", "The coloring core is not included", "未包含上色核心");
 		try {
 			String r = nativeGifFinish(file.getAbsolutePath());
-			return r == null ? "GIFを作れませんでした" : r;
+			return r == null ? CcmModels.t("GIFを作れませんでした", "Could not make the GIF", "无法生成GIF") : r;
 		} catch (Throwable e) {
 			return String.valueOf(e);
 		}
@@ -1091,7 +1109,7 @@ public class CallCcmLibrary {
 
 	/** 自分の V6 から GPU 用ファイルを作る（APK の雛形に重みを埋める）。"ok:..." か "!" と理由。裏のスレッドから呼ぶ。 */
 	public static String makeV6Gpu(File onnx, File template, File out) {
-		if (!load()) return "!着色コア未同梱";
+		if (!load()) return CcmModels.t("!着色コア未同梱", "!The coloring core is not included", "!未包含上色核心");
 		try {
 			String r = nativeV6MakeGpu(onnx.getAbsolutePath(), template.getAbsolutePath(), out.getAbsolutePath());
 			return r == null ? "!?" : r;
@@ -1119,7 +1137,7 @@ public class CallCcmLibrary {
 
 	/** モデルの形を調べる: "v6" / "colorunet"、使えなければ "!" と理由。裏のスレッドから呼ぶ（数秒かかる）。 */
 	public static String probeModel(File f) {
-		if (!load()) return "!着色コア未同梱";
+		if (!load()) return CcmModels.t("!着色コア未同梱", "!The coloring core is not included", "!未包含上色核心");
 		try {
 			String r = nativeProbeModel(f.getAbsolutePath());
 			return r == null ? "!?" : r;
@@ -1324,10 +1342,10 @@ public class CallCcmLibrary {
 			writeText(done, "crash");
 			trying.delete();
 			String info = CcmCrashInfo.collect(context, accelName + " " + which, stage);
-			String fallback = nnapi && "ok".equals(trialResult(context, which, false)) ? "XNNPACK" : "gpu".equals(mode) ? "CPU" : "CPU標準";
+			String fallback = nnapi && "ok".equals(trialResult(context, which, false)) ? "XNNPACK" : "gpu".equals(mode) ? "CPU" : CcmModels.t("CPU標準", "the standard CPU", "标准CPU");
 			appendDiag(accelName + "の試しで落ちた: " + which + "（このモデルは " + fallback + " で動かす。本体は落ちていない）"
 					+ (info != null ? "\n  " + info.replace("\n", "\n  ") : ""));
-			log(LOG_WARN, accelName + "の試しで落ちた: " + which + " → " + fallback);
+			log(LOG_WARN, accelName + CcmModels.t("の試しで落ちた: ", " crashed in its trial: ", " 试运行时崩溃: ") + which + " → " + fallback);
 			return "crash";
 		}
 		return null;
@@ -1433,7 +1451,7 @@ public class CallCcmLibrary {
 	public static String xnnSummary(Context context) {
 		if (!useXnnpack(context)) return "";
 		StringBuilder sb = new StringBuilder();
-		String[][] names = {{"color", "着色"}, {"rt640", "人物"}, {"rt1280", "人物"}, {"tagger", "表情"}, {"letters", "擬音"}};
+		String[][] names = {{"color", CcmModels.t("着色", "Coloring", "上色")}, {"rt640", CcmModels.t("人物", "People", "人物")}, {"rt1280", CcmModels.t("人物", "People", "人物")}, {"tagger", CcmModels.t("表情", "Expressions", "表情")}, {"letters", CcmModels.t("擬音", "Sound effects", "拟声词")}};
 		int want = motionMode(context);
 		int motion = effectiveMotionMode(context, want);
 		for (String[] n : names) {
@@ -1441,16 +1459,16 @@ public class CallCcmLibrary {
 			if (n[0].equals("rt1280") && motion != 3) continue;
 			if ((n[0].equals("tagger") || n[0].equals("letters")) && motion < 2) continue;
 			if (cpuOnly(n[0])) {
-				if (sb.length() > 0) sb.append("・");
-				sb.append(n[1]).append(" CPU（固定）");
+				if (sb.length() > 0) sb.append(CcmModels.t("・", ", ", "・"));
+				sb.append(n[1]).append(CcmModels.t(" CPU（固定）", " CPU (fixed)", " CPU（固定）"));
 				continue;
 			}
 			if (gpuOnly(n[0])) {
 				String r = trialResult(context, n[0], "gpu");
 				boolean noGpuModel = trialKey(context, sModelDir, "gpu:" + n[0]) == null;
-				String v = noGpuModel ? "CPU" : r == null ? "試し中" : r.equals("ok") ? "GPU" : r.startsWith("ok:") ? "GPU（" + (r.endsWith("2") ? "FP32" : "FP16＋FP32計算") + "）" : r.equals("crash") ? "CPU（GPUで落ちる）"
-						: r.contains("different") ? "CPU（GPUで答えが違う）" : r.contains("速くない") ? "CPU（GPUが速くない）" : "CPU（GPUは使えない）";
-				if (sb.length() > 0) sb.append("・");
+				String v = noGpuModel ? "CPU" : r == null ? CcmModels.t("試し中", "testing", "试运行中") : r.equals("ok") ? "GPU" : r.startsWith("ok:") ? CcmModels.t("GPU（", "GPU (", "GPU（") + (r.endsWith("2") ? "FP32" : CcmModels.t("FP16＋FP32計算", "FP16 + FP32 math", "FP16＋FP32计算")) + CcmModels.t("）", ")", "）") : r.equals("crash") ? CcmModels.t("CPU（GPUで落ちる）", "CPU (crashes on GPU)", "CPU（GPU 会崩溃）")
+						: r.contains("different") ? CcmModels.t("CPU（GPUで答えが違う）", "CPU (GPU result differs)", "CPU（GPU 结果不同）") : r.contains("速くない") ? CcmModels.t("CPU（GPUが速くない）", "CPU (GPU is not faster)", "CPU（GPU 不更快）") : CcmModels.t("CPU（GPUは使えない）", "CPU (GPU not available)", "CPU（GPU 不可用）");
+				if (sb.length() > 0) sb.append(CcmModels.t("・", ", ", "・"));
 				sb.append(n[1]).append(" ").append(v);
 				continue;
 			}
@@ -1458,28 +1476,28 @@ public class CallCcmLibrary {
 			String a = accelName(context);
 			int best = bestAccel(context, n[0]);
 			String use = best == 2 ? "NNAPI" : best == 1 ? "XNNPACK" : "CPU";
-			String v = r == null ? "試し中" : r.equals("ok") ? a : r.equals("crash") ? use + "（" + a + "で落ちる）" : use;
+			String v = r == null ? CcmModels.t("試し中", "testing", "试运行中") : r.equals("ok") ? a : r.equals("crash") ? use + CcmModels.t("（", " (", "（") + a + CcmModels.t("で落ちる）", " crashes)", " 会崩溃）") : use;
 			if (n[0].equals("color") && CcmModels.userModel(context) != null) {
 				// 自分のモデルは CPU 標準。V6 の GPU 版を置いていれば、その試しの結果
 				String g = trialKey(context, sModelDir, "gpu:v6") == null ? null : trialResult(context, "v6", "gpu");
-				v = trialKey(context, sModelDir, "gpu:v6") == null ? "自分のモデル CPU" : g == null ? "自分のV6 GPU試し中" : g.equals("ok") || g.startsWith("ok:") ? "自分のV6 GPU" + (g.startsWith("ok:") ? "（" + new String[]{"FP16", "FP16＋FP32計算", "FP32"}[colorGpuPrecision(context)] + "）" : "")
-						: g.equals("crash") ? "自分のV6 CPU（GPUで落ちる）" : g.contains("different") ? "自分のV6 CPU（GPUで答えが違う）" : g.contains("速くない") ? "自分のV6 CPU（GPUが速くない）" : "自分のV6 CPU（GPUは使えない）";
+				v = trialKey(context, sModelDir, "gpu:v6") == null ? CcmModels.t("自分のモデル CPU", "Your own model CPU", "自己的模型 CPU") : g == null ? CcmModels.t("自分のV6 GPU試し中", "Your own V6 testing GPU", "自己的V6 GPU试运行中") : g.equals("ok") || g.startsWith("ok:") ? CcmModels.t("自分のV6 GPU", "Your own V6 GPU", "自己的V6 GPU") + (g.startsWith("ok:") ? CcmModels.t("（", " (", "（") + new String[]{"FP16", CcmModels.t("FP16＋FP32計算", "FP16 + FP32 math", "FP16＋FP32计算"), "FP32"}[colorGpuPrecision(context)] + CcmModels.t("）", ")", "）") : "")
+						: g.equals("crash") ? CcmModels.t("自分のV6 CPU（GPUで落ちる）", "Your own V6 CPU (crashes on GPU)", "自己的V6 CPU（GPU 会崩溃）") : g.contains("different") ? CcmModels.t("自分のV6 CPU（GPUで答えが違う）", "Your own V6 CPU (GPU result differs)", "自己的V6 CPU（GPU 结果不同）") : g.contains("速くない") ? CcmModels.t("自分のV6 CPU（GPUが速くない）", "Your own V6 CPU (GPU is not faster)", "自己的V6 CPU（GPU 不更快）") : CcmModels.t("自分のV6 CPU（GPUは使えない）", "Your own V6 CPU (GPU not available)", "自己的V6 CPU（GPU 不可用）");
 			} else if (n[0].equals("letters") && trialKey(context, sModelDir, "gpu:letters") != null) {
 				String g = trialResult(context, "letters", "gpu");
 				String c = best == 1 ? "XNNPACK" : "CPU";
-				v = g == null ? "GPU試し中・" + c : g.equals("ok") ? "GPU" : g.equals("crash") ? c + "（GPUで落ちる）"
-						: g.contains("different") ? c + "（GPUで答えが違う）" : g.contains("速くない") ? c + "（GPUが速くない）" : c + "（GPUは使えない）";
+				v = g == null ? CcmModels.t("GPU試し中・", "testing GPU, ", "GPU试运行中・") + c : g.equals("ok") ? "GPU" : g.equals("crash") ? c + CcmModels.t("（GPUで落ちる）", " (crashes on GPU)", "（GPU 会崩溃）")
+						: g.contains("different") ? c + CcmModels.t("（GPUで答えが違う）", " (GPU result differs)", "（GPU 结果不同）") : g.contains("速くない") ? c + CcmModels.t("（GPUが速くない）", " (GPU is not faster)", "（GPU 不更快）") : c + CcmModels.t("（GPUは使えない）", " (GPU not available)", "（GPU 不可用）");
 			} else if (n[0].equals("color") && trialKey(context, sModelDir, "gpu:color") != null) {
 				String g = trialResult(context, "color", "gpu");
-				v = g == null ? "GPU試し中・" + v : g.equals("ok") || g.startsWith("ok:") ? "GPU" + (g.startsWith("ok:") ? "（" + new String[]{"FP16", "FP16＋FP32計算", "FP32"}[colorGpuPrecision(context)] + "）" : "") + "（横長はCPU " + v + "）" : g.equals("crash") ? v + "（GPUで落ちる）"
-						: g.contains("different") ? v + "（GPUで答えが違う）" : g.contains("速くない") ? v + "（GPUが速くない）" : v + "（GPUは使えない）";
+				v = g == null ? CcmModels.t("GPU試し中・", "testing GPU, ", "GPU试运行中・") + v : g.equals("ok") || g.startsWith("ok:") ? "GPU" + (g.startsWith("ok:") ? CcmModels.t("（", " (", "（") + new String[]{"FP16", CcmModels.t("FP16＋FP32計算", "FP16 + FP32 math", "FP16＋FP32计算"), "FP32"}[colorGpuPrecision(context)] + CcmModels.t("）", ")", "）") : "") + CcmModels.t("（横長はCPU ", " (wide pages: CPU ", "（横向页用CPU ") + v + CcmModels.t("）", ")", "）") : g.equals("crash") ? v + CcmModels.t("（GPUで落ちる）", " (crashes on GPU)", "（GPU 会崩溃）")
+						: g.contains("different") ? v + CcmModels.t("（GPUで答えが違う）", " (GPU result differs)", "（GPU 结果不同）") : g.contains("速くない") ? v + CcmModels.t("（GPUが速くない）", " (GPU is not faster)", "（GPU 不更快）") : v + CcmModels.t("（GPUは使えない）", " (GPU not available)", "（GPU 不可用）");
 			}
-			if (sb.length() > 0) sb.append("・");
+			if (sb.length() > 0) sb.append(CcmModels.t("・", ", ", "・"));
 			sb.append(n[1]).append(" ").append(v);
 		}
 		if (want >= 2 && motion < 2) {
-			if (sb.length() > 0) sb.append("・");
-			sb.append("動き 段階1（動きのモデルがそろっていない）");
+			if (sb.length() > 0) sb.append(CcmModels.t("・", ", ", "・"));
+			sb.append(CcmModels.t("動き 段階1（動きのモデルがそろっていない）", "Motion stage 1 (motion models are incomplete)", "动作 阶段1（动作模型不齐全）"));
 		}
 		return sb.toString();
 	}
@@ -1525,7 +1543,7 @@ public class CallCcmLibrary {
 			try {
 				bound = app.bindService(new android.content.Intent(app, CcmTrialService.class), conn, Context.BIND_IMPORTANT);
 			} catch (Exception e) {
-				log(LOG_WARN, "試しのプロセスにつなげない: " + e);
+				log(LOG_WARN, CcmModels.t("試しのプロセスにつなげない: ", "Cannot reach the trial process: ", "无法连接试运行进程: ") + e);
 			}
 			try {
 				for (int round = 0; round < TRIAL_MODELS.length * 2 + 1; round++) {
@@ -1540,7 +1558,7 @@ public class CallCcmLibrary {
 							sTrialStarts++;
 							app.startService(intent);
 						} catch (Exception e) {
-							log(LOG_WARN, accelName(app) + "の試しを始められません: " + e);
+							log(LOG_WARN, accelName(app) + CcmModels.t("の試しを始められません: ", " trial cannot start: ", " 试运行无法开始: ") + e);
 							return;
 						}
 						log(LOG_INFO, accelName(app) + "の試し: " + list);

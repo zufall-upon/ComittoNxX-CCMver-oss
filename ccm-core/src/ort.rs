@@ -157,7 +157,7 @@ impl Api {
         let name = CString::new(lib).map_err(|e| e.to_string())?;
         let handle = unsafe { dlopen(name.as_ptr(), RTLD_NOW) };
         if handle.is_null() {
-            return Err(format!("{lib} を読み込めません"));
+            return Err(tr!("{lib} を読み込めません", "Cannot load {lib}", "无法加载 {lib}"));
         }
         let library = Library(handle);
         unsafe {
@@ -172,7 +172,7 @@ impl Api {
             let slots = (base.get_api)(22);
             if slots.is_null() {
                 let v = CStr::from_ptr((base.version)()).to_string_lossy().into_owned();
-                return Err(format!("ONNX Runtime 1.22 以降が必要です（読み込んだのは {v}）"));
+                return Err(tr!("ONNX Runtime 1.22 以降が必要です（読み込んだのは {v}）", "ONNX Runtime 1.22 or later is needed (loaded {v})", "需要 ONNX Runtime 1.22 或更高版本（已加载 {v}）"));
             }
             Ok(Self {
                 slots,

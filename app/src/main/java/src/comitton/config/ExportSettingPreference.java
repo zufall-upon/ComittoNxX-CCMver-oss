@@ -171,7 +171,7 @@ public class ExportSettingPreference extends DialogPreference implements OnItemC
 				bw = new BufferedWriter(sw, 8192);
 			} catch (Exception e) {
 				// ファイル作成失敗
-				errorToast("ファイル作成エラー", e);
+				errorToast(mContext.getResources().getString(R.string.exportCreateError), e);
 				return;
 			}
 
@@ -209,7 +209,7 @@ public class ExportSettingPreference extends DialogPreference implements OnItemC
 					}
 				}
 			} catch (Exception e) {
-				errorToast("ファイル書き込みエラー", e);
+				errorToast(mContext.getResources().getString(R.string.exportWriteError), e);
 			}
 
 			try {
@@ -217,7 +217,7 @@ public class ExportSettingPreference extends DialogPreference implements OnItemC
 				bw.close();
 			} catch (Exception e) {
 				// クローズエラー
-				errorToast("ファイルクローズエラー", e);
+				errorToast(mContext.getResources().getString(R.string.exportCloseError), e);
 			}
 
 			Toast.makeText(mContext, mContext.getResources().getString(R.string.SaveConfig) + "\n" + filepath, Toast.LENGTH_SHORT).show();

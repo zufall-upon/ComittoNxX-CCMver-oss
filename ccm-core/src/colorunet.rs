@@ -68,14 +68,14 @@ pub fn v6_gpu_path(model: &Path) -> std::path::PathBuf {
 fn open_v6_gpu(model: &Path, threads: i32) -> Result<crate::litert::LiteRtModel, String> {
     let path = v6_gpu_path(model);
     if !path.is_file() {
-        return Err(format!("{} がありません", path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+        return Err(tr!("{} がありません", "{} is missing", "缺少 {}", path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
     }
     if !crate::litert::available() {
         return Err("LiteRT is not set up".into());
     }
     let m = crate::litert::LiteRtModel::open_with(&path, true, threads, GPU_PRECISION.load(std::sync::atomic::Ordering::Relaxed))?;
     if !m.on_gpu() {
-        return Err(format!("全部はGPUで開けない: {}", crate::litert::last_gpu_error()));
+        return Err(tr!("全部はGPUで開けない: {}", "Cannot run entirely on the GPU: {}", "无法完全在GPU上运行: {}", crate::litert::last_gpu_error()));
     }
     Ok(m)
 }
@@ -88,7 +88,7 @@ pub fn kind_of(inputs: &[String]) -> Result<Kind, String> {
     } else if has("gray") && has("small") && has("tokens") && has("brake") {
         Ok(Kind::ColorUnet)
     } else {
-        Err(format!("使えない形のモデルです（入力: {}）", inputs.join(", ")))
+        Err(tr!("使えない形のモデルです（入力: {}）", "This kind of model cannot be used (inputs: {})", "无法使用这种模型（输入: {}）", inputs.join(", ")))
     }
 }
 
@@ -268,7 +268,7 @@ impl Engine {
     /// Cover features for a color page (engine.rs `reference`): the page stretched to 256x256,
     /// RGB in [0,1], through the ref encoder.
     pub fn reference_rgba(&self, px: &[u8], w: usize, h: usize, stride: usize, cancel: Cancel) -> Result<Reference, String> {
-        let encoder = self.encoder.as_ref().ok_or("表紙参照モデルがありません")?;
+        let encoder = self.encoder.as_ref().ok_or_else(|| tr!("表紙参照モデルがありません", "The cover reference model is missing", "缺少封面参考模型"))?;
         check_buffer(px, w, h, stride)?;
         let side = 256usize;
         let pixels = side * side;
@@ -347,8 +347,8 @@ impl Engine {
                         }
                         return Ok(Prediction { w: gw, h: gh, rgb });
                     }
-                    Ok(out) => crate::log(crate::LOG_WARN, &format!("着色: GPUの答えの数が違う（{}）ので、このページはCPUで", out.len())),
-                    Err(e) => crate::log(crate::LOG_WARN, &format!("着色: GPUで失敗したので、このページはCPUで: {e}")),
+                    Ok(out) => crate::log(crate::LOG_WARN, &tr!("着色: GPUの答えの数が違う（{}）ので、このページはCPUで", "Coloring: the GPU returned a wrong amount of data ({}), so this page uses the CPU", "上色: GPU返回的数据量不对（{}），此页改用CPU", out.len())),
+                    Err(e) => crate::log(crate::LOG_WARN, &tr!("着色: GPUで失敗したので、このページはCPUで: {e}", "Coloring: the GPU failed, so this page uses the CPU: {e}", "上色: GPU运行失败，此页改用CPU: {e}")),
                 }
             }
         }
@@ -421,8 +421,8 @@ impl Engine {
                     }
                     done = true;
                 }
-                Ok(out) => crate::log(crate::LOG_WARN, &format!("着色: V6のGPUの答えの数が違う（{}）ので、このページはCPUで", out.len())),
-                Err(e) => crate::log(crate::LOG_WARN, &format!("着色: V6をGPUで動かせなかったので、このページはCPUで: {e}")),
+                Ok(out) => crate::log(crate::LOG_WARN, &tr!("着色: V6のGPUの答えの数が違う（{}）ので、このページはCPUで", "Coloring: V6 on the GPU returned a wrong amount of data ({}), so this page uses the CPU", "上色: V6在GPU上返回的数据量不对（{}），此页改用CPU", out.len())),
+                Err(e) => crate::log(crate::LOG_WARN, &tr!("着色: V6をGPUで動かせなかったので、このページはCPUで: {e}", "Coloring: V6 could not run on the GPU, so this page uses the CPU: {e}", "上色: V6无法在GPU上运行，此页改用CPU: {e}")),
             }
         }
         if !done {
@@ -441,7 +441,7 @@ impl Engine {
         }
         timing.run_ms += ms(start);
         if pred.iter().any(|v| !v.is_finite()) {
-            return Err("V6モデルが無効な色を返しました".into());
+            return Err(tr!("V6モデルが無効な色を返しました", "The V6 model returned invalid colors", "V6模型返回了无效的颜色"));
         }
         let start = Instant::now();
         let g = resize(source_gray, w, h, side, side);
@@ -485,14 +485,14 @@ pub static GPU_PRECISION: std::sync::atomic::AtomicI32 = std::sync::atomic::Atom
 fn open_gpu(model: &Path, threads: i32) -> Result<crate::litert::LiteRtModel, String> {
     let path = model.with_file_name(GPU_MODEL);
     if !path.is_file() {
-        return Err(format!("{GPU_MODEL} がありません"));
+        return Err(tr!("{GPU_MODEL} がありません", "{GPU_MODEL} is missing", "缺少 {GPU_MODEL}"));
     }
     if !crate::litert::available() {
         return Err("LiteRT is not set up".into());
     }
     let m = crate::litert::LiteRtModel::open_with(&path, true, threads, GPU_PRECISION.load(std::sync::atomic::Ordering::Relaxed))?;
     if !m.on_gpu() {
-        return Err(format!("全部はGPUで開けない: {}", crate::litert::last_gpu_error()));
+        return Err(tr!("全部はGPUで開けない: {}", "Cannot run entirely on the GPU: {}", "无法完全在GPU上运行: {}", crate::litert::last_gpu_error()));
     }
     Ok(m)
 }

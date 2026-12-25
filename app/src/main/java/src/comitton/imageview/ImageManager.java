@@ -4206,7 +4206,7 @@ public class ImageManager extends InputStream implements Runnable {
 			}
 			// 写せなかった（メモリ不足など）。このページは着色を通したことにする（以前の失敗と同じ扱い）
 			flag.fColor[half] = true;
-			CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, "着色の準備に失敗 page=" + page + " half=" + half + " ret=" + ret);
+			CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, src.comitton.dialog.CcmMotionDialog.t("着色の準備に失敗 page=", "Could not prepare for coloring page=", "上色准备失败 page=") + page + " half=" + half + " ret=" + ret);
 			return true;
 		}
 		CcmJob job = new CcmJob();
@@ -4284,7 +4284,7 @@ public class ImageManager extends InputStream implements Runnable {
 				mCcmDone[page] = true;
 			}
 			if (ret < 0) {
-				CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, "着色失敗 page=" + page + " half=" + half + " ret=" + ret);
+				CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, src.comitton.dialog.CcmMotionDialog.t("着色失敗 page=", "Coloring failed page=", "上色失败 page=") + page + " half=" + half + " ret=" + ret);
 			}
 			else {
 				CallCcmLibrary.log(CallCcmLibrary.LOG_DEBUG, (job.prefetch ? "先回り着色" : "着色") + " page=" + page + " half=" + half + " ret=" + ret + " " + ms + "ms");

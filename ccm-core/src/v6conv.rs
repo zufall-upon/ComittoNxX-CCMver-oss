@@ -31,7 +31,7 @@ struct Rd<'a> {
 impl<'a> Rd<'a> {
     fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
         if self.p + n > self.b.len() {
-            return Err("雛形が途中で切れています".into());
+            return Err(tr!("雛形が途中で切れています", "The template is cut short", "模板不完整"));
         }
         let s = &self.b[self.p..self.p + n];
         self.p += n;
@@ -77,11 +77,11 @@ struct Template<'a> {
 fn parse_template(b: &[u8]) -> Result<Template<'_>, String> {
     let mut r = Rd { b, p: 0 };
     if r.take(8)? != MAGIC {
-        return Err("雛形の形式が違います".into());
+        return Err(tr!("雛形の形式が違います", "The template has the wrong format", "模板格式不对"));
     }
     let ver = r.u32()?;
     if ver != 1 {
-        return Err(format!("雛形の版 {ver} は読めません"));
+        return Err(tr!("雛形の版 {ver} は読めません", "Template version {ver} cannot be read", "无法读取模板版本 {ver}"));
     }
     let out_size = r.u64()?;
     let nv = r.u32()? as usize;
@@ -90,7 +90,7 @@ fn parse_template(b: &[u8]) -> Result<Template<'_>, String> {
         let kind = r.u8()?;
         if kind == 0 {
             let n = r.u16()? as usize;
-            let name = String::from_utf8(r.take(n)?.to_vec()).map_err(|_| "雛形の名前が壊れています")?;
+            let name = String::from_utf8(r.take(n)?.to_vec()).map_err(|_| tr!("雛形の名前が壊れています", "A name in the template is broken", "模板中的名称已损坏"))?;
             let nd = r.u8()? as usize;
             let dims = (0..nd).map(|_| r.u32().map(|d| d as usize)).collect::<Result<_, _>>()?;
             values.push(Value::Source { name, dims });
@@ -98,7 +98,7 @@ fn parse_template(b: &[u8]) -> Result<Template<'_>, String> {
             let n = r.u8()? as usize;
             let inputs: Vec<usize> = (0..n).map(|_| r.u32().map(|d| d as usize)).collect::<Result<_, _>>()?;
             if inputs.iter().any(|&x| x >= i) {
-                return Err("雛形の計算の順が壊れています".into());
+                return Err(tr!("雛形の計算の順が壊れています", "The order of steps in the template is broken", "模板的计算顺序已损坏"));
             }
             let p0 = r.f32()?;
             let p1 = r.f32()?;
@@ -120,12 +120,12 @@ fn parse_template(b: &[u8]) -> Result<Template<'_>, String> {
         let mut seen = vec![false; nd];
         for &p in &perm {
             if p >= nd || seen[p] {
-                return Err("雛形の並べ方が壊れています".into());
+                return Err(tr!("雛形の並べ方が壊れています", "The layout in the template is broken", "模板的排列已损坏"));
             }
             seen[p] = true;
         }
         if value >= values.len() || off < last_end || len != count as u64 * 4 {
-            return Err("雛形の穴の情報が壊れています".into());
+            return Err(tr!("雛形の穴の情報が壊れています", "The slots in the template are broken", "模板的空位信息已损坏"));
         }
         last_end = off + len;
         holes.push(Hole { off, len, value, shape, perm });
@@ -134,7 +134,7 @@ fn parse_template(b: &[u8]) -> Result<Template<'_>, String> {
     let skel = r.take(sl)?;
     let filled: u64 = holes.iter().map(|h| h.len).sum();
     if skel.len() as u64 + filled != out_size || last_end > out_size {
-        return Err("雛形の大きさが合いません".into());
+        return Err(tr!("雛形の大きさが合いません", "The template has the wrong size", "模板大小不符"));
     }
     Ok(Template { out_size, values, holes, skel })
 }
@@ -147,16 +147,16 @@ struct Mapped {
 }
 impl Mapped {
     fn open(path: &Path) -> Result<Self, String> {
-        let f = File::open(path).map_err(|e| format!("V6 を開けません: {e}"))?;
+        let f = File::open(path).map_err(|e| tr!("V6 を開けません: {e}", "Cannot open V6: {e}", "无法打开 V6: {e}"))?;
         let len = f.metadata().map_err(|e| e.to_string())?.len() as usize;
         if len == 0 {
-            return Err("V6 のファイルが空です".into());
+            return Err(tr!("V6 のファイルが空です", "The V6 file is empty", "V6 文件为空"));
         }
         use std::os::unix::io::AsRawFd;
         // SAFETY: read-only private mapping of a file we keep open until mmap returns.
         let ptr = unsafe { libc::mmap(std::ptr::null_mut(), len, libc::PROT_READ, libc::MAP_PRIVATE, f.as_raw_fd(), 0) };
         if ptr == libc::MAP_FAILED {
-            return Err("V6 を読み込めません（メモリ）".into());
+            return Err(tr!("V6 を読み込めません（メモリ）", "Cannot load V6 (memory)", "无法加载 V6（内存）"));
         }
         Ok(Self { ptr, len })
     }
@@ -177,14 +177,14 @@ impl Drop for Mapped {
 fn varint(b: &[u8], p: &mut usize) -> Result<u64, String> {
     let mut v = 0u64;
     for s in 0..10 {
-        let c = *b.get(*p).ok_or("V6 のファイルが壊れています")?;
+        let c = *b.get(*p).ok_or_else(|| tr!("V6 のファイルが壊れています", "The V6 file is broken", "V6 文件已损坏"))?;
         *p += 1;
         v |= ((c & 0x7f) as u64) << (7 * s);
         if c & 0x80 == 0 {
             return Ok(v);
         }
     }
-    Err("V6 のファイルが壊れています".into())
+    Err(tr!("V6 のファイルが壊れています", "The V6 file is broken", "V6 文件已损坏"))
 }
 
 /// Calls f(field, wire, value-or-bytes) for each field of one protobuf message.
@@ -204,7 +204,7 @@ fn fields<'a>(b: &'a [u8], mut f: impl FnMut(u64, u8, u64, &'a [u8]) -> Result<(
             2 => {
                 let n = varint(b, &mut p)? as usize;
                 if p + n > b.len() {
-                    return Err("V6 のファイルが壊れています".into());
+                    return Err(tr!("V6 のファイルが壊れています", "The V6 file is broken", "V6 文件已损坏"));
                 }
                 f(field, 2, 0, &b[p..p + n])?;
                 p += n;
@@ -212,7 +212,7 @@ fn fields<'a>(b: &'a [u8], mut f: impl FnMut(u64, u8, u64, &'a [u8]) -> Result<(
             5 => {
                 p += 4;
             }
-            _ => return Err("V6 のファイルが壊れています".into()),
+            _ => return Err(tr!("V6 のファイルが壊れています", "The V6 file is broken", "V6 文件已损坏")),
         }
     }
     Ok(())
@@ -234,7 +234,7 @@ fn read_initializers<'a>(model: &'a [u8], want: &std::collections::HashSet<&str>
         }
         Ok(())
     })?;
-    let graph = graph.ok_or("V6 のファイルにモデルがありません")?;
+    let graph = graph.ok_or_else(|| tr!("V6 のファイルにモデルがありません", "There is no model in the V6 file", "V6 文件中没有模型"))?;
     let mut out = std::collections::HashMap::new();
     fields(graph, |f, w, _, b| {
         if f != 5 || w != 2 {
@@ -293,14 +293,14 @@ impl Data<'_> {
 }
 
 fn step(kind: u8, ins: &[&Data], p0: f32, p1: f32) -> Result<Vec<f32>, String> {
-    let need = |n: usize| if ins.len() == n { Ok(()) } else { Err(format!("雛形の計算 {kind} の入力の数が違います")) };
+    let need = |n: usize| if ins.len() == n { Ok(()) } else { Err(tr!("雛形の計算 {kind} の入力の数が違います", "Template step {kind} has the wrong number of inputs", "模板计算 {kind} 的输入数量不对")) };
     match kind {
         // BatchNorm → mul = g / sqrt(var + eps), add = beta - mean * mul (float32, same as the cloud tool)
         1 | 2 => {
             need(4)?;
             let c = ins[0].len();
             if ins.iter().any(|d| d.len() != c) {
-                return Err("BatchNorm の大きさが合いません".into());
+                return Err(tr!("BatchNorm の大きさが合いません", "BatchNorm has the wrong size", "BatchNorm 大小不符"));
             }
             Ok((0..c)
                 .map(|i| {
@@ -319,7 +319,7 @@ fn step(kind: u8, ins: &[&Data], p0: f32, p1: f32) -> Result<Vec<f32>, String> {
             let co = ins[1].len();
             let n = ins[0].len();
             if co == 0 || n % co != 0 {
-                return Err("layer scale の大きさが合いません".into());
+                return Err(tr!("layer scale の大きさが合いません", "layer scale has the wrong size", "layer scale 大小不符"));
             }
             let per = n / co;
             Ok((0..n).map(|i| ins[0].get(i) * ins[1].get(i / per)).collect())
@@ -335,15 +335,15 @@ fn step(kind: u8, ins: &[&Data], p0: f32, p1: f32) -> Result<Vec<f32>, String> {
             need(1)?;
             Ok(vec![p0 - ins[0].get(0)])
         }
-        _ => Err(format!("雛形の計算 {kind} を知りません")),
+        _ => Err(tr!("雛形の計算 {kind} を知りません", "Template step {kind} is unknown", "未知的模板计算 {kind}")),
     }
 }
 
 fn dcr(src: &Data, dims: &[usize], r: usize) -> Result<Vec<f32>, String> {
     let rr = r * r;
-    let ch = *dims.first().ok_or("DepthToSpace の形がありません")?;
+    let ch = *dims.first().ok_or_else(|| tr!("DepthToSpace の形がありません", "DepthToSpace has no shape", "DepthToSpace 没有形状"))?;
     if rr == 0 || ch % rr != 0 || src.len() % ch != 0 {
-        return Err("DepthToSpace の大きさが合いません".into());
+        return Err(tr!("DepthToSpace の大きさが合いません", "DepthToSpace has the wrong size", "DepthToSpace 大小不符"));
     }
     let c = ch / rr;
     let per = src.len() / ch;
@@ -363,7 +363,7 @@ fn dcr(src: &Data, dims: &[usize], r: usize) -> Result<Vec<f32>, String> {
 fn write_transposed(w: &mut impl Write, data: &Data, shape: &[usize], perm: &[usize], buf: &mut Vec<u8>) -> Result<(), String> {
     let n: usize = shape.iter().product();
     if data.len() != n {
-        return Err(format!("重みの大きさが合いません（{} と {n}）", data.len()));
+        return Err(tr!("重みの大きさが合いません（{} と {n}）", "The weights have the wrong size ({} and {n})", "权重大小不符（{} 与 {n}）", data.len()));
     }
     buf.clear();
     let identity = perm.iter().enumerate().all(|(i, &p)| i == p);
@@ -409,7 +409,7 @@ fn write_transposed(w: &mut impl Write, data: &Data, shape: &[usize], perm: &[us
 pub fn make_gpu_model(onnx: &Path, template: &Path, out: &Path) -> Result<String, String> {
     PROGRESS.store(0, Ordering::Relaxed);
     let t0 = std::time::Instant::now();
-    let tb = std::fs::read(template).map_err(|e| format!("雛形を読めません: {e}"))?;
+    let tb = std::fs::read(template).map_err(|e| tr!("雛形を読めません: {e}", "Cannot read the template: {e}", "无法读取模板: {e}"))?;
     let t = parse_template(&tb)?;
     let map = Mapped::open(onnx)?;
     let want: std::collections::HashSet<&str> = t
@@ -427,12 +427,12 @@ pub fn make_gpu_model(onnx: &Path, template: &Path, out: &Path) -> Result<String
     for v in &t.values {
         match v {
             Value::Source { name, dims } => {
-                let it = inits.get(name).ok_or_else(|| format!("V6 に {name} がありません（V6 の版が違うかもしれません）"))?;
+                let it = inits.get(name).ok_or_else(|| tr!("V6 に {name} がありません（V6 の版が違うかもしれません）", "V6 has no {name} (it may be another version of V6)", "V6 中没有 {name}（V6 版本可能不对）"))?;
                 if it.external {
-                    return Err("重みが別ファイルの V6 は読めません".into());
+                    return Err(tr!("重みが別ファイルの V6 は読めません", "V6 with its weights in a separate file cannot be read", "无法读取权重在单独文件中的 V6"));
                 }
                 if it.dtype != 1 || &it.dims != dims {
-                    return Err(format!("V6 の {name} の形が違います（V6 の版が違うかもしれません）"));
+                    return Err(tr!("V6 の {name} の形が違います（V6 の版が違うかもしれません）", "{name} in V6 has another shape (it may be another version of V6)", "V6 的 {name} 形状不对（V6 版本可能不对）"));
                 }
                 let n: usize = dims.iter().product();
                 let d = if it.raw.len() == n * 4 {
@@ -440,7 +440,7 @@ pub fn make_gpu_model(onnx: &Path, template: &Path, out: &Path) -> Result<String
                 } else if it.floats.len() == n * 4 {
                     Data::Bytes(it.floats)
                 } else {
-                    return Err(format!("V6 の {name} の大きさが違います"));
+                    return Err(tr!("V6 の {name} の大きさが違います", "{name} in V6 has the wrong size", "V6 的 {name} 大小不对"));
                 };
                 data.push(d);
                 dims_of.push(dims.clone());
@@ -459,7 +459,7 @@ pub fn make_gpu_model(onnx: &Path, template: &Path, out: &Path) -> Result<String
         }
     }
     let tmp = out.with_extension("tfl.part");
-    let f = File::create(&tmp).map_err(|e| format!("書き込めません: {e}"))?;
+    let f = File::create(&tmp).map_err(|e| tr!("書き込めません: {e}", "Cannot write: {e}", "无法写入: {e}"))?;
     let mut w = BufWriter::with_capacity(1 << 20, f);
     let mut pos = 0u64;
     let mut sp = 0usize;
@@ -486,11 +486,11 @@ pub fn make_gpu_model(onnx: &Path, template: &Path, out: &Path) -> Result<String
     let size = std::fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0);
     if size != t.out_size {
         let _ = std::fs::remove_file(&tmp);
-        return Err("書き出した大きさが合いません".into());
+        return Err(tr!("書き出した大きさが合いません", "The written file has the wrong size", "写出的文件大小不符"));
     }
     std::fs::rename(&tmp, out).map_err(|e| e.to_string())?;
     PROGRESS.store(1000, Ordering::Relaxed);
-    Ok(format!("V6 を GPU 用に変換 {:.1}MB {:.1}秒", size as f64 / 1e6, t0.elapsed().as_secs_f64()))
+    Ok(tr!("V6 を GPU 用に変換 {:.1}MB {:.1}秒", "V6 converted for the GPU {:.1} MB {:.1} s", "已将 V6 转换为 GPU 用 {:.1}MB {:.1}秒", size as f64 / 1e6, t0.elapsed().as_secs_f64()))
 }
 
 #[cfg(test)]

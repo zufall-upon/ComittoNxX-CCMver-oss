@@ -1684,7 +1684,7 @@ public class FileSelectActivity extends AppCompatActivity implements OnTouchList
 		AlertDialog.Builder dialogBuilder = new AlertDialog.Builder(this, R.style.MyDialog);
 		switch (id) {
 			case DEF.MESSAGE_FILE_DELETE:
-				dialogBuilder.setTitle("ファイル削除");
+				dialogBuilder.setTitle(R.string.ope03);
 				dialogBuilder.setMessage(R.string.delMsg);
 				dialogBuilder.setPositiveButton(R.string.btnOK, new DialogInterface.OnClickListener() {
 					public void onClick(DialogInterface dialog, int whichButton) {

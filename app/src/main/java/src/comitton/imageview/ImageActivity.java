@@ -1984,7 +1984,7 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 			return;
 		}
 		if (!mColoring) {
-			CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, "まるごと先読み: AI着色がオフなので止める");
+			CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, ccmT("まるごと先読み: AI着色がオフなので止める", "Folder prefetch: stopped because AI coloring is off", "整个文件夹预读: AI上色已关闭，停止"));
 			Toast.makeText(this, ccmT("AI着色がオフなので、まるごと先読みを止めました", "AI coloring is off, so folder prefetch stopped", "AI上色已关闭，已停止整个文件夹预读"), Toast.LENGTH_LONG).show();
 			mCcmBatchNext = false;
 			finishActivity(CloseDialog.CLICK_CLOSE, true, false);
@@ -2047,7 +2047,7 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 				ccmT("回し続ける（少し速いことがある。電池を使う）", "Keep spinning (sometimes a little faster, uses battery)", "持续运转（有时稍快，耗电）")};
 		String[] rows = {
 				ccmT("実行方式（着色と動き）", "Runtime (coloring and motion)", "运行方式（上色与动作）") + ": " + (accel == 2 ? ccmT("自動（GPU＋NNAPI・標準）", "Auto (GPU + NNAPI, standard)", "自动（GPU＋NNAPI・标准）") : xnn ? ccmT("自動（GPU＋XNNPACK）", "Auto (GPU + XNNPACK)", "自动（GPU＋XNNPACK）") : cpu)
-						+ (xnn ? "（" + CallCcmLibrary.xnnSummary(this) + "）" : ""),
+						+ (xnn ? ccmT("（", " (", "（") + CallCcmLibrary.xnnSummary(this) + ccmT("）", ")", "）") : ""),
 				ccmT("スレッド数", "Threads", "线程数") + ": " + (threadsPref <= 0 ? autoLabel : String.valueOf(threadsPref)),
 				ccmT("スレッドの待ち方", "Thread waiting", "线程等待方式") + ": " + (spin ? ccmT("回し続ける", "Keep spinning", "持续运转") : ccmT("休む", "Sleep", "休眠")),
 				ccmT("先読みして着色", "Color ahead", "预先上色") + ": " + (ahead == 0
@@ -2216,7 +2216,7 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 		}
 		f.delete();
 		int crashes = sp.getInt("crashes", 0) + 1;
-		CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, "前回はAI着色・動きの途中で終わった（落ちた可能性）" + crashes + "回目");
+		CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, ccmT("前回はAI着色・動きの途中で終わった（落ちた可能性）", "The app ended during AI coloring or motion last time (maybe a crash), count ", "上次在AI上色・动作过程中结束（可能崩溃），次数 ") + crashes + ccmT("回目", "", ""));
 		if (crashes >= 2 && (mColoring || mMotion)) {
 			mColoring = false;
 			mMotion = false;
@@ -2475,9 +2475,9 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 		}
 		String diag = CallCcmLibrary.diagText();
 		if (!diag.isEmpty()) {
-			b.append("【UI停止・落ちた記録】\n").append(diag).append("\n");
+			b.append(ccmT("【UI停止・落ちた記録】\n", "[Freezes and crashes]\n", "【界面停顿・崩溃记录】\n")).append(diag).append("\n");
 		}
-		b.append("【ログ（新しい順）】\n");
+		b.append(ccmT("【ログ（新しい順）】\n", "[Log (newest first)]\n", "【日志（从新到旧）】\n"));
 		String[] lines = CallCcmLibrary.recentLog().split("\n");
 		for (int i = lines.length - 1; i >= 0; i--) {
 			b.append(lines[i]).append("\n");
@@ -2507,17 +2507,17 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 		android.widget.ScrollView sv = new android.widget.ScrollView(this);
 		sv.addView(col);
 		new android.app.AlertDialog.Builder(this)
-				.setCustomTitle(src.comitton.dialog.CcmUi.title(this, "AI着色のログ"))
+				.setCustomTitle(src.comitton.dialog.CcmUi.title(this, ccmT("AI着色のログ", "AI coloring log", "AI上色日志")))
 				.setView(sv)
-				.setPositiveButton("閉じる", null)
-				.setNeutralButton("コピー", (d, w) -> {
+				.setPositiveButton(ccmT("閉じる", "Close", "关闭"), null)
+				.setNeutralButton(ccmT("コピー", "Copy", "复制"), (d, w) -> {
 					android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
 					if (cm != null) {
 						cm.setPrimaryClip(android.content.ClipData.newPlainText("CCM log", text));
-						Toast.makeText(this, "コピーしました", Toast.LENGTH_SHORT).show();
+						Toast.makeText(this, ccmT("コピーしました", "Copied", "已复制"), Toast.LENGTH_SHORT).show();
 					}
 				})
-				.setNegativeButton("記録を消す", (d, w) -> CallCcmLibrary.clearDiag())
+				.setNegativeButton(ccmT("記録を消す", "Clear records", "清除记录"), (d, w) -> CallCcmLibrary.clearDiag())
 				.show();
 	}
 
@@ -2542,7 +2542,7 @@ public class ImageActivity extends AppCompatActivity implements OnTouchListener,
 							bm = mgr.LoadThumbnail(page, 768, 768);
 						}
 					} catch (Exception e) {
-						CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, "表紙を読めません page=" + page + ": " + e);
+						CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, ccmT("表紙を読めません page=", "Cannot read the cover page=", "无法读取封面 page=") + page + ": " + e);
 					}
 					if (bm != null && CallCcmLibrary.learnReference(bm)) {
 						break;

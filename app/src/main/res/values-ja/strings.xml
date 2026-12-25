@@ -462,6 +462,9 @@
     <string name="selectFile">ファイルを選択してください.</string>
     <string name="selectOrEnterFile">ファイルを選択または入力してください.</string>
     <string name="SaveConfig">設定を保存しました.</string>
+    <string name="exportCreateError">ファイル作成エラー</string>
+    <string name="exportWriteError">ファイル書き込みエラー</string>
+    <string name="exportCloseError">ファイルクローズエラー</string>
     <string name="LoadConfig">設定ファイルを適用しました.</string>
     <string name="FileNotExist">ファイルが存在しません.</string>
 

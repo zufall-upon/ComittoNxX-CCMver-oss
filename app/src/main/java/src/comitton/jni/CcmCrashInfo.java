@@ -312,7 +312,7 @@ public final class CcmCrashInfo {
 	/** 共有用ファイルを書いて共有の画面を出す。UIスレッドから呼ぶ（中で裏に回す） */
 	public static void share(android.app.Activity activity, String appLog) {
 		final Context app = activity.getApplicationContext();
-		android.widget.Toast.makeText(activity, "ログをまとめています…", android.widget.Toast.LENGTH_SHORT).show();
+		android.widget.Toast.makeText(activity, CcmModels.t("ログをまとめています…", "Collecting the log…", "正在整理日志…"), android.widget.Toast.LENGTH_SHORT).show();
 		new Thread(() -> {
 			String text = buildShareText(app, appLog);
 			File dir = new File(app.getExternalCacheDir() != null ? app.getExternalCacheDir() : app.getCacheDir(), "ccm-log");
@@ -335,13 +335,13 @@ public final class CcmCrashInfo {
 					send.putExtra(Intent.EXTRA_STREAM, uri);
 					send.putExtra(Intent.EXTRA_SUBJECT, file.getName());
 					send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-					activity.startActivity(Intent.createChooser(send, "ログを共有"));
+					activity.startActivity(Intent.createChooser(send, CcmModels.t("ログを共有", "Share log", "分享日志")));
 				} catch (Throwable t) {
 					// ファイルで渡せないときは文字で（長いと切れる）
 					Intent send = new Intent(Intent.ACTION_SEND);
 					send.setType("text/plain");
 					send.putExtra(Intent.EXTRA_TEXT, text.length() > 90000 ? text.substring(0, 90000) : text);
-					activity.startActivity(Intent.createChooser(send, "ログを共有"));
+					activity.startActivity(Intent.createChooser(send, CcmModels.t("ログを共有", "Share log", "分享日志")));
 				}
 			});
 		}, "ccm-log-share").start();

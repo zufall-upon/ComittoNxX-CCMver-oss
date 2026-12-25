@@ -73,17 +73,19 @@ android {
         }
     }
     buildTypes {
+        // 配布する APK（v0.4.1fix2 から。それまでは debug を配っていた）
         release {
             ndk {
-                abiFilters "arm64-v8a", "armeabi-v7a", "x86_64", "x86"
+                abiFilters "arm64-v8a"  // 着色コア（libccm_core.so）が arm64 だけのため
             }
             resValue("string", "app_name", applicationName)
             resValue("string", "app_launch_name", applicationName)
             buildConfigField("int", "icon", "jp.dip.muracoro.comittonx.R.mipmap.ic_ccm")
             manifestPlaceholders = [icon: "@mipmap/ic_ccm"]
             debuggable false
-            minifyEnabled true
-            shrinkResources true
+            // R8 は使わない。着色コアが CcmLiteRt のメソッドを名前で呼ぶので、keep なしで有効にすると GPU が使えなくなる
+            minifyEnabled false
+            shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
         }
@@ -216,6 +218,10 @@ android {
         // だけを ccm-assets/ccm/ から同梱し、初回起動時にアプリ内へ展開する（ccmSmallAssets）。
         // Google Play 用の AAB（bundle*）は従来どおり install-time パック :ccm_models（未公開）。
         debug { assets.srcDirs += ["${buildDir}/ccm-small"] }
+        // release の APK にも入れる（AAB では :ccm_models と重なるので入れない）
+        if (!gradle.startParameter.taskNames.any { it.toLowerCase().contains('bundle') }) {
+            release { assets.srcDirs += ["${buildDir}/ccm-small"] }
+        }
     }
     // Google Play 用 AAB のモデル（ccm_models/build.gradle）
     assetPacks = [":ccm_models"]

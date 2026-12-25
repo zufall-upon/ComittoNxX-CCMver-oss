@@ -68,7 +68,7 @@ public class ToolbarArea {
 		for (int i = 0; i < TEXT_ID.length; i++) {
 			mNameText[i] = res.getString(TEXT_ID[i]);
 		}
-		mNameText[CCM_INDEX] = "AI先読み";
+		mNameText[CCM_INDEX] = src.comitton.dialog.CcmMotionDialog.t("AI先読み", "Prefetch", "AI预读");
 		mCcmPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
 		mTouchIndex = -1;

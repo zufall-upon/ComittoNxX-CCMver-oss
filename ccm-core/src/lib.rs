@@ -11,6 +11,8 @@
 //! Locking: `STATE` holds the engine and is held for a whole inference. Nothing on the UI
 //! thread touches it: the UI reads `INFO`, a small record that is only locked briefly.
 //! The colorizer takes `STATE` with try_lock and gives up (RESULT_BUSY) rather than wait.
+#[macro_use]
+mod lang;
 mod cache;
 mod colorunet;
 pub mod crash;
@@ -397,7 +399,7 @@ pub fn set_cache(dir: Option<PathBuf>, limit_mb: u64) {
                 Ok(c) => Some(c),
                 Err(e) => {
                     drop(s);
-                    log(LOG_WARN, &format!("着色の保存先を開けません: {e}"));
+                    log(LOG_WARN, &tr!("着色の保存先を開けません: {e}", "Cannot open the folder for saved colors: {e}", "无法打开上色的保存位置: {e}"));
                     return;
                 }
             },
@@ -638,7 +640,7 @@ fn ensure_loaded(s: &mut State) {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
     s.slot = match model {
-        None if user.is_some() => Slot::Failed(format!("自分のモデルが見つかりません: {}", user.as_deref().map(|p| p.display().to_string()).unwrap_or_default())),
+        None if user.is_some() => Slot::Failed(tr!("自分のモデルが見つかりません: {}", "Your own model was not found: {}", "找不到自己的模型: {}", user.as_deref().map(|p| p.display().to_string()).unwrap_or_default())),
         None => Slot::Failed(format!("{MISSING}: {}", dir.display())),
         Some(model) if user.is_some() => match Engine::load_user(ORT_LIB, &model, &dir.join(NULL_TOKENS), s.config) {
             Ok(mut engine) => {
@@ -682,7 +684,7 @@ fn ensure_loaded(s: &mut State) {
                 &format!("モデル読み込み {}ms（{model_name}、{ep}{gpu}、スレッド{}）", start.elapsed().as_millis(), s.config.threads),
             );
             if matches!(e.xnnpack, Some(Err(_))) {
-                log(LOG_WARN, &format!("{accel}は使えないため、CPU標準で動かしています"));
+                log(LOG_WARN, &tr!("{accel}は使えないため、CPU標準で動かしています", "{accel} is not available, so the standard CPU is used", "{accel}不可用，正在使用标准CPU"));
             }
         }
         Slot::Failed(e) => {
@@ -690,7 +692,7 @@ fn ensure_loaded(s: &mut State) {
             i.load_error = Some(e.clone());
             drop(i);
             // まだダウンロードしていないだけなら警告にしない
-            log(if e.starts_with(MISSING) { LOG_INFO } else { LOG_ERROR }, &format!("モデル読み込み失敗: {e}"));
+            log(if e.starts_with(MISSING) { LOG_INFO } else { LOG_ERROR }, &tr!("モデル読み込み失敗: {e}", "Could not load the model: {e}", "模型加载失败: {e}"));
         }
         Slot::Unloaded => {}
     }
@@ -964,7 +966,7 @@ fn learn(s: &mut State, px: &[u8], w: usize, h: usize, stride: usize, cancel: Ca
         Ok(r) => {
             if let Some(path) = &s.book_ref {
                 if let Err(e) = save_reference(path, &r) {
-                    log(LOG_WARN, &format!("表紙参照を保存できません: {e}"));
+                    log(LOG_WARN, &tr!("表紙参照を保存できません: {e}", "Cannot save the cover reference: {e}", "无法保存封面参考: {e}"));
                 }
             }
             s.reference = Some(r);
@@ -978,7 +980,7 @@ fn learn(s: &mut State, px: &[u8], w: usize, h: usize, stride: usize, cancel: Ca
         }
         Err(e) if e == ort::CANCELED => false,
         Err(e) => {
-            log(LOG_ERROR, &format!("表紙参照エラー: {e}"));
+            log(LOG_ERROR, &tr!("表紙参照エラー: {e}", "Cover reference error: {e}", "封面参考错误: {e}"));
             false
         }
     }
@@ -1093,7 +1095,7 @@ pub fn colorize_rgba(px: &mut [u8], w: usize, h: usize, stride: usize, cancel: C
                 }
                 Err(e) if e == ort::CANCELED => RESULT_CANCELED,
                 Err(e) => {
-                    log(LOG_ERROR, &format!("保存からの着色エラー {cw}x{h}: {e}"));
+                    log(LOG_ERROR, &tr!("保存からの着色エラー {cw}x{h}: {e}", "Error coloring from saved data {cw}x{h}: {e}", "从保存数据上色出错 {cw}x{h}: {e}"));
                     RESULT_ERROR
                 }
             };
@@ -1157,7 +1159,7 @@ pub fn colorize_rgba(px: &mut [u8], w: usize, h: usize, stride: usize, cancel: C
                         info().cache_used = cache.used();
                         note_key(b'c', key);
                     }
-                    Err(e) => log(LOG_WARN, &format!("着色を保存できません: {e}")),
+                    Err(e) => log(LOG_WARN, &tr!("着色を保存できません: {e}", "Cannot save the colors: {e}", "无法保存上色结果: {e}")),
                 }
             }
             RESULT_MODEL
@@ -1170,7 +1172,7 @@ pub fn colorize_rgba(px: &mut [u8], w: usize, h: usize, stride: usize, cancel: C
         }
         Err(e) => {
             drop(i);
-            log(LOG_ERROR, &format!("着色エラー {cw}x{h}: {e}"));
+            log(LOG_ERROR, &tr!("着色エラー {cw}x{h}: {e}", "Coloring error {cw}x{h}: {e}", "上色错误 {cw}x{h}: {e}"));
             RESULT_ERROR
         }
     }
@@ -1227,27 +1229,27 @@ pub fn status() -> String {
     let i = info();
     let sizes = format!("{}/{}px", i.sizes.guided, i.sizes.small);
     match i.load {
-        Load::NoFolder => "モデル準備中".into(),
-        Load::NotLoaded => format!("モデル読み込み待ち（{sizes}）"),
-        Load::Loading => format!("モデル読み込み中（{sizes}）"),
+        Load::NoFolder => tr!("モデル準備中", "Preparing the models", "正在准备模型"),
+        Load::NotLoaded => tr!("モデル読み込み待ち（{sizes}）", "Waiting to load the model ({sizes})", "等待加载模型（{sizes}）"),
+        Load::Loading => tr!("モデル読み込み中（{sizes}）", "Loading the model ({sizes})", "正在加载模型（{sizes}）"),
         Load::Ready { encoder } => {
             let cover = if !encoder {
-                "表紙参照なし"
+                tr!("表紙参照なし", "no cover reference", "无封面参考")
             } else if i.has_reference {
-                "表紙参照あり"
+                tr!("表紙参照あり", "with cover reference", "有封面参考")
             } else {
-                "表紙参照待ち"
+                tr!("表紙参照待ち", "waiting for the cover reference", "等待封面参考")
             };
             match &i.user_model {
-                Some(name) if i.user_v6 => format!("自分のモデル {name} 読み込み済み（V6・512px・{}）", if i.user_gpu { "GPU" } else { "CPU" }),
-                Some(name) => format!("自分のモデル {name} 読み込み済み（CPU）"),
-                None => format!("ColorUNet 読み込み済み（{sizes}、{cover}）"),
+                Some(name) if i.user_v6 => tr!("自分のモデル {name} 読み込み済み（V6・512px・{}）", "Your own model {name} loaded (V6, 512px, {})", "自己的模型 {name} 已加载（V6・512px・{}）", if i.user_gpu { "GPU" } else { "CPU" }),
+                Some(name) => tr!("自分のモデル {name} 読み込み済み（CPU）", "Your own model {name} loaded (CPU)", "自己的模型 {name} 已加载（CPU）"),
+                None => tr!("ColorUNet 読み込み済み（{sizes}、{cover}）", "ColorUNet loaded ({sizes}, {cover})", "ColorUNet 已加载（{sizes}、{cover}）"),
             }
         }
         Load::Failed if i.load_error.as_deref().is_some_and(|e| e.starts_with(MISSING)) => {
-            "着色モデルがまだありません（メニューの「AIモデルのダウンロード」から入れてください）".into()
+            tr!("着色モデルがまだありません（メニューの「AIモデルのダウンロード」から入れてください）", "There is no coloring model yet (get it from \"Download AI models\" in the menu)", "还没有上色模型（请从菜单的“下载 AI 模型”获取）")
         }
-        Load::Failed => format!("仮の着色: {}", i.load_error.clone().unwrap_or_default()),
+        Load::Failed => tr!("仮の着色: {}", "Temporary colors: {}", "临时上色: {}", lang::load_error(i.load_error.as_deref().unwrap_or_default(), MISSING)),
     }
 }
 
@@ -1302,34 +1304,34 @@ pub fn color_gauge() -> [i32; 3] {
 fn color_stats() -> String {
     let i = info();
     let st = i.stats;
-    let cover = if i.has_reference { "・表紙参照あり" } else { "" };
+    let cover = if i.has_reference { tr!("・表紙参照あり", ", with cover reference", "・有封面参考") } else { String::new() };
     let busy = match i.busy {
-        Some((w, h)) => format!("（着色中 {w}×{h}）"),
+        Some((w, h)) => tr!("（着色中 {w}×{h}）", " (coloring {w}×{h})", "（正在上色 {w}×{h}）"),
         None => String::new(),
     };
     let how = match (&i.xnnpack, i.config.xnnpack) {
         _ if i.user_gpu && matches!(i.load, Load::Ready { .. }) => "GPU".to_string(),
-        (Some(Ok(())), _) => format!("{}・{}スレッド", if i.config.nnapi { "NNAPI" } else { "XNNPACK" }, i.config.threads),
-        _ => format!("CPU・{}スレッド", i.config.threads),
+        (Some(Ok(())), _) => tr!("{}・{}スレッド", "{}, {} threads", "{}・{}线程", if i.config.nnapi { "NNAPI" } else { "XNNPACK" }, i.config.threads),
+        _ => tr!("CPU・{}スレッド", "CPU, {} threads", "CPU・{}线程", i.config.threads),
     };
     let saved = if st.cached > 0 {
-        format!("・保存から{}枚（平均{:.2}秒）", st.cached, st.cached_ms as f64 / 1000. / f64::from(st.cached))
+        tr!("・保存から{}枚（平均{:.2}秒）", ", {} from saved data (average {:.2} s)", "・来自保存{}页（平均{:.2}秒）", st.cached, st.cached_ms as f64 / 1000. / f64::from(st.cached))
     } else {
         String::new()
     };
     if st.count == 0 && st.cached == 0 {
         return match i.load {
-            Load::Ready { .. } => format!("AI着色: 待機中{cover}・{how}{busy}"),
-            Load::Failed => format!("AI着色: {}", i.load_error.clone().unwrap_or_default()),
-            Load::Loading => "AI着色: モデル読み込み中".into(),
-            Load::NotLoaded | Load::NoFolder => "AI着色: モデル準備中".into(),
+            Load::Ready { .. } => tr!("AI着色: 待機中{cover}・{how}{busy}", "AI coloring: idle{cover}, {how}{busy}", "AI上色: 待机中{cover}・{how}{busy}"),
+            Load::Failed => tr!("AI着色: {}", "AI coloring: {}", "AI上色: {}", lang::load_error(i.load_error.as_deref().unwrap_or_default(), MISSING)),
+            Load::Loading => tr!("AI着色: モデル読み込み中", "AI coloring: loading the model", "AI上色: 正在加载模型"),
+            Load::NotLoaded | Load::NoFolder => tr!("AI着色: モデル準備中", "AI coloring: preparing the models", "AI上色: 正在准备模型"),
         };
     }
     let last = if st.last_cached {
-        format!("AI着色 {:.2}秒（{}×{}、保存から）", st.last_ms as f64 / 1000., st.last_w, st.last_h)
+        tr!("AI着色 {:.2}秒（{}×{}、保存から）", "AI coloring {:.2} s ({}×{}, from saved data)", "AI上色 {:.2}秒（{}×{}、来自保存）", st.last_ms as f64 / 1000., st.last_w, st.last_h)
     } else {
-        format!(
-            "AI着色 {:.1}秒（{}×{}、推論{:.1}秒）",
+        tr!(
+            "AI着色 {:.1}秒（{}×{}、推論{:.1}秒）", "AI coloring {:.1} s ({}×{}, model {:.1} s)", "AI上色 {:.1}秒（{}×{}、推理{:.1}秒）",
             st.last_ms as f64 / 1000.,
             st.last_w,
             st.last_h,
@@ -1337,11 +1339,11 @@ fn color_stats() -> String {
         )
     };
     let avg = if st.count > 0 {
-        format!(" 平均 {:.1}秒/{}枚", st.sum_ms as f64 / 1000. / f64::from(st.count), st.count)
+        tr!(" 平均 {:.1}秒/{}枚", ", average {:.1} s over {} pages", " 平均 {:.1}秒/{}页", st.sum_ms as f64 / 1000. / f64::from(st.count), st.count)
     } else {
         String::new()
     };
-    format!("{last}{avg}{saved}{cover}・{how}{busy}")
+    tr!("{last}{avg}{saved}{cover}・{how}{busy}", "{last}{avg}{saved}{cover}, {how}{busy}", "{last}{avg}{saved}{cover}・{how}{busy}")
 }
 
 // ---------------------------------------------------------------- C ABI
@@ -1454,7 +1456,7 @@ mod jni_api {
     #[no_mangle]
     pub extern "system" fn Java_src_comitton_jni_CallCcmLibrary_nativeProbeModel(mut env: JNIEnv, _class: JClass, path: JString) -> jstring {
         let path: String = env.get_string(&path).map(String::from).unwrap_or_default();
-        let r = std::panic::catch_unwind(|| probe_model(Path::new(&path))).unwrap_or_else(|_| Err("読み込み中に止まりました".into()));
+        let r = std::panic::catch_unwind(|| probe_model(Path::new(&path))).unwrap_or_else(|_| Err(tr!("読み込み中に止まりました", "Stopped while loading", "加载时中断")));
         let s = match r {
             Ok(k) => k.to_string(),
             Err(e) => format!("!{e}"),
@@ -1476,14 +1478,14 @@ mod jni_api {
         let out: String = env.get_string(&out).map(String::from).unwrap_or_default();
         crate::crash::stage("V6 を GPU 用に変換");
         let r = std::panic::catch_unwind(|| crate::v6conv::make_gpu_model(Path::new(&onnx), Path::new(&template), Path::new(&out)))
-            .unwrap_or_else(|_| Err("変換中に止まりました".into()));
+            .unwrap_or_else(|_| Err(tr!("変換中に止まりました", "Stopped while converting", "转换时中断")));
         let s = match r {
             Ok(note) => {
                 crate::log(crate::LOG_INFO, &note);
                 format!("ok:{note}")
             }
             Err(e) => {
-                crate::log(crate::LOG_WARN, &format!("V6 を GPU 用に変換できませんでした: {e}"));
+                crate::log(crate::LOG_WARN, &tr!("V6 を GPU 用に変換できませんでした: {e}", "Could not convert V6 for the GPU: {e}", "无法将 V6 转换为 GPU 用: {e}"));
                 format!("!{e}")
             }
         };
@@ -1548,6 +1550,14 @@ mod jni_api {
         }
         if let Ok(m) = env.get_string(&msg) {
             log(prio, &String::from(m));
+        }
+    }
+
+    /// Language of the phone ("ja"), for the texts that reach the screen.
+    #[no_mangle]
+    pub extern "system" fn Java_src_comitton_jni_CallCcmLibrary_nativeSetLang(mut env: JNIEnv, _class: JClass, code: JString) {
+        if let Ok(c) = env.get_string(&code) {
+            crate::lang::set(&String::from(c));
         }
     }
 
@@ -1878,12 +1888,12 @@ mod jni_api {
     pub extern "system" fn Java_src_comitton_jni_CallCcmLibrary_nativeGifFinish(mut env: JNIEnv, _class: JClass, path: JString) -> jstring {
         let p: Option<PathBuf> = env.get_string(&path).ok().map(|s| PathBuf::from(String::from(s)));
         let msg = match p {
-            None => "保存先がありません".to_string(),
+            None => tr!("保存先がありません", "There is nowhere to save", "没有保存位置"),
             Some(p) => match std::panic::catch_unwind(|| crate::gif_record::finish(&p)) {
                 Ok(Ok(true)) => String::new(),
                 Ok(Ok(false)) => "still".to_string(),
                 Ok(Err(e)) => e,
-                Err(_) => "GIFを作れませんでした".to_string(),
+                Err(_) => tr!("GIFを作れませんでした", "Could not make the GIF", "无法生成GIF"),
             },
         };
         to_jstring(&mut env, &msg)

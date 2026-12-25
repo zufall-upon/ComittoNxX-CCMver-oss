@@ -92,6 +92,15 @@ impl Mode {
             Mode::Rt1280 => "段階2・1280",
         }
     }
+    /// `label` for the screen.
+    fn shown(self) -> String {
+        match self {
+            Mode::Off => tr!("オフ", "off", "关"),
+            Mode::Lbp => tr!("段階1", "stage 1", "阶段1"),
+            Mode::Rt640 => tr!("段階2・640", "stage 2 · 640", "阶段2・640"),
+            Mode::Rt1280 => tr!("段階2・1280", "stage 2 · 1280", "阶段2・1280"),
+        }
+    }
     fn tag(self) -> &'static str {
         match self {
             Mode::Off => "off",
@@ -820,12 +829,12 @@ fn worker() {
             match open_detector(mode, threads, xnnpack, model_dir.as_deref()) {
                 Ok((d, on)) => {
                     let ms = t0.elapsed().as_secs_f64() * 1000.;
-                    st().loads = vec![(format!("人物{on}"), ms)];
+                    st().loads = vec![(tr!("人物{on}", "people{on}", "人物{on}"), ms)];
                     log(LOG_INFO, &format!("動き: {} を読み込んだ（{:.1}秒、{}）", mode.label(), ms / 1000., device_name(on)));
                     loaded = Some(Loaded { mode, threads, xnnpack, dir: model_dir.clone(), letters: None, tagger: None, detector: d, fine: None, fine_tried: false, letters_tried: false, tagger_tried: false });
                 }
                 Err(e) => {
-                    log(LOG_WARN, &format!("動き: 人物検出を読み込めません: {e}"));
+                    log(LOG_WARN, &tr!("動き: 人物検出を読み込めません: {e}", "Motion: cannot load the person detector: {e}", "动作: 无法加载人物检测: {e}"));
                     st().error = Some(e);
                     continue;
                 }
@@ -859,7 +868,7 @@ fn worker() {
                             continue;
                         }
                         Err(e) => {
-                            log(LOG_WARN, &format!("動き解析に失敗 page={}: {e}", job.slot.0));
+                            log(LOG_WARN, &tr!("動き解析に失敗 page={}: {e}", "Motion analysis failed page={}: {e}", "动作分析失败 page={}: {e}", job.slot.0));
                             st().error = Some(e);
                             continue;
                         }
@@ -914,7 +923,7 @@ fn worker() {
                 publish(&job, job.key, lines, timings, notes, t0.elapsed().as_secs_f64() * 1000., false, mode);
             }
             Err(e) => {
-                log(LOG_WARN, &format!("動き解析に失敗 page={}: {e}", job.slot.0));
+                log(LOG_WARN, &tr!("動き解析に失敗 page={}: {e}", "Motion analysis failed page={}: {e}", "动作分析失败 page={}: {e}", job.slot.0));
                 st().error = Some(e);
             }
         }
@@ -932,7 +941,7 @@ fn publish(job: &Job, key: u64, lines: Lines, timings: Timings, notes: Vec<Strin
     built.partial = key != job.key;
     if people == 0 {
         built.why = Some(if from_cache {
-            "保存した結果".to_string()
+            tr!("保存した結果", "saved result", "已保存的结果")
         } else {
             notes.first().map(|n| short_why(n)).unwrap_or_default()
         });
@@ -1142,7 +1151,7 @@ fn wanted(xnnpack: u8, bit: u8) -> Device {
 /// Logs a model that left XNNPACK for the CPU provider while it ran.
 fn note_fallbacks(l: &mut Loaded) {
     if let Some(e) = l.letters.as_mut().and_then(|k| k.take_fallback()) {
-        log(LOG_WARN, &format!("動き: 擬音モデルはXNNPACKで動かないのでCPU標準に戻した: {e}"));
+        log(LOG_WARN, &tr!("動き: 擬音モデルはXNNPACKで動かないのでCPU標準に戻した: {e}", "Motion: the sound effect model does not run with XNNPACK, back to the standard CPU: {e}", "动作: 拟声词模型无法用XNNPACK运行，已改回标准CPU: {e}"));
     }
 }
 
@@ -1155,7 +1164,7 @@ fn open_detector(mode: Mode, threads: i32, xnnpack: u8, model_dir: Option<&Path>
             Ok((Box::new(d), ""))
         }
         Mode::Rt640 | Mode::Rt1280 => {
-            let dir = model_dir.ok_or("モデル準備中")?;
+            let dir = model_dir.ok_or_else(|| tr!("モデル準備中", "Preparing the models", "正在准备模型"))?;
             let (file, size) = if mode == Mode::Rt640 { (RT_640, 640) } else { (RT_1280, 1280) };
             // 640は、GPU の試しが通ったとき（NNAPI のビットで渡る）だけ LiteRT GPU（前半）+ ONNX Runtime（後半）。
             // それ以外は ONNX Runtime の INT8（LiteRT の CPU より速い）。
@@ -1168,7 +1177,7 @@ fn open_detector(mode: Mode, threads: i32, xnnpack: u8, model_dir: Option<&Path>
                 let open = || -> Result<ccm_motion_ort::RtDetrSplit, String> {
                     let enc = crate::litert::LiteRtModel::open(&dir.join(RT_640_ENC), true, threads)?;
                     if enc.mixed {
-                        return Err("全部はGPUで開けない".into());
+                        return Err(tr!("全部はGPUで開けない", "Cannot run entirely on the GPU", "无法完全在GPU上运行"));
                     }
                     ccm_motion_ort::RtDetrSplit::open(ORT_LIB, &dir.join(RT_640_DEC), Box::new(enc), threads, true)
                 };
@@ -1177,17 +1186,17 @@ fn open_detector(mode: Mode, threads: i32, xnnpack: u8, model_dir: Option<&Path>
                         r.threshold = 0.1;
                         return Ok((Box::new(r), "·GPU"));
                     }
-                    Err(e) => log(LOG_WARN, &format!("動き: 人物検出はGPUで開けないのでCPUで動かす: {e}")),
+                    Err(e) => log(LOG_WARN, &tr!("動き: 人物検出はGPUで開けないのでCPUで動かす: {e}", "Motion: the person detector cannot use the GPU, so the CPU is used: {e}", "动作: 人物检测无法使用GPU，改用CPU: {e}")),
                 }
             }
             let device = Device::Cpu;
             let path = dir.join(file);
             if !path.is_file() {
-                return Err(format!("{file} がありません"));
+                return Err(tr!("{file} がありません", "{file} is missing", "缺少 {file}"));
             }
             let mut r = ccm_motion_ort::RtDetr::open_on(ORT_LIB, &path, size, threads, true, device)?;
             if let Some(e) = r.take_fallback() {
-                log(LOG_WARN, &format!("動き: 人物検出はXNNPACKで開けないのでCPU標準で動かす: {e}"));
+                log(LOG_WARN, &tr!("動き: 人物検出はXNNPACKで開けないのでCPU標準で動かす: {e}", "Motion: the person detector cannot use XNNPACK, so the standard CPU is used: {e}", "动作: 人物检测无法使用XNNPACK，改用标准CPU: {e}"));
             }
             // Keep weak candidates; Tuning decides what is used (as the Windows light session).
             r.threshold = 0.1;
@@ -1218,7 +1227,7 @@ fn open_extras(l: &mut Loaded, opts: &Opts) {
         let mut opened = CnxTagger::open(&dir, gpu, l.threads);
         if gpu {
             if let Err(e) = &opened {
-                log(LOG_WARN, &format!("動き: 表情はGPUで開けないのでCPUで動かす: {e}"));
+                log(LOG_WARN, &tr!("動き: 表情はGPUで開けないのでCPUで動かす: {e}", "Motion: expressions cannot use the GPU, so the CPU is used: {e}", "动作: 表情无法使用GPU，改用CPU: {e}"));
                 opened = CnxTagger::open(&dir, false, l.threads);
             }
         }
@@ -1226,11 +1235,11 @@ fn open_extras(l: &mut Loaded, opts: &Opts) {
             Ok(t) => {
                 let ms = t0.elapsed().as_secs_f64() * 1000.;
                 let tag = if t.model.on_gpu() { "·GPU" } else { "·LiteRT" };
-                st().loads.push((format!("表情{tag}"), ms));
+                st().loads.push((tr!("表情{tag}", "expressions{tag}", "表情{tag}"), ms));
                 log(LOG_INFO, &format!("動き: 表情（wd-convnext）を読み込んだ（{:.1}秒、{}）", ms / 1000., device_name(tag)));
                 l.tagger = Some(t);
             }
-            Err(e) => log(LOG_WARN, &format!("動き: 表情モデルを読み込めないので表情なしで続ける: {e}")),
+            Err(e) => log(LOG_WARN, &tr!("動き: 表情モデルを読み込めないので表情なしで続ける: {e}", "Motion: cannot load the expression model, going on without it: {e}", "动作: 无法加载表情模型，将不使用表情继续: {e}")),
         }
     }
     if stage2 && opts.sfx && !l.letters_tried {
@@ -1241,11 +1250,11 @@ fn open_extras(l: &mut Loaded, opts: &Opts) {
             match open_letters_gpu(&dir, l.threads) {
                 Ok(k) => {
                     let ms = t0.elapsed().as_secs_f64() * 1000.;
-                    st().loads.push(("擬音·GPU".to_string(), ms));
+                    st().loads.push((tr!("擬音·GPU", "sound effects·GPU", "拟声词·GPU"), ms));
                     log(LOG_INFO, &format!("動き: 擬音（Koharu 768、前半GPU）を読み込んだ（{:.1}秒、GPU（LiteRT）＋後半CPU）", ms / 1000.));
                     l.letters = Some(Box::new(k));
                 }
-                Err(e) => log(LOG_WARN, &format!("動き: 擬音はGPUで開けないのでCPUで動かす: {e}")),
+                Err(e) => log(LOG_WARN, &tr!("動き: 擬音はGPUで開けないのでCPUで動かす: {e}", "Motion: sound effects cannot use the GPU, so the CPU is used: {e}", "动作: 拟声词无法使用GPU，改用CPU: {e}")),
             }
         }
         if l.letters.is_none() {
@@ -1259,14 +1268,14 @@ fn open_extras(l: &mut Loaded, opts: &Opts) {
                 Ok(mut k) => {
                     let ms = t0.elapsed().as_secs_f64() * 1000.;
                     if let Some(e) = k.take_fallback() {
-                        log(LOG_WARN, &format!("動き: 擬音モデルはXNNPACKで開けないのでCPU標準で動かす: {e}"));
+                        log(LOG_WARN, &tr!("動き: 擬音モデルはXNNPACKで開けないのでCPU標準で動かす: {e}", "Motion: the sound effect model cannot use XNNPACK, so the standard CPU is used: {e}", "动作: 拟声词模型无法使用XNNPACK，改用标准CPU: {e}"));
                     }
                     let tag = device_tag(k.device());
-                    st().loads.push((format!("擬音{tag}"), ms));
+                    st().loads.push((tr!("擬音{tag}", "sound effects{tag}", "拟声词{tag}"), ms));
                     log(LOG_INFO, &format!("動き: 擬音（Koharu 768 INT8）を読み込んだ（{:.1}秒、{}）", ms / 1000., device_name(tag)));
                     l.letters = Some(Box::new(k));
                 }
-                Err(e) => log(LOG_WARN, &format!("動き: 擬音モデルを読み込めないので擬音なしで続ける: {e}")),
+                Err(e) => log(LOG_WARN, &tr!("動き: 擬音モデルを読み込めないので擬音なしで続ける: {e}", "Motion: cannot load the sound effect model, going on without it: {e}", "动作: 无法加载拟声词模型，将不使用拟声词继续: {e}")),
             }
         }
     }
@@ -1275,14 +1284,14 @@ fn open_extras(l: &mut Loaded, opts: &Opts) {
 /// 擬音の前半（LiteRT の GPU、全部 GPU に載るときだけ）と後半（ONNX Runtime の CPU）。
 fn open_letters_gpu(dir: &Path, threads: i32) -> Result<ccm_motion_ort::KoharuSplit, String> {
     if !dir.join(LETTERS_ENC).is_file() || !dir.join(LETTERS_DEC).is_file() {
-        return Err("GPU用の擬音モデルがない".into());
+        return Err(tr!("GPU用の擬音モデルがない", "The sound effect model for the GPU is missing", "缺少GPU用的拟声词模型"));
     }
     if !crate::litert::available() {
         return Err("LiteRT is not set up".into());
     }
     let enc = crate::litert::LiteRtModel::open(&dir.join(LETTERS_ENC), true, threads)?;
     if enc.mixed {
-        return Err("全部はGPUで開けない".into());
+        return Err(tr!("全部はGPUで開けない", "Cannot run entirely on the GPU", "无法完全在GPU上运行"));
     }
     ccm_motion_ort::KoharuSplit::open(ORT_LIB, &dir.join(LETTERS_DEC), Box::new(enc), threads, true)
 }
@@ -1320,7 +1329,7 @@ fn analyze(job: &Job, l: &mut Loaded, memo: &mut Vec<(u64, ccm_motion_core::Dete
         if let Some(k) = l.letters.as_mut() {
             match mem_available_mb() {
                 Some(free) if free < LETTERS_FREE_MB => {
-                    log(LOG_WARN, &format!("動き p{}: 空きメモリが{free}MBしかないので、このページの擬音は飛ばす", job.slot.0 + 1));
+                    log(LOG_WARN, &tr!("動き p{}: 空きメモリが{free}MBしかないので、このページの擬音は飛ばす", "Motion p{}: only {free} MB of memory is free, so sound effects on this page are skipped", "动作 p{}: 可用内存只有{free}MB，跳过此页的拟声词", job.slot.0 + 1));
                     complete = false;
                 }
                 _ => letters = Some(YieldLetters { inner: k.as_detector(), page, yielded: &yielded }),
@@ -1392,11 +1401,11 @@ fn analyze_people(
             Ok((d, _)) => {
                 let ms = t0.elapsed().as_secs_f64() * 1000.;
                 log(LOG_INFO, &format!("動き: 人物0のページを見直す1280を読み込んだ（{:.1}秒）", ms / 1000.));
-                st().loads.push(("見直し".into(), ms));
+                st().loads.push((tr!("見直し", "second look", "复查"), ms));
                 l.fine = Some(d);
             }
             Err(e) => {
-                log(LOG_WARN, &format!("動き: 見直し用の1280を開けない: {e}"));
+                log(LOG_WARN, &tr!("動き: 見直し用の1280を開けない: {e}", "Motion: cannot open the 1280 model for a second look: {e}", "动作: 无法打开复查用的1280模型: {e}"));
                 return Ok(first);
             }
         }
@@ -1419,12 +1428,12 @@ fn analyze_people(
 /// The status-line form of `no_people_reason`: best scores against the thresholds.
 fn short_why(note: &str) -> String {
     if note.contains("呼ばれていない") {
-        "検出が動いていない".into()
+        tr!("検出が動いていない", "the detector did not run", "检测未运行")
     } else if note.contains("見つけていない") {
-        "候補なし".into()
+        tr!("候補なし", "nobody found", "没有候选")
     } else if let (Some(a), Some(b)) = (note.find("候補 "), note.find("、しきい値")) {
         let thr = note[b + "、".len()..].split("より").next().unwrap_or("");
-        format!("{} / {thr}", &note[a + "候補 ".len()..b].replace("・コマ枠", " コマ枠"))
+        crate::lang::scores(&format!("{} / {thr}", &note[a + "候補 ".len()..b].replace("・コマ枠", " コマ枠")))
     } else {
         String::new()
     }
@@ -2831,7 +2840,7 @@ fn gpu_trial_tagger(dir: &Path, threads: i32) -> Result<i32, String> {
         let t0 = Instant::now();
         let mut g = crate::litert::LiteRtModel::open_with(&dir.join(TAGGER), true, threads, p)?;
         if g.mixed {
-            return Err("全部はGPUで開けない".into());
+            return Err(tr!("全部はGPUで開けない", "Cannot run entirely on the GPU", "无法完全在GPU上运行"));
         }
         let load = t0.elapsed();
         crate::crash::stage(&format!("GPU {name} で動かす"));
@@ -2925,7 +2934,7 @@ impl CnxTagger {
     pub fn open(dir: &Path, gpu: bool, threads: i32) -> Result<Self, String> {
         let path = dir.join(TAGGER);
         if !path.is_file() {
-            return Err(format!("{TAGGER} がありません"));
+            return Err(tr!("{TAGGER} がありません", "{TAGGER} is missing", "缺少 {TAGGER}"));
         }
         if !crate::litert::available() {
             return Err("LiteRT is not set up".into());
@@ -2950,7 +2959,7 @@ impl CnxTagger {
         let precision = if gpu { TAGGER_GPU_PRECISION.load(std::sync::atomic::Ordering::Relaxed) } else { 0 };
         let model = crate::litert::LiteRtModel::open_with(&path, gpu, threads, precision)?;
         if gpu && model.mixed {
-            return Err("全部はGPUで開けない".into());
+            return Err(tr!("全部はGPUで開けない", "Cannot run entirely on the GPU", "无法完全在GPU上运行"));
         }
         Ok(Self { model, tags, classes })
     }
@@ -2967,7 +2976,7 @@ impl ccm_motion_core::expression::Tagger for CnxTagger {
             ccm_motion_core::expression::tagger_input(c, s, &mut input);
             let probs = self.model.run(&input)?;
             if probs.len() < self.classes {
-                return Err(format!("表情の出力が短い（{} < {}）", probs.len(), self.classes));
+                return Err(tr!("表情の出力が短い（{} < {}）", "The expression model returned too little ({} < {})", "表情模型的输出过短（{} < {}）", probs.len(), self.classes));
             }
             out.push(ccm_motion_core::expression::Scores(wanted.iter().map(|(name, i)| (name.to_string(), probs[*i])).collect()));
         }
@@ -3056,18 +3065,18 @@ pub fn stats() -> String {
     if s.mode == Mode::Off {
         return String::new();
     }
-    let label = s.mode.label();
+    let label = s.mode.shown();
     let pending = s.queue.len() + usize::from(s.working.is_some());
-    let busy = if pending > 0 { format!("・解析待ち{pending}") } else { String::new() };
+    let busy = if pending > 0 { tr!("・解析待ち{pending}", ", {pending} waiting", "・待解析{pending}") } else { String::new() };
     if let Some(e) = &s.error {
-        return format!("動き（{label}）: {e}{busy}");
+        return tr!("動き（{label}）: {e}{busy}", "Motion ({label}): {e}{busy}", "动作（{label}）: {e}{busy}");
     }
     let st_ = &s.stats;
     let load = if s.loads.is_empty() {
         String::new()
     } else {
-        let parts: Vec<String> = s.loads.iter().map(|(n, ms)| format!("{n}{:.1}秒", ms / 1000.)).collect();
-        format!("・読込 {}", parts.join(" "))
+        let parts: Vec<String> = s.loads.iter().map(|(n, ms)| tr!("{n}{:.1}秒", "{n} {:.1} s", "{n}{:.1}秒", ms / 1000.)).collect();
+        tr!("・読込 {}", ", loaded {}", "・加载 {}", parts.join(" "))
     };
     // The page on screen: what moves there (not the last page analysed, which with the
     // whole book read ahead is usually far from it).
@@ -3076,33 +3085,33 @@ pub fn stats() -> String {
     here.sort_by_key(|(k, _)| k.1);
     let shown = if let Some((_, m)) = here.first() {
         let (people, kinds, decals) = m.summary();
-        let moving = if kinds.is_empty() { "動きなし".to_string() } else { kinds.join(",") };
-        let more = if m.partial { "・表情と擬音はこれから" } else { "" };
+        let moving = if kinds.is_empty() { tr!("動きなし", "no motion", "无动作") } else { kinds.join(",") };
+        let more = if m.partial { tr!("・表情と擬音はこれから", ", expressions and sound effects to come", "・表情和拟声词稍后处理") } else { String::new() };
         let why = match (&m.why, people) {
-            (Some(w), 0) if !w.is_empty() => format!("（{w}）"),
+            (Some(w), 0) if !w.is_empty() => tr!("（{w}）", " ({w})", "（{w}）"),
             _ => String::new(),
         };
-        format!("表示中p{}: 人{people}{why} {moving} 擬音{decals}{more}", cur + 1)
+        tr!("表示中p{}: 人{people}{why} {moving} 擬音{decals}{more}", " p{} on screen: people {people}{why}, {moving}, sound effects {decals}{more}", "当前p{}: 人{people}{why} {moving} 拟声词{decals}{more}", cur + 1)
     } else if s.working.is_some_and(|((p, _), _)| p == cur) || s.queue.iter().any(|j| j.slot.0 == cur) {
-        format!("表示中p{}: 解析待ち", cur + 1)
+        tr!("表示中p{}: 解析待ち", " p{} on screen: waiting for analysis", "当前p{}: 等待解析", cur + 1)
     } else {
-        format!("表示中p{}: 結果なし", cur + 1)
+        tr!("表示中p{}: 結果なし", " p{} on screen: no result", "当前p{}: 无结果", cur + 1)
     };
     if st_.count == 0 && st_.cached == 0 {
-        return format!("動き（{label}）{shown}{load}{busy}");
+        return tr!("動き（{label}）{shown}{load}{busy}", "Motion ({label}){shown}{load}{busy}", "动作（{label}）{shown}{load}{busy}");
     }
     let last = if st_.last_cached {
-        format!("{:.2}秒（保存から）", st_.last_ms / 1000.)
+        tr!("{:.2}秒（保存から）", "{:.2} s (from saved data)", "{:.2}秒（来自保存）", st_.last_ms / 1000.)
     } else {
-        format!("{:.2}秒", st_.last_ms / 1000.)
+        tr!("{:.2}秒", "{:.2} s", "{:.2}秒", st_.last_ms / 1000.)
     };
-    let avg = if st_.count > 0 { format!(" 平均{:.2}秒/{}枚", st_.sum_ms / 1000. / f64::from(st_.count), st_.count) } else { String::new() };
+    let avg = if st_.count > 0 { tr!(" 平均{:.2}秒/{}枚", ", average {:.2} s over {} pages", " 平均{:.2}秒/{}页", st_.sum_ms / 1000. / f64::from(st_.count), st_.count) } else { String::new() };
     let parts = if st_.count > 0 && s.mode.stage2() {
-        format!("（人物{:.1} 表情{:.1} 擬音{:.1}秒）", st_.last_detect / 1000., st_.last_tag / 1000., st_.last_letters / 1000.)
+        tr!("（人物{:.1} 表情{:.1} 擬音{:.1}秒）", " (people {:.1}, expressions {:.1}, sound effects {:.1} s)", "（人物{:.1} 表情{:.1} 拟声词{:.1}秒）", st_.last_detect / 1000., st_.last_tag / 1000., st_.last_letters / 1000.)
     } else {
         String::new()
     };
-    format!("動き（{label}）{shown}・最後の解析 p{} {last}{avg}{parts}{load}{busy}", st_.last_page + 1)
+    tr!("動き（{label}）{shown}・最後の解析 p{} {last}{avg}{parts}{load}{busy}", "Motion ({label}){shown}, last analysis p{} {last}{avg}{parts}{load}{busy}", "动作（{label}）{shown}・最近解析 p{} {last}{avg}{parts}{load}{busy}", st_.last_page + 1)
 }
 
 #[cfg(test)]
@@ -3396,7 +3405,7 @@ pub fn diag(dir: &Path, which: &str, method: &str, threads: i32) -> String {
             }
             let path = dir.join(file);
             if !path.is_file() {
-                return Err(format!("{file} がありません"));
+                return Err(tr!("{file} がありません", "{file} is missing", "缺少 {file}"));
             }
             let n = if file.starts_with("op-") {
                 64 * 64 * 8

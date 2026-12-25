@@ -143,7 +143,7 @@ public final class CcmV6Gpu {
 	}
 
 	private static void fail(Activity a, String why, Runnable after) {
-		CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, "V6 の GPU 用変換: " + why);
+		CallCcmLibrary.log(CallCcmLibrary.LOG_WARN, t("V6 の GPU 用変換: ", "Converting V6 for the GPU: ", "V6 转换为 GPU 用: ") + why);
 		try {
 			CcmUi.show(new AlertDialog.Builder(a)
 					.setMessage(t("GPU 用に変換できなかったので、CPU で動かします。\n", "Could not convert for the GPU, so it runs on the CPU.\n", "无法转换为 GPU 用，将在 CPU 上运行。\n") + why)
