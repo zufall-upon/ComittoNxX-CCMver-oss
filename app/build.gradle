@@ -13,33 +13,39 @@ def applicationName = "ComittoNxX-CCMver"
 def versionMajor = 2
 def versionMinor = 4
 def versionPatch = 10
+def revision = "CW"
+// CCMver の版。versionName は「本家の版-ccmCCMverの版」。versionCode は本家の版の下に 2 桁足して、公開版より必ず大きくする
+def ccmVersion = "0.6.0"
+def ccmVersionBuild = 2
 
 // アプリに署名するため以下のファイルを作成して signingConfig の設定を記述してください
 apply from:'../signingConfigs/release.gradle', to: android
 android {
 
     namespace packageName
-    compileSdk 35 // Android 15("Vanilla Ice Cream")
+    compileSdk 37 // Android 17("CinnamonBun")
 
     // 28にすると -lpthread が勝手に追加されてビルドできない時がある
     // C言語の書式バージョン問題でビルドエラーが発生する場合はndkバージョンを24まで下げること
-    ndkVersion "28.0.12674087"
+    ndkVersion "30.0.14904198"
+    //ndkVersion "28.0.12674087"
     //ndkVersion "27.0.12077973"
     //ndkVersion "24.0.8215888"
 
 
     defaultConfig {
         applicationId ccmApplicationId
-        targetSdk 35 // Android 15("Vanilla Ice Cream")
-        minSdk 24 // Android 7.0（onnxruntime-android 1.22 が 24 以上を要求。元は 21）
+        targetSdk 37 // Android 17("CinnamonBun")
+        minSdk 24 // Android 7.0（onnxruntime-android 1.22 が 24 以上を要求）
 
-        versionCode versionMajor * 10000 + versionMinor * 100 + versionPatch
-        versionName "${versionMajor}.${versionMinor}.${versionPatch}"
+        versionCode((versionMajor * 10000 + versionMinor * 100 + versionPatch) * 100 + ccmVersionBuild)
+        versionName "${versionMajor}.${versionMinor}.${versionPatch}.${revision}-ccm${ccmVersion}"
+
 
         ndk {
             externalNativeBuild {
                 cmake {
-                    cppFlags += ''
+                    cppFlags += '-std=c++20'
                 }
             }
         }
@@ -50,7 +56,7 @@ android {
         // CmakeLists.txt にオプションを定義する
         externalNativeBuild {
             cmake {
-                arguments ""
+                arguments("-DANDROID_ARM_MODE=arm")
             }
         }
 
@@ -102,6 +108,7 @@ android {
             manifestPlaceholders = [icon: "@mipmap/ic_ccm"]
             debuggable true
             minifyEnabled false
+            signingConfig signingConfigs.debug
         }
         debug32 {
             ndk {
@@ -114,6 +121,7 @@ android {
             manifestPlaceholders = [icon: "@mipmap/ic_ccm"]
             debuggable true
             minifyEnabled false
+            signingConfig signingConfigs.debug
         }
         arm64 {
             ndk {
@@ -127,7 +135,7 @@ android {
             debuggable false
             minifyEnabled true
             shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
         }
         arm32 {
@@ -142,7 +150,7 @@ android {
             debuggable false
             minifyEnabled true
             shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
         }
         x64 {
@@ -157,7 +165,7 @@ android {
             debuggable false
             minifyEnabled true
             shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
         }
         x86 {
@@ -172,14 +180,14 @@ android {
             debuggable false
             minifyEnabled true
             shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
         }
     }
     externalNativeBuild {
         cmake {
             path file('src/main/jni/CMakeLists.txt')
-            version '3.31.6'  // 3.31.3 は SDK リポジトリに無いため
+            version '4.1.2'
         }
     }
     productFlavors {
@@ -200,7 +208,7 @@ android {
     }
     packaging {
         // LiteRT が引く jspecify と bouncycastle で同じ名前のマニフェストがぶつかる
-        resources { excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF'] }
+        resources { excludes += ['META-INF/versions/*/OSGI-INF/MANIFEST.MF', 'META-INF/LICENSE.md'] }
         // ネイティブライブラリも圧縮して入れる（インストール時に展開。APK を共有フォルダの上限に収める）
         jniLibs { useLegacyPackaging = true }
     }
@@ -272,24 +280,61 @@ tasks.configureEach { t ->
 }
 
 dependencies {
-    implementation 'androidx.activity:activity:1.10.1'
-    implementation 'androidx.appcompat:appcompat:1.7.0'
-    implementation 'androidx.core:core:1.15.0'
-    implementation "androidx.constraintlayout:constraintlayout:2.2.1"
-    implementation "androidx.documentfile:documentfile:1.1.0-alpha01"
-    implementation 'androidx.fragment:fragment:1.8.6'
+    implementation 'androidx.activity:activity:1.13.0'
+    implementation 'androidx.appcompat:appcompat:1.8.0'
+    // ComiColorMate: 本家の指定は 1.19.1 だが、AGP 9.1 以上が必要で本家の AGP（8.9 系）ではビルドできないので下げる
+    implementation 'androidx.core:core:1.18.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.2.2'
+    implementation 'androidx.documentfile:documentfile:1.1.0'
+    implementation 'androidx.fragment:fragment:1.9.1'
     implementation "androidx.preference:preference:1.2.1"
     implementation "androidx.viewpager2:viewpager2:1.1.0"
     implementation 'com.github.cachapa:ExpandableLayout:2.9.2'
-    implementation 'com.google.android.material:material:1.12.0'
-    implementation 'commons-io:commons-io:2.18.0'
+    implementation 'com.google.android.material:material:1.14.0'
+    implementation 'commons-io:commons-io:2.22.0'
+    implementation 'com.google.code.gson:gson:2.15.0'
 
     // SMB接続用ライブラリjcifs(SMB1, SMB202, SMB210, SMB300, SMB302, SMB311に対応)
-    implementation 'org.codelibs:jcifs:2.1.39'
+    implementation 'org.codelibs:jcifs:2.1.40'
 
     // 文字コード判定用ライブラリ
     // 2.5.0と2.0.4は同時リリースのため、Android 5でも使用できる2.0.4を選択する
-    implementation 'com.github.albfernandez:juniversalchardet:2.0.4'
+    implementation 'com.github.albfernandez:juniversalchardet:2.5.2'
+
+    implementation 'org.apache.commons:commons-compress:1.28.0'
+    implementation 'org.tukaani:xz:1.13' // これがないと7zのLZMA解凍でエラーになる
+
+    // ComiColorMate: 本家の指定（com.sorrowblue 版 16.02-2.4）はソースの公開場所がなくなったので、
+    // C/C++ のソースも公開されている原作者の版（JitPack）を使う
+    implementation 'com.github.omicronapps:7-Zip-JBinding-4Android:Release-16.02-2.03'
+    implementation 'androidx.webkit:webkit:1.18.0'
+
+    implementation('io.documentnode:epub4j-core:4.2.3') {
+        // 以下の2つがAndroid標準と衝突するため除外する
+        exclude group: 'xmlpull', module: 'xmlpull'
+        exclude group: 'net.sf.kxml', module: 'kxml2'
+    }
+
+    implementation 'org.jsoup:jsoup:1.24.1'
+
+    implementation 'com.google.code.findbugs:jsr305:3.0.2'
+
+    compileOnly 'org.projectlombok:lombok:1.18.48'
+    annotationProcessor 'org.projectlombok:lombok:1.18.48'
+
+    implementation('com.github.thegrizzlylabs:sardine-android:0.9') {
+        exclude group: 'xpp3', module: 'xpp3'
+        exclude group: 'stax', module: 'stax-api'
+        exclude module: 'stax'
+    }
+
+    implementation 'org.nanohttpd:nanohttpd:2.3.1'
+
+    implementation 'org.bouncycastle:bcpkix-jdk18on:1.87'
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
+
+    implementation 'commons-net:commons-net:3.13.0'
+    implementation 'com.github.mwiede:jsch:2.28.9'
 
     // ComiColorMate: ONNX Runtime（libonnxruntime.so を ccm-core が dlopen で使う。1.22 以降が必要）
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0'

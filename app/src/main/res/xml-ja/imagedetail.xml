@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" >
-    <PreferenceCategory android:title="表示関連の設定" >
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="displayrelated_category"
+        android:title="表示関連の設定"
+        android:layout="@layout/custom_preference_category">
         <src.comitton.config.seekbar.WAdjustSeekbar
             android:dialogMessage="横持ちの状態での画面縦に対する横の比率を設定"
             android:dialogTitle="画面縦横比率の調整"
@@ -27,8 +30,11 @@
             android:key="AccessLamp"
             android:summary="画像読み込みの状態を画面左上に表示する"
             android:title="ファイルアクセス状態を表示" />
-    </PreferenceCategory>
-    <PreferenceCategory android:title="操作関連の設定" >
+    </src.comitton.config.ButtonPreferenceCategory>
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="operationrelated_category"
+        android:title="操作関連の設定"
+        android:layout="@layout/custom_preference_category">
         <src.comitton.config.seekbar.LongTapSeekbar
             android:dialogMessage="ルーペを表示する長押しの時間を選択"
             android:dialogTitle="ルーペ表示までの長押し時間"
@@ -58,6 +64,13 @@
             android:negativeButtonText="@null"
             android:summary="dummy"
             android:title="音量キー等でのスクロール量(高さ)" />
+        <src.comitton.config.seekbar.ScrlDiagSeekbar
+            android:dialogMessage="斜め方向のスクロール速度"
+            android:dialogTitle="スクロール速度"
+            android:key="ScrlDiag"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:title="斜め方向のスクロール速度" />
         <src.comitton.config.seekbar.AutoPlaySeekbar
             android:dialogMessage="自動再生時の間隔"
             android:dialogTitle="自動再生速度"
@@ -66,6 +79,14 @@
             android:summary="dummy"
             android:title="自動再生速度" />
         <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="画像のバッファサイズ"
+            android:entries="@array/buffsize_name_list"
+            android:entryValues="@array/buffsize_value_list"
+            android:key="Buffsize"
+            android:summary="dummy"
+            android:title="画像のバッファサイズ" />
+        <ListPreference
             android:defaultValue="2"
             android:dialogTitle="画像処理スレッド数"
             android:entries="@array/maxthread_name_list"
@@ -73,7 +94,7 @@
             android:key="MaxThread"
             android:summary="dummy"
             android:title="画像処理スレッド数" />
-    </PreferenceCategory>
+    </src.comitton.config.ButtonPreferenceCategory>
     <PreferenceCategory android:title="ヘルプ" >
         <PreferenceScreen
             android:key="IDtlHelp"

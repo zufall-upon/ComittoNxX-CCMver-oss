@@ -130,9 +130,21 @@ public class SetImageText {
 		return flag;
 	}
 
+	public static boolean getResumeOpenNoMessage(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_RESUMEOPENNOMESSAGE, false);
+		return flag;
+	}
+
 	public static boolean getConfirmBack(SharedPreferences sharedPreferences){
 		boolean flag;
 		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_CONFIRMBACK, true);
+		return flag;
+	}
+
+	public static boolean getReturnListView(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_RETURNKLISTVIEW, true);
 		return flag;
 	}
 
@@ -186,6 +198,12 @@ public class SetImageText {
 	public static boolean getChgPageKey(SharedPreferences sharedPreferences){
 		boolean flag;
 		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_CHGPAGEKEY, DEF.DEFAULT_CHGPAGEKEY);
+		return flag;
+	}
+
+	public static boolean getSoftChgPage(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_SORTCHGPAGE, DEF.DEFAULT_SORTCHGPAGE);
 		return flag;
 	}
 }

@@ -7,6 +7,7 @@ import src.comitton.common.DEF;
 import src.comitton.common.Logcat;
 import src.comitton.fileaccess.WorkStream;
 import src.comitton.fileview.data.FileData;
+import src.comitton.imageview.TouchPanelView;
 import src.comitton.jni.CallTxtLibrary;
 import src.comitton.imageview.ImageManager;
 import src.comitton.common.GuideView;
@@ -33,6 +34,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.GradientDrawable.Orientation;
+import android.graphics.PixelFormat;
 import android.os.Handler;
 import android.os.Message;
 import android.os.SystemClock;
@@ -131,6 +133,8 @@ public class MyTextView extends SurfaceView implements Handler.Callback, Surface
 	private boolean mMessageBreak;
 	private Thread mUpdateThread;
 	private boolean mIsRunning;
+	private boolean mIsScrolling = false;
+	private int mScrollCount = 0;
 
 	private Point[] mScrollPos;
 	private Point mScrollPoint;
@@ -175,6 +179,8 @@ public class MyTextView extends SurfaceView implements Handler.Callback, Surface
 	private Handler mHandler;
 	private Object mLock = new Object();
 	private boolean mDrawBreak;
+	private int mThreadWaitLoop = 0;
+	private final SurfaceHolder mHolder;
 
 	Message mEventPageMsg;
 
@@ -190,6 +196,10 @@ public class MyTextView extends SurfaceView implements Handler.Callback, Surface
 	private ImageManager mImageMgr;
 	private GuideView mGuideView;
 
+	private boolean mViewTapSw = false;
+	private boolean mReduced;
+	private boolean mDisableTextInfo;
+
 	private float[] mShiftX = { 0.0f, 0.65f, 0.2f, 0.05f, 0.0f, 0.3f, 0.0f, 0.0f, 0.0f, -0.7f, -0.15f};
 	private float[] mShiftY = { 0.0f, 0.5f, 0.1f, 0.10f, 0.1f, 0.5f, -0.03f, 0.03f, 0.0f, 0.0f, -0.30f};
 // TODO 半角対応
@@ -200,7 +210,12 @@ public class MyTextView extends SurfaceView implements Handler.Callback, Surface
 		super(activity);
 
 		mActivity = activity;
-		getHolder().addCallback(this);
+		mHandler = new Handler(this);
+		new TouchPanelView(activity, 2, mHandler);
+		mHolder = getHolder();
+		// デフォルト設定が有効になってしまう(RGB565になる)可能性があるためRGBA_8888を設定する
+		mHolder.setFormat(PixelFormat.RGBA_8888);
+		mHolder.addCallback(this);
 		// SurfaceHolder.Callbackを継承したSurfaceCallback()です。
 
 		// この3つを書いてフォーカスを当てないとSurfaceViewが動かないみたい
@@ -245,7 +260,7 @@ public class MyTextView extends SurfaceView implements Handler.Callback, Surface
 		mInitialize = true;
 
 //		mViewTimerHanlder = new ViewTimerHanlder();
-		mHandler = new Handler(this);
+//		mHandler = new Handler(this);
 
 		//mTextStream = new TextInputStream();
 		mPicMap1 = new SparseArray<BitmapDrawable>();
@@ -289,6 +304,7 @@ public class MyTextView extends SurfaceView implements Handler.Callback, Surface
 	}
 
 	public void updateNotify() {
+		mIsScrolling = true;
 		if (mUpdateThread != null) {
 			mUpdateThread.interrupt();
 		}
@@ -304,7 +320,10 @@ public class MyTextView extends SurfaceView implements Handler.Callback, Surface
 	}
 
 	private boolean mDrawLock;
-	public void lockDraw() { mDrawLock = true; }
+	public void lockDraw() {
+		mThreadWaitLoop = 0;
+		mDrawLock = true;
+	}
 
 	public void unlockDraw() { mDrawLock = false; }
 
@@ -537,6 +556,12 @@ public class MyTextView extends SurfaceView implements Handler.Callback, Surface
 			}
 		}
 
+		if (mViewTapSw) {
+			// タップ操作の設定を表示
+			TouchPanelView.SetViewArea(mDispWidth, mDispHeight);
+			TouchPanelView.Drawmain(canvas);
+		}
+
 //		if (mPseLand == true) {
 //			canvas.restore();
 //		}
@@ -603,8 +628,8 @@ public class MyTextView extends SurfaceView implements Handler.Callback, Surface
 				break;
 			case 2: // ct->cb
 			case 6: // cb->ct
-				rc.left = (r - l) / 2;
-				rc.right = (r - l) / 2;
+				rc.left = l + (r - l) / 2;
+				rc.right = l + (r - l) / 2;
 				break;
 		}
 		switch (gradation) {
@@ -668,13 +693,15 @@ public class MyTextView extends SurfaceView implements Handler.Callback, Surface
 		FontMetrics fm = text.getFontMetrics();
 
 		// タイトル描画
-		if (mDrawTitle != null) {
-			canvas.drawText(mDrawTitle, x + mDrawWidth / 2L, y + -fm.top + margin, text);
-		}
+		if (!mDisableTextInfo) {
+			if (mDrawTitle != null) {
+				canvas.drawText(mDrawTitle, x + mDrawWidth / 2L, y + -fm.top + margin, text);
+			}
 
-		// ページ番号描画
-		String pagestr = (index + 1) + " / " + mTextData.length;
-		canvas.drawText(pagestr, x + mDrawWidth / 2L, y + mDrawHeight - fm.bottom - margin, text);
+			// ページ番号描画
+			String pagestr = (index + 1) + " / " + mTextData.length;
+			canvas.drawText(pagestr, x + mDrawWidth / 2L, y + mDrawHeight - fm.bottom - margin, text);
+		}
 
 		char[] code = new char[2];
 
@@ -1291,7 +1318,7 @@ public class MyTextView extends SurfaceView implements Handler.Callback, Surface
 	}
 
 	// 余白色を設定
-	public boolean setConfig(int mclr, int cclr, int gclr, int vp, int mgn, int cen, int sdw, int srngw, int srngh, int svol, boolean pr, boolean cmgn, boolean csdw, boolean psel, boolean effect, int effecttime, String fontfile, boolean ascrt, int pic_scale) {
+	public boolean setConfig(int mclr, int cclr, int gclr, int vp, int mgn, int cen, int sdw, int srngw, int srngh, int svol, boolean pr, boolean cmgn, boolean csdw, boolean psel, boolean effect, int effecttime, String fontfile, boolean ascrt, int pic_scale, boolean reduced, boolean disabletextinfo) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		boolean result = true;
 
@@ -1334,6 +1361,8 @@ public class MyTextView extends SurfaceView implements Handler.Callback, Surface
 		}
 		mAscRotate = ascrt;
 		mPicScale = pic_scale;
+		mReduced = reduced;
+		mDisableTextInfo = disabletextinfo;
 
 		mBackPaint.setColor(mMgnColor);
 		mCenterPaint.setColor(mCenColor);
@@ -1816,7 +1845,7 @@ public class MyTextView extends SurfaceView implements Handler.Callback, Surface
 		mMomentiumY = sy * DEF.INTERVAL_MOMENTIUM / term;
 		mMomentiumTime = SystemClock.uptimeMillis();
 		mMomentiumNum = 0;
-		if (mode == 0) {
+		if (mode == DEF.MAX_MOMENTMODE) {
 			// 減速しない
 			mMomentDrain = 0; 
 		}
@@ -1920,9 +1949,7 @@ public class MyTextView extends SurfaceView implements Handler.Callback, Surface
 		//mCurrentPage = getCurrentPage(PAGEBASE_CENTER);
 		setCurrentPage(getCurrentPage(PAGEBASE_CENTER));
 
-		if (fUpdate) {
-			updateNotify();
-		}
+		updateNotify();
 
 //		mScrollBaseX = x;
 //		mScrollBaseY = y;
@@ -2791,19 +2818,67 @@ public class MyTextView extends SurfaceView implements Handler.Callback, Surface
 
 	@Override
 	public void run() {
+		if (mReduced) {
+			while (mIsRunning) {
+				try {
+					// 基本は待機(何もなければここでスリープ)
+					Thread.sleep(3600000);
+				} catch (InterruptedException e) {
+					// タッチや自動スクロール開始で起こされる
+					long startTime = System.currentTimeMillis();
+					// 動きが必要な間だけループする
+					while (mIsRunning && mIsScrolling) {
+						long frameStartTime = System.currentTimeMillis();
+						// 描画
+						update(false);
+						// 省電力のためのウェイト
+						long frameTime = System.currentTimeMillis() - frameStartTime;
+						// 30fps(33ms)を目標にする
+						long waitTime = 33 - frameTime; 
+						if (waitTime > 0) {
+							try {
+								Thread.sleep(waitTime);
+							} catch (InterruptedException ie) {
+								// 次の描画要求が来てもそのまま続行
+							}
+							// 描画を停止させるまでに猶予を持たせる
+							mScrollCount++;
+							if (mScrollCount > 30) {
+								mScrollCount = 0;
+								// 描画を停止させる
+								mIsScrolling = false;
+							}
+						}
+					}
+				}
+			}
+			return;
+		}
+
+		// 描画スレッド起動時にカンストして動作しない場合があるためスレッドのループ待ちカウンタのリセットを入れる
+		mThreadWaitLoop = 0;
 		// リスト描画処理監視
 		while (true) {
 			// リストの描画が必要な時にtrue復帰
 			try {
 				Thread.sleep(1000);
-				update(false);
+//				update(false);
 			} catch (InterruptedException e) {
 				// 描画発生による割り込み
 				if (!mIsRunning) {
+					// スレッドのループ待ちカウンタのリセットを入れる
+					mThreadWaitLoop = 0;
 					break;
 				}
 				else {
-					update(false);
+					if	(mThreadWaitLoop < 1000)	{
+						mThreadWaitLoop++;
+						update(false);
+					}
+					else
+					{
+						mThreadWaitLoop = 0;
+					}
 				}
 			}
 		}
@@ -2911,5 +2986,10 @@ public class MyTextView extends SurfaceView implements Handler.Callback, Surface
 				}
 			}
 		}
+	}
+
+	public void ViewTapSw(boolean sw) {
+		mViewTapSw = sw;
+		updateNotify();
 	}
 }

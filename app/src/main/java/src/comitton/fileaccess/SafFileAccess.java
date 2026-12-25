@@ -32,6 +32,7 @@ import java.util.List;
 import jp.dip.muracoro.comittonx.R;
 import src.comitton.common.DEF;
 import src.comitton.common.Logcat;
+import src.comitton.fileview.FileSelectActivity;
 import src.comitton.fileview.data.FileData;
 
 public class SafFileAccess {
@@ -65,6 +66,14 @@ public class SafFileAccess {
 		return "";
 	}
 
+	public static void InitRelativePath() {
+		// DocumentsProviderのキャッシュをクリアさせる
+		mRelativePathData = new ArrayList<FileData>();
+		mlistfiles = new ArrayList<FileData>();
+	}
+
+	private static ArrayList<FileData> mRelativePathData = null;
+
 	public static String relativePath(@NonNull final Context context, @NonNull final String base, @NonNull final String target) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します. base=" + base + ", target=" + target);
@@ -79,20 +88,14 @@ public class SafFileAccess {
 			Logcat.d(logLevel, "target が content:// で始まっています. result=" + result);
 		}
 		else {
-			Cursor cursor = null;
 			try {
 				String[] targetArray = target.split("/");
 				String docId;
 				String name;
 				String mime;
-
-				final ContentResolver contentResolver = context.getContentResolver();
-
-				ContentProviderClient contentProviderClient = contentResolver.acquireContentProviderClient(Uri.parse(result));
-				if (contentProviderClient == null) {
-					Logcat.e(logLevel, context.getString(R.string.noResponseProvider) + ", base=" + base + ", target=" + target);
-					return result;
-				}
+				long date;
+				long size;
+				boolean isdir;
 
 				Uri uri;
 				for (int i = 0; i < targetArray.length; ++i) {
@@ -110,44 +113,98 @@ public class SafFileAccess {
 					} else {
 						// 文字列が『..』以外なら子を探す
 						uri = Uri.parse(result);
-						String documentId = getDocumentId(context, uri);
-						Uri childTree = DocumentsContractCompat.buildChildDocumentsUriUsingTree(uri, documentId);
+						// URIが変化していればDocumentsProviderのデータを取ってくる
+						boolean foundurl = false;
+						if (mRelativePathData.size() > 0) {
+							// URIがキャッシュに登録されているかどうかを調べる
+							for (int j = 0; j < mRelativePathData.size(); j++) {
+								if (uri.equals(mRelativePathData.get(j).geturi())) {
+									// URIが見つかった
+									foundurl = true;
+									break;
+								}
+							}
+						}
+						if (!foundurl) {
+							// URIが見つからなかった場合
+							Logcat.d(logLevel, "Cursor操作");
 
-						cursor = contentResolver.query(childTree,
+							final ContentResolver contentResolver = context.getContentResolver();
+
+							ContentProviderClient contentProviderClient = contentResolver.acquireContentProviderClient(Uri.parse(result));
+							if (contentProviderClient == null) {
+								Logcat.e(logLevel, context.getString(R.string.noResponseProvider) + ", base=" + base + ", target=" + target);
+								return result;
+							}
+							// クローズ忘れがあったので追加
+							contentProviderClient.close();
+
+							String documentId = getDocumentId(context, uri);
+							Uri childTree = DocumentsContractCompat.buildChildDocumentsUriUsingTree(uri, documentId);
+
+							Cursor cursor = null;
+							cursor = contentResolver.query(childTree,
 								new String[]{
-										DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-										DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-										DocumentsContract.Document.COLUMN_MIME_TYPE
-								},
-								// フィルタを設定しても全件返される
-								DocumentsContract.Document.COLUMN_DISPLAY_NAME + "=?",
-								new String[]{targetArray[i]},
-								null
-						);
+									DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+									DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+									DocumentsContract.Document.COLUMN_MIME_TYPE,
+									DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+									DocumentsContract.Document.COLUMN_SIZE
+								},null,null,null
+							);
+							// DocumentsProviderのデータをArrayListへ格納する
+							while (cursor.moveToNext()) {
+								docId = cursor.getString(0);
+								name = cursor.getString(1);
+								mime = cursor.getString(2);
+								date = cursor.getLong(3);
+								size = cursor.getLong(4);
+								String oresult;
+								oresult = DocumentsContractCompat.buildDocumentUriUsingTree(Uri.parse(result), docId).toString();
+
+								Logcat.d(logLevel, "子要素の名前. name=" + name + ", mime=" + mime + ", date=" + date + ", size=" + size + ", result=" + result);
+								isdir = false;
+								if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+									if (i == targetArray.length - 1) {
+										// 最後の回でディレクトリの場合
+										oresult += "/";
+									}
+									isdir = true;
+								}
+								// ArrayListへ格納する
+								mRelativePathData.add(new FileData(context, name, result, mime, date, size, isdir, uri, oresult));
+							}
+							if (cursor != null) {
+								try {
+									cursor.close();
+								} catch (RuntimeException re) {
+									throw re;
+								} catch (Exception ignore) {
+									// ignore exception
+								}
+							}
+						}
 
 						Logcat.d(logLevel, "子要素を検索します. targetArray[" + i + "]=" + targetArray[i]);
-						boolean find = false;
-						while (cursor.moveToNext()) {
-							docId = cursor.getString(0);
-							name = cursor.getString(1);
-							mime = cursor.getString(2);
-							Logcat.d(logLevel, "子要素の名前. name=" + name);
 
-							if (targetArray[i].equals(name)) {
+						boolean find = false;
+						Uri checkuri;
+						for (int list = mRelativePathData.size() - 1; list >= 0; list--) {
+							// ArrayListから取り出して比較する
+							name = mRelativePathData.get(list).getName();
+							checkuri = mRelativePathData.get(list).geturi();
+							Logcat.d(logLevel, "子要素 = " + name + ", list=" + list + ", targetArray[i]=" + targetArray[i] + ", uri=" + checkuri);
+							if (targetArray[i].equals(name) && uri.equals(checkuri)) {
 								// ファイル名が一致するなら
 								find = true;
-								result = DocumentsContractCompat.buildDocumentUriUsingTree(Uri.parse(result), docId).toString();
-								if (i == targetArray.length - 1 && DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
-									// 最後の回でディレクトリの場合
-									result += "/";
-								}
-								Logcat.d(logLevel, "子要素を取得しました. i=" + i + ", targetArray[index]=" + targetArray[i] + ", result=" + result);
+								result = mRelativePathData.get(list).getResult();
+								Logcat.d(logLevel, "子要素を取得しました. name=" + name + ", i=" + i + ", targetArray[index]=" + targetArray[i] + ", result=" + result);
 								break;
 							}
 						}
 						if (!find) {
 							// 名前が一致しなければエラー
-							Logcat.w(logLevel, "ファイルが存在しません. i=" + i + ", targetArray.length=" + targetArray.length + ", name=" + targetArray[i]);
+							Logcat.d(logLevel, "ファイルが存在しません. i=" + i + ", targetArray.length=" + targetArray.length + ", name=" + targetArray[i]);
 							return "";
 						}
 					}
@@ -155,16 +212,6 @@ public class SafFileAccess {
 			} catch (Exception e) {
 				result = "";
 				Logcat.e(logLevel, "エラーが発生しました. base=" + base + ", target=" + target, e);
-			} finally {
-				if (cursor != null) {
-					try {
-						cursor.close();
-					} catch (RuntimeException re) {
-						throw re;
-					} catch (Exception ignore) {
-						// ignore exception
-					}
-				}
 			}
 		}
 
@@ -301,6 +348,16 @@ public class SafFileAccess {
 		String rootUri = uri.replaceFirst("/*$", "");
 
 		boolean result = false;
+		// キャッシュされたDocumentsProviderデータを参照する方式へ変更した
+		Uri checkuri;
+		for (int list = mRelativePathData.size() - 1; list >= 0; list--) {
+			checkuri = mRelativePathData.get(list).geturi();
+			if (checkuri.equals(rootUri)) {
+				// ファイル名が一致するなら
+				return mRelativePathData.get(list).getIsdir();
+			}
+		}
+		// キャッシュされていなかった場合は従来の方式
 		try {
 			result = DocumentsContract.Document.MIME_TYPE_DIR.equals(getMimeType(context, rootUri));
 			Logcat.d(logLevel, "MIME_TYPE_DIR: result=" + result);
@@ -314,6 +371,8 @@ public class SafFileAccess {
 		return result;
 	}
 
+	private static ArrayList<FileData> mlistfiles = null;
+
 	public static ArrayList<FileData> listFiles(@NonNull final Activity activity, @NonNull final String uri, @Nullable Handler handler) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します. uri=" + uri);
@@ -326,10 +385,12 @@ public class SafFileAccess {
 		String docId;
 		String childUri;
 		Uri parseUri;
+		Uri checkuri;
 		String name;
 		long size;
 		long date;
 		String mime;
+		boolean isdir;
 
 		ContentResolver contentResolver = activity.getContentResolver();
 
@@ -339,62 +400,97 @@ public class SafFileAccess {
 			DEF.sendMessage(activity, R.string.noResponseProvider, Toast.LENGTH_LONG, handler);
 			return fileList;
 		}
+		// クローズ忘れがあったので追加
+		contentProviderClient.close();
 
-		Cursor cursor = null;
-		try {
-			String documentId = getDocumentId(activity, rootUri);
-            Uri childTree = DocumentsContractCompat.buildChildDocumentsUriUsingTree(rootUri, documentId);
+		boolean foundurl = false;
+		if (mlistfiles.size() > 0) {
+			// URIがキャッシュに登録されているかどうかを調べる
+			for (int i = 0; i < mlistfiles.size(); i++) {
+				if (rootUri.equals(mlistfiles.get(i).geturi())) {
+					// URIが見つかった
+					foundurl = true;
+					break;
+				}
+			}
+		}
+		if (!foundurl) {
+			// URIが見つからなかった場合
+			Cursor cursor = null;
+			try {
+				String documentId = getDocumentId(activity, rootUri);
+	            Uri childTree = DocumentsContractCompat.buildChildDocumentsUriUsingTree(rootUri, documentId);
 
-			cursor = contentResolver.query(childTree, new String[]{
+				cursor = contentResolver.query(childTree, new String[]{
 					DocumentsContract.Document.COLUMN_DOCUMENT_ID,
 					DocumentsContract.Document.COLUMN_DISPLAY_NAME,
 					DocumentsContract.Document.COLUMN_SIZE,
 					DocumentsContract.Document.COLUMN_LAST_MODIFIED,
 					DocumentsContract.Document.COLUMN_MIME_TYPE
-			}, null, null, null);
+				}, null, null, null);
 
-			while (cursor.moveToNext()) {
-				docId = cursor.getString(0);
-				//childUri = DocumentsContractCompat.buildDocumentUriUsingTree(rootUri, docId).toString();
-				//parseUri = Uri.parse(childUri);
-				name = cursor.getString(1);
-				size = cursor.getLong(2);
-				date = cursor.getLong(3);
-				mime = cursor.getString(4);
-				Logcat.d(logLevel, MessageFormat.format("name={0}, size={1}, date={2}, mime={3}, dicId={4}", new Object[]{name, size, date, mime, docId}));
+				while (cursor.moveToNext()) {
+					docId = cursor.getString(0);
+					//childUri = DocumentsContractCompat.buildDocumentUriUsingTree(rootUri, docId).toString();
+					//parseUri = Uri.parse(childUri);
+					name = cursor.getString(1);
+					size = cursor.getLong(2);
+					date = cursor.getLong(3);
+					mime = cursor.getString(4);
+					Logcat.d(logLevel, MessageFormat.format("name={0}, size={1}, date={2}, mime={3}, dicId={4}", new Object[]{name, size, date, mime, docId}));
 
+					isdir = false;
+					if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+						// ディレクトリの場合
+						isdir = true;
+					}
+					// ArrayListへ格納する
+					mlistfiles.add(new FileData(activity, name, null, mime, date, size, isdir, rootUri, null));
+				}
+			}
+			catch (SecurityException e) {
+				Logcat.e(logLevel, "エラーが発生しました. " + activity.getString(R.string.permissionDenied) + ", uri=" + uri, e);
+				DEF.sendMessage(activity, R.string.permissionDenied, Toast.LENGTH_LONG, handler);
+			}
+			catch (Exception e) {
+				Logcat.e(logLevel, "エラーが発生しました. uri=" + uri, e);
+			}
+			finally {
+				if (cursor != null) {
+					try {
+						cursor.close();
+					} catch (RuntimeException re) {
+						throw re;
+					} catch (Exception ignore) {
+						// ignore exception
+					}
+				}
+			}
+		}
+		for (int i = 0; i < mlistfiles.size(); i++) {
+			// ArrayListから取り出して比較する
+			checkuri = mlistfiles.get(i).geturi();
+			if (checkuri.equals(rootUri)) {
+				// URIが一致するなら
+				name = mlistfiles.get(i).getName();
+				size = mlistfiles.get(i).getSize();
+				date = mlistfiles.get(i).getDate();
+				isdir = mlistfiles.get(i).getIsdir();
 				FileData fileData;
-				if(DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+				if (isdir) {
 					// ディレクトリの場合
-					fileData = new FileData(activity, name + "/", size, date);
+					// リスト表示用に特別に用意(htmlを認識させるため)
+					fileData = new FileData(activity, name + "/", size, date, true);
 				}
 				else {
-					fileData = new FileData(activity, name, size, date);
+					// リスト表示用に特別に用意(htmlを認識させるため)
+					fileData = new FileData(activity, name, size, date, true);
 				}
-
 				fileList.add(fileData);
 			}
 		}
-		catch (SecurityException e) {
-			Logcat.e(logLevel, "エラーが発生しました. " + activity.getString(R.string.permissionDenied) + ", uri=" + uri, e);
-			DEF.sendMessage(activity, R.string.permissionDenied, Toast.LENGTH_LONG, handler);
-		}
-		catch (Exception e) {
-			Logcat.e(logLevel, "エラーが発生しました. uri=" + uri, e);
-		}
-		finally {
-			if (cursor != null) {
-				try {
-					cursor.close();
-				} catch (RuntimeException re) {
-					throw re;
-				} catch (Exception ignore) {
-					// ignore exception
-				}
-			}
-		}
 
-		if (!fileList.isEmpty()) {
+		if (!fileList.isEmpty() && !FileSelectActivity.getSkipSortFilelist()) {
 			Collections.sort(fileList, new FileAccess.FileDataComparator());
 		}
 
@@ -574,6 +670,16 @@ public class SafFileAccess {
 
 	public static long length(@NonNull final Context context, @NonNull final String uri) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
+		// キャッシュされたDocumentsProviderデータを参照する方式へ変更した
+		String checkuri;
+		for (int list = mRelativePathData.size() - 1; list >= 0; list--) {
+			checkuri = mRelativePathData.get(list).getPath();
+			if (checkuri.equals(uri)) {
+				// ファイル名が一致するなら
+				return mRelativePathData.get(list).getSize();
+			}
+		}
+		// キャッシュされていなかった場合は従来の方式
 		try {
 			return getLongValue(context, uri, DocumentsContract.Document.COLUMN_SIZE);
 		} catch (Exception e) {
@@ -584,6 +690,15 @@ public class SafFileAccess {
 
 	public static long getDate(@NonNull final Context context, @NonNull final String uri) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
+		// キャッシュされたDocumentsProviderデータを参照する方式へ変更した
+		String checkuri;
+		for (int list = mRelativePathData.size() - 1; list >= 0; list--) {
+			checkuri = mRelativePathData.get(list).getPath();
+			if (checkuri.equals(uri)) {
+				// ファイル名が一致するなら
+				return mRelativePathData.get(list).getDate();
+			}
+		}
 		try {
 			return getLongValue(context, uri, DocumentsContract.Document.COLUMN_LAST_MODIFIED);
 		} catch (Exception e) {
@@ -594,6 +709,16 @@ public class SafFileAccess {
 
 	public static String getName(@NonNull final Context context, @NonNull final String uri) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
+		// キャッシュされたDocumentsProviderデータを参照する方式へ変更した
+		String checkuri;
+		for (int list = mRelativePathData.size() - 1; list >= 0; list--) {
+			checkuri = mRelativePathData.get(list).getPath();
+			if (checkuri.equals(uri)) {
+				// ファイル名が一致するなら
+				return mRelativePathData.get(list).getName();
+			}
+		}
+		// キャッシュされていなかった場合は従来の方式
 		try {
 			return getStringValue(context, uri, DocumentsContract.Document.COLUMN_DISPLAY_NAME);
 		} catch (Exception e) {
@@ -604,6 +729,16 @@ public class SafFileAccess {
 
 	public static String getMimeType(@NonNull final Context context, @NonNull final String uri) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
+		// キャッシュされたDocumentsProviderデータを参照する方式へ変更した
+		String checkuri;
+		for (int list = mRelativePathData.size() - 1; list >= 0; list--) {
+			checkuri = mRelativePathData.get(list).getPath();
+			if (checkuri.equals(uri)) {
+				// ファイル名が一致するなら
+				return mRelativePathData.get(list).getMime();
+			}
+		}
+		// キャッシュされていなかった場合は従来の方式
 		try {
 			return getStringValue(context, uri, DocumentsContract.Document.COLUMN_MIME_TYPE);
 		} catch (Exception e) {

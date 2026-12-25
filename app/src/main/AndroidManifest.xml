@@ -1,32 +1,88 @@
 <?xml version="1.0" encoding="utf-8"?>
-
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:installLocation="preferExternal">
 
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION" />
+    <uses-permission android:name="android.permission.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.MANAGE_MEDIA" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- ComiColorMate: アプリ内の更新（Android のインストール画面を開く） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <application
+        android:name="src.comitton.common.StartApplication"
+        android:hardwareAccelerated="true"
         android:icon="${icon}"
         android:label="@string/app_name"
         android:largeHeap="true"
-        android:hardwareAccelerated="true"
-        android:requestLegacyExternalStorage="true" >
-
-        <meta-data android:name="android.max_aspect" android:value="3.0" />
-
+        android:requestLegacyExternalStorage="true"
+        android:usesCleartextTraffic="true">
         <activity
-            android:name="src.comitton.fileview.FileSelectActivity"
-            android:label="@string/app_launch_name"
-            android:theme="@style/MyAppCompat"
-            android:resizeableActivity="true"
-            android:configChanges="keyboardHidden|orientation|keyboard|screenSize"
-            android:launchMode="singleTop"
-            android:exported="true" >
-            <intent-filter >
+            android:name="src.comitton.dialog.SettingsActivity"
+            android:exported="false"
+            android:label="@string/title_activity_settings" />
+
+        <meta-data
+            android:name="android.max_aspect"
+            android:value="3.0" />
+        <service
+            android:name="src.comitton.common.SplashActivity$WebViewService" 
+            android:process=":webview_process" />
+        <service
+            android:name="src.comitton.WebSharing.WebServerService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <activity
+            android:name="src.comitton.common.SplashActivity"
+            android:exported="true"
+            android:theme="@style/MyAppCompat">
+            <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <intent-filter android:label="@string/app_name" android:scheme="http" tools:ignore="AppLinkUrlError" >
+        </activity>
+        <activity
+            android:name="src.comitton.fileview.FileSelectActivity"
+            android:enableOnBackInvokedCallback="true"
+            android:configChanges="keyboardHidden|orientation|keyboard|screenSize"
+            android:exported="true"
+            android:label="@string/app_launch_name"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="fullUser"
+            android:theme="@style/MyAppCompat">
+
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="true" />
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.BROWSABLE" />
                 <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:scheme="comittonxx" />
+            </intent-filter>
+            <intent-filter
+                android:label="@string/app_name"
+                android:scheme="http"
+                tools:ignore="AppLinkUrlError">
+                <category android:name="android.intent.category.DEFAULT" />
+
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.VIEW" />
                 <!-- for image viewer -->
@@ -49,117 +105,250 @@
         </activity>
         <activity
             android:name="src.comitton.imageview.ImageActivity"
-            android:theme="@style/MyAppCompat"
-            android:resizeableActivity="true"
             android:configChanges="keyboardHidden|orientation|keyboard|screenSize"
+            android:exported="true"
             android:launchMode="singleTop"
-            android:exported="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:theme="@style/MyAppCompat"></activity>
         <activity
             android:name="src.comitton.textview.TextActivity"
-            android:theme="@style/MyAppCompat"
-            android:resizeableActivity="true"
             android:configChanges="keyboardHidden|orientation|keyboard|screenSize"
+            android:exported="true"
             android:launchMode="singleTop"
-            android:exported="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:theme="@style/MyAppCompat"></activity>
         <activity
             android:name="src.comitton.expandview.ExpandActivity"
-            android:theme="@style/MyAppCompat"
             android:configChanges="keyboardHidden|orientation|keyboard|screenSize|screenLayout"
             android:launchMode="singleTop"
-            android:resizeableActivity="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:theme="@style/MyAppCompat"></activity>
         <activity
             android:name="src.comitton.helpview.HelpActivity"
-            android:theme="@style/MyAppCompat"
             android:launchMode="singleTop"
-            android:resizeableActivity="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:process=":webview_process"
+            android:theme="@style/MyAppCompat"></activity>
+        <activity
+            android:name="src.comitton.webview.WebViewActivity"
+            android:configChanges="keyboardHidden|orientation|keyboard|screenSize"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:process=":webview_process"
+            android:theme="@style/MyAppCompat"></activity>
         <activity
             android:name="src.comitton.cropimageview.CropImageActivity"
-            android:theme="@style/MyAppCompat"
             android:launchMode="singleTop"
-            android:resizeableActivity="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:theme="@style/MyAppCompat"></activity>
+        <activity
+            android:name="src.comitton.textview.EpubWebViewActivity"
+            android:configChanges="keyboardHidden|orientation|keyboard|screenSize"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:process=":webview_process"
+            android:theme="@style/MyAppCompat"></activity>
         <activity
             android:name="src.comitton.config.SetConfigActivity"
-            android:theme="@style/MyTheme"
             android:launchMode="singleTop"
-            android:resizeableActivity="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
         <activity
             android:name="src.comitton.config.SetFileListActivity"
-            android:theme="@style/MyTheme"
             android:launchMode="singleTop"
-            android:resizeableActivity="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
         <activity
             android:name="src.comitton.config.SetRecorderActivity"
-            android:theme="@style/MyTheme"
             android:launchMode="singleTop"
-            android:resizeableActivity="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
         <activity
             android:name="src.comitton.config.SetFileColorActivity"
-            android:theme="@style/MyTheme"
             android:launchMode="singleTop"
-            android:resizeableActivity="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
         <activity
             android:name="src.comitton.config.SetImageActivity"
-            android:theme="@style/MyTheme"
             android:launchMode="singleTop"
-            android:resizeableActivity="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
         <activity
             android:name="src.comitton.config.SetImageDetailActivity"
-            android:theme="@style/MyTheme"
             android:launchMode="singleTop"
-            android:resizeableActivity="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
         <activity
             android:name="src.comitton.config.SetTextActivity"
-            android:theme="@style/MyTheme"
             android:launchMode="singleTop"
-            android:resizeableActivity="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
         <activity
             android:name="src.comitton.config.SetEpubActivity"
-            android:theme="@style/MyTheme"
             android:launchMode="singleTop"
-            android:resizeableActivity="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
         <activity
             android:name="src.comitton.config.SetImageTextDetailActivity"
-            android:theme="@style/MyTheme"
             android:launchMode="singleTop"
-            android:resizeableActivity="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
         <activity
             android:name="src.comitton.config.SetImageTextColorActivity"
-            android:theme="@style/MyTheme"
             android:launchMode="singleTop"
-            android:resizeableActivity="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
         <activity
             android:name="src.comitton.config.SetNoiseActivity"
-            android:theme="@style/MyTheme"
             android:launchMode="singleTop"
-            android:resizeableActivity="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
         <activity
             android:name="src.comitton.config.SetCacheActivity"
-            android:theme="@style/MyTheme"
             android:launchMode="singleTop"
-            android:resizeableActivity="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
         <activity
             android:name="src.comitton.config.SetCommonActivity"
-            android:theme="@style/MyTheme"
             android:launchMode="singleTop"
-            android:resizeableActivity="true" >
-        </activity>
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetCustomUrlSchemeActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetServerMessageBlockActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetEverythingActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetBookmarkSyncActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetHardwareSelectKeyActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetHardwareImageViewerKeyActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetHardwareTextViewerKeyActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetHardwareEpubWebViewKeyActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetHardwareFileListKeyActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetMarginCutActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetBookShelfActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.BookShelfFileSelectActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetCornerEndImageViewerActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetCornerEndTextViewerActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetCornerEndEpubWebViewActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetSortActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetThemeActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetWebViewActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.SetWebServerActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
+        <activity
+            android:name="src.comitton.config.DirChooserActivity"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@style/MyTheme"></activity>
 
         <!-- ComiColorMate v0.4.1: 自分の着色モデルをファイル選択で取り込む（画面は透明） -->
         <activity
@@ -177,24 +366,23 @@
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.provider"
             android:exported="false"
+            android:grantUriPermissions="true"
             android:readPermission="true"
-            android:writePermission="true"
-            android:grantUriPermissions="true">
+            android:writePermission="true">
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/provider_paths"/>
+                android:resource="@xml/provider_paths" />
+        </provider>
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
         </provider>
     </application>
 
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION" />
-    <uses-permission android:name="android.permission.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION" />
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.MANAGE_MEDIA"/>
-    <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 </manifest>

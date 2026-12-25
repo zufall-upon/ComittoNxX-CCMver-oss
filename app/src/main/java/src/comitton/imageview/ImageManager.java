@@ -2,46 +2,124 @@ package src.comitton.imageview;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.io.File;
+import java.io.FileDescriptor;
 import java.io.FileNotFoundException;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStreamReader;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
 import java.io.RandomAccessFile;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
+import java.util.zip.ZipEntry;
+import java.nio.ByteBuffer;
+import net.sf.sevenzipjbinding.ExtractAskMode;
+import net.sf.sevenzipjbinding.ExtractOperationResult;
+import net.sf.sevenzipjbinding.IArchiveExtractCallback;
+import net.sf.sevenzipjbinding.IArchiveOpenCallback;
+import net.sf.sevenzipjbinding.ICryptoGetTextPassword;
+import net.sf.sevenzipjbinding.IInArchive;
+import net.sf.sevenzipjbinding.ISequentialOutStream;
+import net.sf.sevenzipjbinding.PropID;
+import net.sf.sevenzipjbinding.SevenZip;
+import net.sf.sevenzipjbinding.ArchiveFormat;
+import net.sf.sevenzipjbinding.SevenZipException;
+import net.sf.sevenzipjbinding.IInStream;
+import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream;
+import net.sf.sevenzipjbinding.simple.ISimpleInArchive;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.DialogInterface;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Bitmap.Config;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ImageDecoder;
 import android.graphics.Point;
+import android.graphics.drawable.AnimatedImageDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.pdf.PdfRenderer;
+import android.graphics.ColorMatrix;
+import android.graphics.Matrix;
+import android.net.Uri;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.SystemClock;
 import android.os.Message;
 import android.os.ParcelFileDescriptor;
-import android.util.Log;
+import android.os.SystemClock;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
 
+import jcifs.CIFSContext;
+import jcifs.context.SingletonContext;
+import jcifs.smb.NtlmPasswordAuthenticator;
+import jcifs.smb.SmbFile;
+import jcifs.smb.SmbRandomAccessFile;
 import jp.dip.muracoro.comittonx.R;
 import src.comitton.common.DEF;
+import src.comitton.common.ExternalFilterData;
 import src.comitton.common.Logcat;
 import src.comitton.config.SetFileListActivity;
+import src.comitton.config.SetImageActivity;
+import src.comitton.config.SetServerMessageBlockActivity;
 import src.comitton.fileaccess.FileAccess;
+import src.comitton.fileaccess.FtpFileAccess;
+import src.comitton.fileaccess.FtpRandomAccessFile;
+import src.comitton.fileaccess.SftpFileAccess;
+import src.comitton.fileaccess.SftpRandomAccessFile;
+import src.comitton.fileaccess.SmbFileAccess;
+import src.comitton.fileaccess.WebDavFileAccess;
+import src.comitton.fileaccess.WebDavRandomAccessFile;
+import src.comitton.fileaccess.WebDavUtil;
+import src.comitton.fileview.FileSelectActivity;
 import src.comitton.fileview.data.FileData;
 import src.comitton.fileaccess.FileAccessException;
 import src.comitton.fileaccess.WorkStream;
+import src.comitton.fileview.filelist.FileSelectList;
 import src.comitton.jni.CallImgLibrary;
 import src.comitton.jni.CallCcmLibrary;
 import src.comitton.jni.CallJniLibrary;
@@ -50,16 +128,32 @@ import src.comitton.fileaccess.RarInputStream;
 import src.comitton.textview.TextManager;
 
 import android.annotation.SuppressLint;
+import android.text.InputType;
+import android.widget.EditText;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.preference.PreferenceManager;
+
+import com.thegrizzlylabs.sardineandroid.Sardine;
 
 public class ImageManager extends InputStream implements Runnable {
 	private static final String TAG = "ImageManager";
 
 	public static final int FILETYPE_ZIP = 100;
 	public static final int FILETYPE_RAR = 200;
+	public static final int FILETYPE_7Z = 300;
+	public static final int FILETYPE_TAR = 400;
+	public static final int FILETYPE_CAB = 500;
+	public static final int FILETYPE_LZH = 600;
+
+	public static final int FILESEEK_MAX = 50;
+	public static final int FILESEEK_MAX_SOLID = 500;
+	public static final int FILEERROR_RETRY = 10;
+	public static final int FILEERROR_RETRY_SMB = 50;
+	public static final int FILEERROR_DELAY = 10;
+	public static final int FILEERROR_DELAY_SMB = 100;
+	public static final int FILEERROR_DELAY_SMB_LONG = 1000;
 
 	public static final int OPENMODE_VIEW = 0;
 	public static final int OPENMODE_LIST = 1;
@@ -179,6 +273,7 @@ public class ImageManager extends InputStream implements Runnable {
 	private int mHostType;
 	private short mFileType;
 	private final int mFileSort;
+	private final boolean mImageSort;
 	private int mOpenMode;
 
 	private final boolean mHidden;
@@ -203,6 +298,7 @@ public class ImageManager extends InputStream implements Runnable {
 	private boolean mCloseFlag = false;
 	private boolean mCacheBreak;
 	private boolean mCacheSleep;
+	private boolean mCacheSleepOn = false;
 	private final Object mLock;
 
 	/** URIとパスとファイル名 */
@@ -212,16 +308,76 @@ public class ImageManager extends InputStream implements Runnable {
 	private final String mUser;
 	private final String mPass;
 	public FileListItem[] mFileList = null;
+	private ArrayList<FileData> mFileList2 = null;
+	AnimeList[] mAnimeList = null;
+	boolean mAnimeFile = false;
 	private int mMaxCmpLength;
 	private int mMaxOrgLength;
 	private boolean mLoadImage = false;
+	private int mTimestamp = 0;
 
 	private PdfRenderer mPdfRenderer = null;
 	private RarInputStream mRarStream = null;
+	private boolean mFileListCacheOff = false;
+	private boolean mArchiveCheck = false;
 
 	private final int mMaxThreadNum;
 	private final String mRarCharset;
 	private int mCacheIndex = DEF.ERROR_CODE_CACHE_INDEX_OUT_OF_RANGE;
+	private byte[] readData;
+	private byte[] retObject;
+	private byte[] buffer;
+
+	private static int mContentsLength;
+	private static String[] mContentsFile;
+	private static String[] mContentsTltle;
+	private static int[] mContentsPage;
+	private boolean mEnableContentsFile;
+
+	private IInArchive archive = null;
+	// archiveへ渡したIInStreamの実体への参照(SmbRandomAccessFile/RandomAccessFile/ParcelFileDescriptor等を保持).
+	// archive.close()はネイティブ側のハンドルのみ解放し、このストリームまでは閉じないため、
+	// cmpClose()で明示的に閉じないとSMB等のファイルハンドルが解放されない.
+	private IInStream mArchiveInStream = null;
+	private int numberOfItems = 0;
+	private String[] mItems;
+	private int mStart;
+	private boolean mCacheInit = false;
+	private int mCacheMax = DEF.FILECACHEMAX;
+	private boolean mSolid = false;
+	private int mAccessType = DEF.ACCESS_TYPE_LOCAL;
+	private File mCacheDir;
+	private String mCacheName;
+	private String mCacheDirName;
+	private String mCachePDFName;
+	private SafInStream safstream;
+	private boolean mAccessMode = false;
+	private boolean mExpandTextEnable;
+	private static boolean mSkipZiplib;
+	private static boolean mSetUnRarlib;
+	private boolean mSkipSevenZip;
+	private int mPdfExpand = -1;
+	private static final int HEADER_LOOKAHEAD_SIZE = 64 * 1024;
+	private boolean mAnimationEnable;
+	private boolean mArchiveAnimationEnable;
+	private boolean mSmbRetryMode;
+	private File mAnimefile;
+	private ExternalFilterData mExternalFilterData;
+	private static boolean mBlank;
+	private boolean mDownload;
+	private boolean mMemLimitEnable;
+	private int mMemLimit;
+	private final java.util.concurrent.atomic.AtomicBoolean mIsCancelled = new java.util.concurrent.atomic.AtomicBoolean(false);
+	private static String mArchivePassword = "";
+	private static final int PASSWORD_RETRY_MAX = 3;
+	private static int mPasswordRetryCount = 0;
+	private boolean mSetArchivePassword;
+	private boolean mSaveArchivePassword;
+	private static final Object extractionLock = new Object();
+	private static volatile boolean isExtractingNow = false;
+	private volatile boolean mCacheForceStop = false;
+	private volatile Thread mCacheThread;
+	private final Object mStateLock = new Object();
 
 	@SuppressLint("SuspiciousIndentation")
     public ImageManager(AppCompatActivity activity, String path, String cmpfile, String user, String pass, int sort, Handler handler, boolean hidden, int openmode, int maxthread) {
@@ -230,6 +386,9 @@ public class ImageManager extends InputStream implements Runnable {
 
         mActivity = activity;
 		mFileList = null;
+		mAnimeList = null;
+		mAnimeFile = false;
+		mAnimefile = null;
 		mFilePath = DEF.relativePath(mActivity, path, cmpfile);
 		mPath = path;
 		mFileName = cmpfile;
@@ -245,6 +404,25 @@ public class ImageManager extends InputStream implements Runnable {
 		mFileSort = sort;
 		mHidden = hidden;
 		mOpenMode = openmode;
+		mTimestamp = (int)FileAccess.date(mActivity, mFilePath, mUser, mPass);//(int)timestamp;
+		SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(mActivity);
+		mFileListCacheOff = SetFileListActivity.GetFileListCacheOff(sp);
+		mExpandTextEnable = SetFileListActivity.getExpandTextEnable(sp);
+		mArchiveCheck= SetFileListActivity.getArchiveCheckManualMode(sp);
+		mImageSort = SetImageActivity.getImageSort(sp);
+
+		mAnimationEnable = SetImageActivity.getAnimationEnable(sp);
+		mArchiveAnimationEnable = SetImageActivity.getArchiveAnimationEnable(sp);
+
+		if (FileAccess.accessType(mFilePath) != DEF.ACCESS_TYPE_LOCAL && SetFileListActivity.getPdfExpand(sp)) {
+			mPdfExpand = FileAccess.accessType(mFilePath);
+		}
+		mSmbRetryMode = SetServerMessageBlockActivity.getSmbRetryMode(sp);
+		mDownload = SetFileListActivity.getBackgroundDownloadImageFile(sp) && ImageActivity.getPrevNextMask();
+		mMemLimitEnable = SetFileListActivity.getMemLimitEnable(sp);
+		mMemLimit = SetFileListActivity.getMemLimit(sp);
+		mSetArchivePassword = SetFileListActivity.getSetArchivePassword(sp);
+		mSaveArchivePassword = SetFileListActivity.getSaveArchivePassword(sp);
 
  		// スレッド数
  		mMaxThreadNum = maxthread;
@@ -258,12 +436,22 @@ public class ImageManager extends InputStream implements Runnable {
 		Logcat.d(logLevel, "終了します.");
 	}
 
-	public void LoadImageList(int memsize, int memnext, int memprev) {
+	public static void setSkipZiplib(boolean skipziplib) {
+ 		mSkipZiplib = skipziplib;
+	}
+
+	public static void setSetUnRarlib(boolean setunrarlib) {
+ 		mSetUnRarlib = setunrarlib;
+	}
+
+	public void LoadImageList(int memsize, int memnext, int memprev, int memcache, int messagemode) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
-		Logcat.d(logLevel, "開始します. memsize=" + memsize + ", memnext=" + memnext + ", memprev=" + memprev);
+		Logcat.d(logLevel, "開始します. memsize=" + memsize + ", memnext=" + memnext + ", memprev=" + memprev + ", memcache=" + memcache + ", messagemode=" + messagemode);
 		mMemSize = memsize;
-		mMemNextPages = memnext;
-		mMemPrevPages = memprev;
+		mMemNextPages = (mMemLimitEnable && mDownload && memnext >= mMemLimit) ? mMemLimit : memnext;
+		mMemPrevPages = (mMemLimitEnable && mDownload && memprev >= mMemLimit) ? mMemLimit : memprev;
+		mMemCacheThreshold = memcache;
+		mMessageMode = messagemode;
 
 		try {
 
@@ -271,7 +459,7 @@ public class ImageManager extends InputStream implements Runnable {
 			mFileType = FileData.getType(mActivity, mFilePath);
 			Logcat.d(logLevel, "mHostType=" + mHostType + ", mFileType=" + mFileType);
 
-			if (mFileType != FileData.FILETYPE_DIR && mFileType != FileData.FILETYPE_IMG && mFileType != FileData.FILETYPE_PDF && mFileType != FileData.FILETYPE_ARC && mFileType != FileData.FILETYPE_EPUB) {
+			if (mFileType != FileData.FILETYPE_DIR && mFileType != FileData.FILETYPE_IMG && mFileType != FileData.FILETYPE_PDF && mFileType != FileData.FILETYPE_ARC && mFileType != FileData.FILETYPE_EPUB && mFileType != FileData.FILETYPE_WEB) {
 				// ファイルタイプが不正な場合
 				if (mOpenMode == OPENMODE_TEXTVIEW) {
 					// テキストビュワーから呼ばれたなら、FILETYPE_IMGに偽装する
@@ -298,6 +486,9 @@ public class ImageManager extends InputStream implements Runnable {
 				fileAccessInit(mFilePath);
 				epubFileList();
 			}
+			else if (mFileType == FileData.FILETYPE_WEB) {
+				return;
+			}
 			else {
 				fileAccessInit(mFilePath);
 				cmpFileList();
@@ -322,7 +513,12 @@ public class ImageManager extends InputStream implements Runnable {
 				return;
 			}
 
-			fileCacheInit(mFileList.length, mHostType != DEF.ACCESS_TYPE_LOCAL);
+			boolean mFileCacheOn = mHostType != DEF.ACCESS_TYPE_LOCAL;
+			if (!mFileListCacheOff && mFileType == FileData.FILETYPE_ARC) {
+				// 自前のキャッシュファイルシステムを有効にする(falseにする)
+				mFileCacheOn = false;
+			}
+			fileCacheInit(mFileList.length, mFileCacheOn);
 			startCacheRead();
 
 		}
@@ -336,6 +532,639 @@ public class ImageManager extends InputStream implements Runnable {
 		}
 		Logcat.d(logLevel, "終了します. ");
 		mLoadImage = true;
+	}
+
+	// テキストの解析
+	public static void TextAnalysis(String text) {
+		// テキストが見つからない場合は戻る
+		if (text == null || text.trim().isEmpty()) return;
+		// テキストを改行コードで分割
+		String[] lines = text.split("\\R");
+		// 各項目の配列を確保する
+		String[] extractedFileName = new String[lines.length];
+		int[] pageNumber = new int[lines.length];
+		String[] infoString = new String[lines.length];
+		// カウントを初期化
+		mContentsLength = 0;
+		int count = 0;
+		// テキストの行数だけループ
+		for (String line : lines) {
+			String trimmedLine = line.trim();
+			// テキストが見つからない場合はスキップ
+			if (trimmedLine.isEmpty()) continue;
+			// 半角スペース/カンマ/タブでテキストを分割
+			String[] parts = trimmedLine.split("[ \t,]+");
+        	// テキストのみ格納
+			List<String> textElements = new ArrayList<>(); 
+			infoString[count] = "";
+			extractedFileName[count] = "";
+			pageNumber[count] = -1;
+			// テキストの解析
+			for (String part : parts) {
+				// ファイル名判定
+				if (part.matches("(?i).*\\.(jpg|jpeg|png|gif|webp|avif|heif|heic|jxl)$")) {
+					extractedFileName[count] = part;
+				}
+				// 数値判定(ページ番号)
+				else if (part.matches("\\d+")) {
+					pageNumber[count] = Integer.parseInt(part);
+	            }
+				// 該当しない場合はテキスト判定(タイトル名)
+				else if (!part.contains(".")) {
+					// ドットを含まないテキストを順に格納する
+					textElements.add(part);
+				}
+			}
+			// テキスト要素のみをスペースで連結
+			infoString[count] = String.join(" ", textElements);
+			// 解析結果の出力
+			if (!infoString[count].isEmpty() || pageNumber[count] != -1 || !extractedFileName[count].isEmpty()) {
+				// 解析結果が有ればカウントを増やす
+				count++;
+			}
+		}
+		// 解析結果を配列へ保存
+		if (count > 0) {
+			mContentsLength = count;
+			mContentsFile = new String[count];
+			mContentsTltle = new String[count];
+			mContentsPage = new int[count];
+			for (int i = 0; i < count; i++) {
+				mContentsFile[i] = extractedFileName[i];
+				mContentsTltle[i] = infoString[i];
+				mContentsPage[i] = pageNumber[i];
+			}
+		}
+	}
+
+	public int GetContentsLegnth() {
+		return mContentsLength;
+	}
+	public String GetContentsFile(int num) {
+		return mContentsFile[num];
+	}
+	public String GetContentsTitle(int num) {
+		return mContentsTltle[num];
+	}
+	public int GetContentsPage(int num) {
+		return mContentsPage[num];
+	}
+	public int GetmFileListLength() {
+		return mFileList.length;
+	}
+	public String GetmFileListFilename(int num) {
+		return mFileList[num].name;
+	}
+
+	// 保存済みのテキストを読み出して解析を行う
+	private void CheckTextAnalysis() {
+		if (mEnableContentsFile) {
+			// 保存済みのテキストを読み出す
+			String name = mFilePath;
+			// 区切りをアンダーバーへ変換
+			name = name.replace("\\", "_");
+			name = name.replace("/", "_");
+			// ファイル名の末尾に目次を加える
+			String rname = name + "_contents";
+			// ファイル名をMD5のハッシュ値へ変換
+			String pathcode = DEF.makeCode(rname, 0, 0);
+			String rfile = DEF.getBaseDirectory() + "filelist/" + pathcode + ".cache";
+			try {
+				// ファイルを読み出す
+				FileInputStream fis = new FileInputStream(rfile);
+				int length;
+				byte[] buff = new byte[1024 * 64];
+				if ((length = fis.read(buff)) > 0) {
+					// ファイルが読み込めた場合
+					// BASE64デコードして中身を取り出す
+					byte[] copiedArray = Arrays.copyOf(buff, length);
+					byte[] byteArray = Base64.getDecoder().decode(copiedArray);
+					String str = new String(byteArray, StandardCharsets.UTF_8);
+					// テキストを解析
+					TextAnalysis(str);
+				}
+				fis.close();
+			} catch (Exception e) {
+			}
+		}
+	}
+
+	// ストレージのアクセスのタイプを得る
+	private static int accessType(final String uri) {
+		if (uri == null) {
+			return DEF.ACCESS_TYPE_LOCAL;
+		}
+		if (uri.startsWith("/")) {
+			return DEF.ACCESS_TYPE_LOCAL;
+		}
+		else if (uri.startsWith("smb://")) {
+			return DEF.ACCESS_TYPE_SMB;
+		}
+		else if (uri.startsWith("content://")) {
+			return DEF.ACCESS_TYPE_SAF;
+		}
+		else if (uri.startsWith("http://") || uri.startsWith("https://") || uri.startsWith("webdav://")) {
+			return DEF.ACCESS_TYPE_WEBDAV;
+		}
+		else if (uri.startsWith("sftp://") || uri.startsWith("sftp:/")) {
+			return DEF.ACCESS_TYPE_SFTP;
+		}
+		else if (uri.startsWith("ftp://") || uri.startsWith("ftp:/")) {
+			return DEF.ACCESS_TYPE_FTP;
+		}
+		else if (uri.startsWith("ftps://") || uri.startsWith("ftps:/")) {
+			return DEF.ACCESS_TYPE_FTPS;
+		}
+		return DEF.ACCESS_TYPE_LOCAL;
+	}
+	// ストレージアクセスフレームワークのストリームアクセス(7-Zip-JBinding-4Android専用)
+	public class SafInStream implements IInStream {
+		private final ParcelFileDescriptor pfd;
+		private final FileDescriptor fd;
+
+		private SafInStream(ParcelFileDescriptor pfd) {
+			this.pfd = pfd;
+			this.fd = pfd.getFileDescriptor();
+		}
+		@Override
+		public int read(byte[] data) throws SevenZipException {
+			try {
+				// Androidのシステムコールを直接呼び出して読み込み
+				int bytesRead = Os.read(fd, data, 0, data.length);
+				if (bytesRead < 0) {
+					return 0; 
+				}
+				return bytesRead;
+			}
+			catch (ErrnoException | IOException e) {
+				throw new SevenZipException("読み込みに失敗しました", e);
+			}
+		}
+		@Override
+		public long seek(long offset, int origin) throws SevenZipException {
+			try {
+				int whence;
+				switch (origin) {
+					case SEEK_SET:
+						// 先頭から
+						whence = OsConstants.SEEK_SET;
+						break;
+					case SEEK_CUR:
+						// 現在位置から
+						whence = OsConstants.SEEK_CUR;
+						break;
+					case SEEK_END:
+						// 末尾から
+						whence = OsConstants.SEEK_END;
+						break;
+					default: throw new SevenZipException("無効なseek originです");
+				}
+				return Os.lseek(fd, offset, whence);
+			}
+			catch (ErrnoException e) {
+				throw new SevenZipException("シークに失敗しました", e);
+			}
+		}
+		public void close() throws IOException {
+			if (pfd != null) {
+				pfd.close();
+			}
+		}
+	}
+	// SMBのストリームアクセス(7-Zip-JBinding-4Android専用)
+	// 読み込みやシークに失敗したら、ファイルを開き直して同じ位置からやり直す
+	// (切れた接続のままやり直しても失敗し続け、ぐるぐるが長く出るため)
+	public class SmbInStream implements IInStream {
+		private static final int REOPEN_TRIES = 3;
+		private static final int REOPEN_WAIT_MILLIS = 500;
+		private final SmbFile smbFile;
+		private SmbRandomAccessFile sraf;
+		private long pos = 0;
+		private SmbInStream(SmbFile smbFile, SmbRandomAccessFile sraf) {
+			this.smbFile = smbFile;
+			this.sraf = sraf;
+		}
+		// 開き直して pos に戻す. だめなら最後の例外を投げる
+		private void reopen(IOException cause) throws IOException {
+			long start = System.currentTimeMillis();
+			Logcat.w(Logcat.LOG_LEVEL_WARN, "SMB: 再接続します. pos=" + pos + ", error=" + cause);
+			try {
+				sraf.close();
+			} catch (Exception ignored) {
+			}
+			IOException last = cause;
+			for (int i = 1; i <= REOPEN_TRIES; i++) {
+				if (!mRunningFlag) {
+					break;
+				}
+				try {
+					if (i > 1) {
+						Thread.sleep(REOPEN_WAIT_MILLIS);
+					}
+					sraf = new SmbRandomAccessFile(smbFile, "r");
+					sraf.seek(pos);
+					Logcat.w(Logcat.LOG_LEVEL_WARN, "SMB: 再接続しました. tries=" + i + ", elapsed=" + (System.currentTimeMillis() - start) + "ms");
+					return;
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					break;
+				} catch (IOException e) {
+					last = e;
+					Logcat.w(Logcat.LOG_LEVEL_WARN, "SMB: 再接続に失敗しました. tries=" + i + ", error=" + e);
+				}
+			}
+			Logcat.w(Logcat.LOG_LEVEL_WARN, "SMB: 再接続できませんでした. elapsed=" + (System.currentTimeMillis() - start) + "ms");
+			throw last;
+		}
+		@Override
+		public int read(byte[] data) throws SevenZipException {
+			try {
+				int n;
+				try {
+					n = sraf.read(data);
+				} catch (IOException e) {
+					reopen(e);
+					n = sraf.read(data);
+				}
+				if (n < 0) {
+					return 0;
+				}
+				pos += n;
+				return n;
+			}
+			catch (IOException e) {
+				throw new SevenZipException("SMBからの読み込みに失敗しました: " + e, e);
+			}
+		}
+		@Override
+		public long seek(long offset, int origin) throws SevenZipException {
+			long newPosition;
+			switch (origin) {
+				case SEEK_SET:
+					// 先頭から
+					newPosition = offset;
+					break;
+				case SEEK_CUR:
+					// 現在位置から
+					newPosition = pos + offset;
+					break;
+				case SEEK_END:
+					// 末尾から
+					try {
+						newPosition = smbFile.length() + offset;
+					} catch (IOException e) {
+						throw new SevenZipException("SMBでのシークに失敗しました: " + e, e);
+					}
+					break;
+				default:
+					throw new SevenZipException("無効なseek originです");
+			}
+			// jcifs の seek は位置を覚えるだけで通信しない(失敗は次の read で起きる)
+			sraf.seek(newPosition);
+			pos = newPosition;
+			return newPosition;
+		}
+		public void close() throws IOException {
+			if (sraf != null) {
+				sraf.close();
+			}
+		}
+	}
+	// 7-Zip-JBinding-4Androidのファイル名の文字化け対策
+	private String getDecodedPath(IInArchive archive, int index) {
+		try {
+			Object pathObj = archive.getProperty(index, PropID.PATH);
+			if (pathObj == null) {
+				return null;
+			}
+			String rawPath = pathObj.toString();
+			String format = archive.getArchiveFormat().toString().toUpperCase();
+			// 7z, RARなどのUnicode標準形式はJNI層で正しく処理されるためそのまま返す
+			if (format.matches("7Z|RAR.*|TAR")) {
+				// 基本はそのまま返すが万が一化けを検知したら再デコードへ回す
+				if (!containsControlCharacters(rawPath) && !rawPath.contains("\uFFFD")) {
+					return rawPath;
+				}
+			}
+			// UTF-8の日本語文字が含まれているか判定する
+			if (containsJapanese(rawPath)) {
+				// すでに正しくStringになっているのでそのまま返す
+				return rawPath;
+			}
+			// JNI層での勝手な変換を解除するため一旦ISO-8859-1で生のバイト列に戻す
+			byte[] rawBytes = rawPath.getBytes(StandardCharsets.ISO_8859_1);
+			// UTF-8 として妥当かチェック
+			if (isValidUtf8(rawBytes)) {
+				String decodedUtf8 = new String(rawBytes, StandardCharsets.UTF_8);
+				// UTF-8として成立しても制御文字が含まれていれば誤デコードの可能性が高い
+				if (!containsControlCharacters(decodedUtf8)) {
+					return decodedUtf8;
+				}
+			}
+			// 日本語Windows標準(MS932)でデコードを試みる
+			String decodedMS932 = new String(rawBytes, Charset.forName("MS932"));
+			return decodedMS932;
+		}
+		catch (Exception e) {
+			return "Unknown_Path";
+		}
+	}
+	// 文字化け(代替文字または制御文字)が含まれているか判定
+	private boolean isStillCorrupted(String text) {
+		if (text == null) {
+			return false;
+		}
+		if (text.contains("\uFFFD")) {
+			return true;
+		}
+		return containsControlCharacters(text);
+	}
+	// 制御文字が含まれているか判定
+	private boolean containsControlCharacters(String s) {
+		if (s == null) {
+			return false;
+		}
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			// 通常のテキストに含まれない制御文字(0x00-0x1F, 0x7F)をチェック
+			if ((c < 0x20 && c != '\t' && c != '\n' && c != '\r') || c == 0x7F) {
+				return true;
+			}
+		}
+		return false;
+	}
+	// バイト列がUTF-8として妥当かどうかを厳格に判定する
+	private boolean isValidUtf8(byte[] bytes) {
+		if (bytes == null || bytes.length == 0) return false;
+		CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder();
+		// 不正なバイト列や変換できない文字が含まれる場合にエラーを報告させる設定
+		decoder.onMalformedInput(CodingErrorAction.REPORT);
+		decoder.onUnmappableCharacter(CodingErrorAction.REPORT);
+		try {
+			decoder.decode(ByteBuffer.wrap(bytes));
+			// 最後までデコードに成功すれば妥当なUTF-8
+			return true;
+		}
+		catch (CharacterCodingException e) {
+			// UTF-8の規格に合わないバイトが含まれている
+			return false;
+		}
+	}
+	// 日本語文字が含まれているか判定する
+	private boolean containsJapanese(String s) {
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			// Unicodeの日本語範囲(平仮名、片仮名、漢字)が含まれているか
+			if ((c >= 0x3040 && c <= 0x309F) || (c >= 0x30A0 && c <= 0x30FF) || (c >= 0x4E00 && c <= 0x9FFF)) {
+				return true;
+			}
+		}
+		return false;
+	}
+	// 圧縮ファイルの判定
+	private boolean IsArchive(short fileType) {
+		// 圧縮ファイルの場合は真を返す
+		return (fileType == FILETYPE_ZIP || fileType == FILETYPE_RAR || fileType == FILETYPE_7Z || fileType == FILETYPE_TAR || fileType == FILETYPE_CAB || fileType == FILETYPE_LZH);
+	}
+	// RandomAccessFileが遅いので作成した(7-Zip-JBinding-4Android専用)
+	public class FastInStream implements IInStream {
+		private RandomAccessFile raf;
+		private final byte[] buffer;
+		// バッファを利用することで、RandomAccessFileの生のreadより数十倍速くなる
+		private static final int BUFFER_SIZE = 16 * 1024;
+		public FastInStream(RandomAccessFile raf) {
+			this(raf, BUFFER_SIZE);
+		}
+		public FastInStream(RandomAccessFile raf, int bufferSize) {
+			this.raf = raf;
+			this.buffer = new byte[bufferSize];
+		}
+		@Override
+		public long seek(long offset, int seekOrigin) throws SevenZipException {
+			try {
+				switch (seekOrigin) {
+					case SEEK_SET:
+						raf.seek(offset);
+						break;
+					case SEEK_CUR:
+						raf.seek(raf.getFilePointer() + offset);
+						break;
+					case SEEK_END:
+						raf.seek(raf.length() + offset);
+						break;
+				}
+				return raf.getFilePointer();
+			}
+			catch (IOException e) {
+				throw new SevenZipException(e);
+			}
+		}
+		@Override
+		public int read(byte[] data) throws SevenZipException {
+			try {
+				// ここで一気に読み込むようにするとOS側のキャッシュも効きやすくなる
+				int n = raf.read(data);
+				if (n < 0) {
+					return 0; 
+				}
+				return n;
+        	}
+			catch (IOException e) {
+				throw new SevenZipException(e);
+			}
+		}
+		@Override
+		public void close() throws IOException {
+			raf.close();
+		}
+	}
+	// WebDAVのストリームアクセス(7-Zip-JBinding-4Android専用)
+	public class WebDavInStream implements IInStream {
+		private final WebDavRandomAccessFile file;
+		public WebDavInStream(WebDavRandomAccessFile file) {
+			this.file = file;
+		}
+		@Override
+		public long seek(long offset, int origin) throws SevenZipException {
+			try {
+				switch (origin) {
+					case SEEK_SET:
+						file.seek(offset);
+						break;
+					case SEEK_CUR:
+						file.seek(file.getFilePointer() + offset);
+						break;
+					case SEEK_END:
+						file.seek(file.length() + offset);
+						break;
+				}
+				return file.getFilePointer();
+			}
+			catch (IOException e) {
+				throw new SevenZipException("WebDAV seek error: " + e.getMessage());
+			}
+		}
+		@Override
+		public int read(byte[] data) throws SevenZipException {
+			try {
+				int n = file.read(data, 0, data.length);
+				if (n < 0) {
+					// -1 (EOF) を 0 に変換してネイティブクラッシュを防ぐ
+					return 0;
+				}
+				return n;
+			}
+			catch (IOException e) {
+				throw new SevenZipException("WebDAV read error: " + e.getMessage());
+			}
+		}
+		@Override
+		public void close() throws IOException {
+			file.close();
+		}
+	}
+	// FTP/FTPSのストリームアクセス(7-Zip-JBinding-4Android専用)
+	public class FtpInStream implements IInStream {
+		private final FtpRandomAccessFile file;
+		public FtpInStream(FtpRandomAccessFile file) {
+			this.file = file;
+		}
+		@Override
+		public long seek(long offset, int origin) throws SevenZipException {
+			try {
+				switch (origin) {
+					case SEEK_SET:
+						file.seek(offset);
+						break;
+					case SEEK_CUR:
+						file.seek(file.getFilePointer() + offset);
+						break;
+					case SEEK_END:
+						file.seek(file.length() + offset);
+						break;
+				}
+				return file.getFilePointer();
+			}
+			catch (IOException e) {
+				throw new SevenZipException("FTP seek error: " + e.getMessage());
+			}
+		}
+		@Override
+		public int read(byte[] data) throws SevenZipException {
+			try {
+				int n = file.read(data, 0, data.length);
+				if (n < 0) {
+					// -1 (EOF) を 0 に変換してネイティブクラッシュを防ぐ
+					return 0;
+				}
+				return n;
+			}
+			catch (IOException e) {
+				throw new SevenZipException("FTP read error: " + e.getMessage());
+			}
+		}
+		@Override
+		public void close() throws IOException {
+			file.close();
+		}
+	}
+	// SFTPのストリームアクセス(7-Zip-JBinding-4Android専用)
+	public class SftpInStream implements IInStream {
+		private final SftpRandomAccessFile file;
+		public SftpInStream(SftpRandomAccessFile file) {
+			this.file = file;
+		}
+		@Override
+		public long seek(long offset, int origin) throws SevenZipException {
+			try {
+				switch (origin) {
+					case SEEK_SET:
+						file.seek(offset);
+						break;
+					case SEEK_CUR:
+						file.seek(file.getFilePointer() + offset);
+						break;
+					case SEEK_END:
+						file.seek(file.length() + offset);
+						break;
+				}
+				return file.getFilePointer();
+			}
+			catch (IOException e) {
+				throw new SevenZipException("SFTP seek error: " + e.getMessage());
+			}
+		}
+		@Override
+		public int read(byte[] data) throws SevenZipException {
+			try {
+				int n = file.read(data, 0, data.length);
+				if (n < 0) {
+					// -1 (EOF) を 0 に変換してネイティブクラッシュを防ぐ
+					return 0;
+				}
+				return n;
+			}
+			catch (IOException e) {
+				throw new SevenZipException("SFTP read error: " + e.getMessage());
+			}
+		}
+		@Override
+		public void close() throws IOException {
+			file.close();
+		}
+	}
+	// 再帰的な削除メソッド(キャッシュ削除に使用する)
+	private void deleteRecursive(File fileOrDirectory) {
+		if (fileOrDirectory.isDirectory()) {
+			File[] children = fileOrDirectory.listFiles();
+			if (children != null) {
+				for (File child : fileOrDirectory.listFiles()) {
+					deleteRecursive(child);
+				}
+			}
+		}
+		fileOrDirectory.delete();
+	}
+
+	public class ArchiveDetector {
+		// マジックナンバー定義
+		private static final byte[] MAGIC_ZIP  = {(byte)0x50, (byte)0x4B, (byte)0x03, (byte)0x04};
+		private static final byte[] MAGIC_7Z   = {(byte)0x37, (byte)0x7A, (byte)0xBC, (byte)0xAF, (byte)0x27, (byte)0x1C};
+		private static final byte[] MAGIC_RAR  = {(byte)0x52, (byte)0x61, (byte)0x72, (byte)0x21, (byte)0x1A, (byte)0x07, (byte)0x00};
+		private static final byte[] MAGIC_RAR5 = {(byte)0x52, (byte)0x61, (byte)0x72, (byte)0x21, (byte)0x1A, (byte)0x07, (byte)0x01};
+		private static final byte[] MAGIC_CAB  = {(byte)0x4D, (byte)0x53, (byte)0x43, (byte)0x46};
+		private static final byte[] MAGIC_LZH  = {(byte)0x2D, (byte)0x6C, (byte)0x68};
+		// 257byte目用
+		private static final byte[] MAGIC_TAR  = {(byte)0x75, (byte)0x73, (byte)0x74, (byte)0x61, (byte)0x72};
+
+		public static ArchiveFormat detect(byte[] header, int readSize) {
+			if (readSize < 4) return null;
+
+			if (compare(header, MAGIC_ZIP)) return ArchiveFormat.ZIP;
+			if (compare(header, MAGIC_7Z)) return ArchiveFormat.SEVEN_ZIP;
+			if (compare(header, MAGIC_RAR)) return ArchiveFormat.RAR;
+			if (compare(header, MAGIC_RAR5)) return ArchiveFormat.RAR5;
+			if (compare(header, MAGIC_CAB)) return ArchiveFormat.CAB;
+			// LZH: 2バイト目から "-lh"
+			if (readSize >= 5 && header[2] == (byte)0x2d && header[3] == (byte)0x6c && header[4] == (byte)0x68) {
+				return ArchiveFormat.LZH;
+			}
+	        // TAR: 257バイト目の "ustar"
+			if (readSize >= 262) {
+				byte[] tarCheck = Arrays.copyOfRange(header, 257, 262);
+				if (compare(tarCheck, MAGIC_TAR)) return ArchiveFormat.TAR;
+			}
+			// 判定不能時は自動判別に任せる
+			return null;
+		}
+
+		private static boolean compare(byte[] data, byte[] magic) {
+			if (data.length < magic.length) return false;
+			for (int i = 0; i < magic.length; i++) {
+				if (data[i] != magic[i]) return false;
+			}
+			return true;
+		}
 	}
 
 	public int mEpubMode = TextManager.EPUB_MODE_ALL_IMAGE;
@@ -363,6 +1192,9 @@ public class ImageManager extends InputStream implements Runnable {
 	private void cmpFileList() throws IOException {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します.");
+		// アーカイブのファイル一覧読み込みが遅いという報告の再発時に、再現させずとも
+		// ログだけで切り分けられるようにするための恒常的な計測(件数が多くなく、オーバーヘッドは軽微).
+		long perfScanStart = System.currentTimeMillis();
 
 		int thumbSortType = 0;
 		// 圧縮ファイル読み込み
@@ -371,257 +1203,1031 @@ public class ImageManager extends InputStream implements Runnable {
 		long cmppos = 0;
 		long orgpos = 0;
 		long headpos = 0;
+		long totalSize = 0;
+		int nowPercent = 0;
+		int oldPercent = 0;
 		int count = 0;
 		int maxcmplen = 0;
 		int maxorglen = 0;
+		int timestamp = 0;
+		boolean cachecheck = false;
 		List<FileListItem> list = new ArrayList<FileListItem>();
 		byte [] cdhBuf = null;
 		long fileLength = cmpDirectLength();
 		long cdhLength = 0;		//central directory header length
+		String wname;
+		String wfile;
 
 		boolean rar5 = false;
+		boolean stop = false;
+		mSkipSevenZip = false;
 
-		sendProgress(0, count);
+		sendProgress(0, 0, 0, 0);
 
-		// ZIPかRARか判定
-		Logcat.d(logLevel, "読み込みます.");
-		cmpDirectRead(buf, 0, SIZE_BUFFER);
-		if (buf[0] == 'P' && buf[1] == 'K'){
-			mFileType = FILETYPE_ZIP;
-			Logcat.d(logLevel, "ZIPファイルです.");
-		}
-		else if (buf[0] == 'R' && buf[1] == 'a' && buf[2] == 'r') {
-			mFileType = FILETYPE_RAR;
-			if (mOpenMode == OPENMODE_THUMBSORT) {
-				// RARファイルかつソートありのサムネイル取得であればソート条件を取得
-				SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(mActivity);
-				thumbSortType = SetFileListActivity.getThumbSortType(sp);
-				Logcat.d(logLevel, "thumbSortType=" + thumbSortType);
-			}
-			Logcat.d(logLevel, "RARファイルです.");
-		}
-		else {
-			DEF.sendMessage(mActivity.getString(R.string.UnknownArchiveFormat) + "\n" + mFileName, Toast.LENGTH_LONG, mHandler);
-			mFileList = new FileListItem[0];
-			return;
-		}
-		cmpDirectSeek(0);
+		Logcat.d(logLevel, "mFilePath:" + mFilePath);
+		String name = mFilePath;
+		// 区切りをアンダーバーへ変換
+		name = name.replace("\\", "_");
+		name = name.replace("/", "_");
+		// ファイル名をMD5のハッシュ値へ変換
+		String pathcode = DEF.makeCode(name, 0, 0);
+		String file = DEF.getBaseDirectory() + "filelist/" + pathcode + ".cache";
+		Logcat.d(logLevel, "file:" + file);
+		// ファイルリストを格納するディレクトリを作成する
+		new File(DEF.getBaseDirectory() + "filelist/").mkdirs();
 
-		if (mFileType == FILETYPE_ZIP) {
-			// 圧縮されたファイル情報取得
-			headpos = zipSearchCentral();
-			Logcat.d(logLevel, MessageFormat.format("ZIPセントラルディレクトリヘッダ位置: fileLength={0}, headpos={1}", new Object[]{fileLength, headpos}));
-			if (headpos == 0) {
-				cmpDirectSeek(0);
-			} else {
-				//central directory headerが見つかった場合、一括でバッファに読み込む
-				// ZIPはファイル情報が1か所にまとめて格納されている
-				cdhLength = fileLength - headpos;
-				cdhBuf = new byte[(int) cdhLength];
-				cmpDirectRead(cdhBuf, 0, (int) cdhLength);
-				cmpDirectSeek(headpos);
-				Logcat.d(logLevel, MessageFormat.format("セントラルディレクトリヘッダをバッファに読み込みます: cdhLength={0}", new Object[]{cdhLength}));
-			}
-		}
+		int	readbytes = 0;
+		ZipInputStream zin = null;
+		ZipEntry zipEntry = null;
+		byte[] zbuff = new byte[14];
+		byte[] lbuff = new byte[4];
+		byte[] bbuff = new byte[2];
+		buffer = new byte[1024];
+		byte[] buff = new byte[1024 * 64];
+		byte[] mContentsbuff = new byte[1024 * 64];
+		int mContentsLen = 0;
+		boolean mContentsFound = false;
+		// あらかじめ目次の解析結果を初期化しておく(これを入れないと以前の解析結果が参照されてしまう)
+		mContentsLength = 0;
 
-		// 簡易的なRAR5判定
-		if (mFileType == FILETYPE_RAR) {
-			byte[] sigbuff = new byte[8];
-			cmpDirectRead( sigbuff, 0, 8 );
-			if( sigbuff[0] == 0x52 && sigbuff[1] == 0x61 && sigbuff[2] == 0x72 && sigbuff[3] == 0x21 &&
-				sigbuff[4] == 0x1a && sigbuff[5] == 0x07 && sigbuff[6] == 0x01 && sigbuff[7] == 0x00 ){
-				rar5 = true;
-				Logcat.d(logLevel, "RAR5です.");
+		if (!mFileListCacheOff) {
+			// ファイルリストのキャッシュが有効の場合
+			File cacheFile = new File(file);
+			// キャッシュファイルが存在する場合のみ読み込みを試みる
+			if (cacheFile.exists() && cacheFile.canRead()) {
+				synchronized (mLock) {
+					try {
+						// ZIP形式の圧縮ファイルを展開する
+						zin = new ZipInputStream(new FileInputStream(file));
+						// 最初のエントリを得る
+						zipEntry = zin.getNextEntry();
+						File entryfile = new File(zipEntry.getName());
+						Logcat.d(logLevel, "file:" + entryfile);
+						if (zipEntry != null) {
+							// ZIP形式の圧縮ファイルをメモリー上に展開する
+							ByteArrayOutputStream baos = new ByteArrayOutputStream();
+							while ((readbytes = zin.read(buffer)) != -1) {
+								baos.write(buffer, 0, readbytes);
+							}
+							// 展開したデータを格納
+							readData = baos.toByteArray();
+							// 出力ストリームを閉じる
+							baos.close();
+						}
+						Logcat.d(logLevel, "readbytes=" + readbytes);
+						// エントリをクローズする
+						zin.closeEntry();
+						// 次のエントリを得る
+						zipEntry = zin.getNextEntry();
+						File nextfile = new File(zipEntry.getName());
+						Logcat.d(logLevel, "file:" + nextfile);
+						// ZIP形式の圧縮ファイルを展開する
+						readbytes = zin.read(zbuff);
+						Logcat.d(logLevel, "readbytes=" + readbytes);
+						// エントリをクローズする
+						zin.closeEntry();
+						// 入力ストリームを閉じる
+						zin.close();
+					} catch (Exception e) {
+						// ファイルの読み込みに失敗した場合は素通りしてファイルリストを再取得させる
+						Logcat.e(logLevel, "ZipInputStream error.", e);
+						// 失敗時は確実にnullにする
+						readData = null;
+					}
+					// null/空チェックと型安全性を追加したデシリアライズ処理
+					if (readData != null && readData.length > 0) {
+						try {
+							// シリアライズされたファイルリストを元に戻す
+							ByteArrayInputStream bais = new ByteArrayInputStream(readData);  
+							ObjectInputStream ois = new ObjectInputStream(bais);  
+							Object obj = ois.readObject();
+							if (obj instanceof FileListItem[]) {
+								mFileList = (FileListItem[]) obj;
+								// ファイルリストへの変換に成功したと判断
+								cachecheck = true;
+							}
+							else {
+								mFileList = null;
+							}
+						} catch (Exception e) {
+							// ファイルリストへの変換に失敗した場合は素通りしてファイルリストを再取得させる
+							mFileList = null;
+							Logcat.e(logLevel, "Deserializable error.", e);
+						}
+					}
+					else {
+						mFileList = null;
+					}
+
+					// RARのメモリ確保時のパラメータを読み込む
+					if (cachecheck && zbuff != null && zbuff.length >= 14) {
+						try {
+							for	(int i = 0; i < 4; i++)	{
+								lbuff[i] = zbuff[i];
+							}
+							maxcmplen = ByteBuffer.wrap(lbuff).getInt();
+							// RARのメモリ確保時のパラメータを読み込む
+							for	(int i = 0; i < 4; i++)	{
+								lbuff[i] = zbuff[i + 4];
+							}
+							maxorglen = ByteBuffer.wrap(lbuff).getInt();
+							// タイムスタンプを読み込む
+							for	(int i = 0; i < 4; i++)	{
+								lbuff[i] = zbuff[i + 8];
+							}
+							// ファイルのタイプを読み込む
+							timestamp = ByteBuffer.wrap(lbuff).getInt();
+							for	(int i = 0; i < 2; i++)	{
+								bbuff[i] = zbuff[i + 12];
+							}
+							mFileType = ByteBuffer.wrap(bbuff).getShort();
+							if	(mTimestamp == 0)	{
+								// イメージビューアからの呼び出し以外でファイルのタイムスタンプが取得できない場合は保存していたタイムスタンプと同じにする
+								mTimestamp = timestamp;
+							}
+							if	(timestamp == mTimestamp && cachecheck == true)	{
+								// ファイルリストの読み込みとタイムスタンプが同じだった場合はファイルリストの取得をキャンセルさせる
+								Logcat.d(logLevel, "stop.");
+								stop = true;
+								// キャッシュには「生の格納順」で書き込まれる場合がある(サムネイル取得等、
+								// mFileSort=FILESORT_NONEでスキャンされた際にソートされないまま保存されるため)。
+								// 閲覧時は毎回、現在のソート設定を使って読み込み直したリストに適用する。
+								if (mFileSort != FILESORT_NONE && mFileList != null && mFileList.length > 0) {
+									List<FileListItem> cachedList = new ArrayList<FileListItem>(Arrays.asList(mFileList));
+									sort(cachedList);
+									mFileList = cachedList.toArray(new FileListItem[0]);
+								}
+							}
+						}
+						catch (Exception e) {
+							Logcat.e(logLevel, "Cache parameter parse error.", e);
+							stop = false;
+							mFileList = null;
+						}
+					}
+				}
 			}
 			else {
-				Logcat.d(logLevel, "RAR5ではありません.");
+				Logcat.d(logLevel, "Cache file does not exist yet. Proceeding with fresh scan.");
+				mFileList = null;
+			}
+		}
+
+		if (mSkipZiplib) {
+			// ZIPかどうか判定
+			Logcat.d(logLevel, "読み込みます.");
+			cmpDirectRead(buf, 0, SIZE_BUFFER);
+			if (buf[0] == 'P' && buf[1] == 'K'){
+				mFileType = FILETYPE_ZIP;
+				Logcat.d(logLevel, "ZIPファイルです.");
+				// 圧縮ファイルの展開ライブラリを使用しない
+				mSkipSevenZip = true;
+			}
+			cmpDirectSeek(0);
+
+			if (mFileType == FILETYPE_ZIP) {
+				// 圧縮されたファイル情報取得
+				headpos = zipSearchCentral();
+				Logcat.d(logLevel, MessageFormat.format("ZIPセントラルディレクトリヘッダ位置: fileLength={0}, headpos={1}", new Object[]{fileLength, headpos}));
+				if (headpos == 0) {
+					cmpDirectSeek(0);
+				} else {
+					//central directory headerが見つかった場合、一括でバッファに読み込む
+					// ZIPはファイル情報が1か所にまとめて格納されている
+					cdhLength = fileLength - headpos;
+					cdhBuf = new byte[(int) cdhLength];
+					cmpDirectRead(cdhBuf, 0, (int) cdhLength);
+					cmpDirectSeek(headpos);
+					Logcat.d(logLevel, MessageFormat.format("セントラルディレクトリヘッダをバッファに読み込みます: cdhLength={0}", new Object[]{cdhLength}));
+				}
+			}
+		}
+		if (mSetUnRarlib) {
+			Logcat.d(logLevel, "読み込みます.");
+			cmpDirectRead(buf, 0, SIZE_BUFFER);
+			if (buf[0] == 'R' && buf[1] == 'a' && buf[2] == 'r') {
+				mFileType = FILETYPE_RAR;
+				if (mOpenMode == OPENMODE_THUMBSORT) {
+					// RARファイルかつソートありのサムネイル取得であればソート条件を取得
+					SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(mActivity);
+					thumbSortType = SetFileListActivity.getThumbSortType(sp);
+					Logcat.d(logLevel, "thumbSortType=" + thumbSortType);
+				}
+				Logcat.d(logLevel, "RARファイルです.");
+				// 圧縮ファイルの展開ライブラリを使用しない
+				mSkipSevenZip = true;
+			}
+			cmpDirectSeek(0);
+			// 簡易的なRAR5判定
+			if (mFileType == FILETYPE_RAR) {
+				byte[] sigbuff = new byte[8];
+				cmpDirectRead( sigbuff, 0, 8 );
+				if( sigbuff[0] == 0x52 && sigbuff[1] == 0x61 && sigbuff[2] == 0x72 && sigbuff[3] == 0x21 &&
+					sigbuff[4] == 0x1a && sigbuff[5] == 0x07 && sigbuff[6] == 0x01 && sigbuff[7] == 0x00 ){
+					rar5 = true;
+					Logcat.d(logLevel, "RAR5です.");
+				}
+				else {
+					Logcat.d(logLevel, "RAR5ではありません.");
+				}
 			}
 			cmpDirectSeek(0);
 		}
 
-		FileListItem fl = null;
-		boolean stop = false;
-		try {
-			while (!stop) {
+		if (!mSkipSevenZip) {
+			// 7-Zip-JBinding-4Androidの初期化
+			try {
+				archive = null;
+				// ストレージのアクセスのタイプを得る
+				mAccessType = accessType(mFilePath);
+				ArchiveFormat detectedFormat = null;
+				IInStream mainStream = null;
+				switch (mAccessType) {
+					case DEF.ACCESS_TYPE_LOCAL: {
+						// ローカルパスの場合はランダムアクセス
+						// 判定用に一瞬開く
+						try (RandomAccessFile rafCheck = new RandomAccessFile(mFilePath, "r")) {
+							byte[] b = new byte[262];
+							int n = rafCheck.read(b);
+							detectedFormat = ArchiveDetector.detect(b, n);
+						}
+						RandomAccessFile rafMain = new RandomAccessFile(mFilePath, "r");
+						mainStream = new FastInStream(rafMain);
+						break;
+					}
+					case DEF.ACCESS_TYPE_SMB: {
+						// SMBの場合
+						CIFSContext mSmbContext = SingletonContext.getInstance()
+							.withCredentials(new NtlmPasswordAuthenticator(null, mUser, mPass));
+						// 待ち時間の設定が効いているかの確認用(SmbFileAccess で設定する前に作られると初期値のままになる)
+						Logcat.w(Logcat.LOG_LEVEL_WARN, "SMB: 待ち時間 conn=" + mSmbContext.getConfig().getConnTimeout()
+							+ " response=" + mSmbContext.getConfig().getResponseTimeout()
+							+ " so=" + mSmbContext.getConfig().getSoTimeout());
+						// SMBのストリームアクセス
+						SmbFile smbFile = new SmbFile(mFilePath, mSmbContext);
+						// 判定用に一瞬開く
+						try (SmbRandomAccessFile srafCheck = new SmbRandomAccessFile(smbFile, "r")) {
+							byte[] b = new byte[262];
+							int n = srafCheck.read(b);
+							detectedFormat = ArchiveDetector.detect(b, n);
+						}
+						SmbRandomAccessFile srafMain = new SmbRandomAccessFile(smbFile, "r");
+						mainStream = new SmbInStream(smbFile, srafMain);
+						break;
+					}
+					case DEF.ACCESS_TYPE_SAF: {
+						// ストレージアクセスフレームワークの場合
+						// URIを得る
+						Uri uri = Uri.parse(mFilePath);
+						// 判定用に一瞬開く
+						try (ParcelFileDescriptor pfdCheck = mActivity.getContentResolver().openFileDescriptor(uri, "r")) {
+							FileInputStream fis = new FileInputStream(pfdCheck.getFileDescriptor());
+							byte[] b = new byte[262];
+							int n = fis.read(b);
+							detectedFormat = ArchiveDetector.detect(b, n);
+						}
+						ParcelFileDescriptor pfdMain = mActivity.getContentResolver().openFileDescriptor(uri, "r");
+						mainStream = new SafInStream(pfdMain);
+						break;
+					}
+					case DEF.ACCESS_TYPE_WEBDAV: {
+						// WebDAVの場合
+						// URIの正規化(二重スラッシュ除去・デコード)
+						String normalizedUrl = WebDavUtil.normalizeUri(mFilePath);
+						// フォーマット判定用に一瞬開いてヘッダー(262バイト)を読み込む
+						try (WebDavRandomAccessFile wrafCheck = new WebDavRandomAccessFile(normalizedUrl, mUser, mPass)) {
+							byte[] b = new byte[262];
+							int n = wrafCheck.read(b, 0, b.length);
+							detectedFormat = ArchiveDetector.detect(b, n);
+						}
+						// 本番用のランダムアクセスファイルを生成
+						WebDavRandomAccessFile wrafMain = new WebDavRandomAccessFile(normalizedUrl, mUser, mPass);
+						// 7-Zip解凍用の IInStream ラッパー(WebDavInStream)を生成
+						mainStream = new WebDavInStream(wrafMain);
+						break;
+					}
+					case DEF.ACCESS_TYPE_FTP:
+					case DEF.ACCESS_TYPE_FTPS: {
+						// FTP / FTPS の場合
+						try (FtpRandomAccessFile frafCheck = new FtpRandomAccessFile(mFilePath, mUser, mPass, mAccessType == DEF.ACCESS_TYPE_FTPS, FileAccess.getServerPort(), FileAccess.getPassiveMode())) {
+							byte[] b = new byte[262];
+							int n = frafCheck.read(b, 0, b.length);
+							detectedFormat = ArchiveDetector.detect(b, n);
+						}
+						FtpRandomAccessFile frafMain = new FtpRandomAccessFile(mFilePath, mUser, mPass, mAccessType == DEF.ACCESS_TYPE_FTPS, FileAccess.getServerPort(), FileAccess.getPassiveMode());
+						mainStream = new FtpInStream(frafMain);
+						break;
+					}
+					case DEF.ACCESS_TYPE_SFTP: {
+						// SFTPの場合
+						try (SftpRandomAccessFile srafCheck = new SftpRandomAccessFile(mFilePath, mUser, mPass, FileAccess.getServerPort())) {
+							byte[] b = new byte[262];
+							int n = srafCheck.read(b, 0, b.length);
+							detectedFormat = ArchiveDetector.detect(b, n);
+						}
+						SftpRandomAccessFile srafMain = new SftpRandomAccessFile(mFilePath, mUser, mPass, FileAccess.getServerPort());
+						mainStream = new SftpInStream(srafMain);
+						break;
+					}
+				}
+				if (mainStream != null) {
+					// cmpClose()で確実に閉じられるよう、archiveの成否に関わらず参照を保持しておく
+					mArchiveInStream = mainStream;
+				    // 判定したフォーマットを渡す(判定失敗時はnullが入っており自動判別される)
+				    if (!mArchiveCheck) detectedFormat = null;
+				    // パスワードのキャッシュをクリアしておく
+					ArchiveExtractCallbackWithPassword.clearPasswordCache();
+					archive = SevenZip.openInArchive(detectedFormat, mainStream);
+				}
+			}
+			catch (Exception e) {
+				e.printStackTrace();
+			}
+		}
+		// キャッシュファイルの処理
+		String cachename = mFilePath;
+		// 区切りをアンダーバーへ変換
+		cachename = cachename.replace("\\", "_");
+		cachename = cachename.replace("/", "_");
+		mCacheDirName = DEF.makeCode(cachename, 0, 0);
+		// ファイル名の末尾にキャッシュファイルを加える
+		String rcachename = cachename + "_cachefile";
+		// ファイル名をMD5のハッシュ値へ変換
+		mCacheName = DEF.makeCode(rcachename, 0, 0);
+		String numbername = cachename + "_number";
+		String mNumberName = DEF.makeCode(numbername, 0, 0);
+		String metaname = cachename + "_metafile";
+		String mMetaName = DEF.makeCode(metaname, 0, 0);
+		String solidname = cachename + "_solid";
+		String mSolidName = DEF.makeCode(solidname, 0, 0);
+		String skipziplibname = cachename + "_skipziplib";
+		String mSkipZiplibName = DEF.makeCode(skipziplibname, 0, 0);
+		mCacheDir = new File(mActivity.getCacheDir(), mCacheDirName);
+		File tempFile;
 
-				if (!mRunningFlag) {
+		if (!stop) {
+			// ファイルリストの取得の場合
+			// キャッシュディレクトリ内のファイルを消す
+			if (mCacheDir.exists()) {
+				// 内部のファイルを再帰的に削除する
+				deleteRecursive(mCacheDir);
+			}
+			// キャッシュディレクトリを作成
+			boolean result = mCacheDir.mkdirs();
+		}
+
+		if (stop) {
+			// ファイルリストの取得を行わない場合
+			if (mSkipSevenZip) {
+				// 圧縮ファイルの展開ライブラリを使用しない場合
+				if (!mCacheDir.exists()) {
+					// キャッシュディレクトリを作成
+					boolean result = mCacheDir.mkdirs();
+				}
+				tempFile = new File(mCacheDir, mSkipZiplibName);
+				boolean skipcheckziplib = false;
+				// 圧縮ファイルの展開ライブラリを使用しないモードのファイルをチェックする
+				if (tempFile.exists() && tempFile.canRead()) {
+					// ファイルがあれば読み込みチェックを行う
+					try (DataInputStream dis = new DataInputStream(new FileInputStream(tempFile))) {
+						// ファイルがあればチェック済みとする
+						skipcheckziplib = true;
+					}
+					catch (IOException e) {
+						e.printStackTrace();
+					}
+					if (!skipcheckziplib) {
+						// 読み直す
+						stop = false;
+					}
+				}
+				else {
+					// 読み取れなかった場合は書き込む
+					try (DataOutputStream dos = new DataOutputStream(new FileOutputStream(tempFile))) {
+						dos.writeBoolean(true);
+					}
+					catch (IOException ex) {
+						ex.printStackTrace();
+					}
+					// 読み直す
+					stop = false;
+				}
+				tempFile = new File(mCacheDir, mNumberName);
+				try {
+					// 圧縮ファイルの展開ライブラリのメタデータの総数を削除(削除することで圧縮ファイルの展開ライブラリ側のファイルが再初期化される)
+					tempFile.delete();
+				}
+				catch (Exception e) {
+					e.printStackTrace();
+				}
+			}
+			else {
+				// ファイルリストの取得を行わない場合
+				boolean initflag = false;
+				if (!mCacheDir.exists()) {
+					// キャッシュディレクトリを作成
+					boolean result = mCacheDir.mkdirs();
+				}
+				// 圧縮ファイルの展開ライブラリを使用しないモードのファイルを削除(ファイルを再読み込みさせるため)
+				tempFile = new File(mCacheDir, mSkipZiplibName);
+				try {
+					// ファイルを削除
+					tempFile.delete();
+				}
+				catch (Exception ex) {
+					ex.printStackTrace();
+				}
+				// メタデータからそのままファイル名を取ってくる(7-Zip-JBinding-4Androidはインデックスでファイルアクセスするため)
+				tempFile = new File(mCacheDir, mNumberName);
+				// メタデータの総数をキャッシュから読み出す
+				if (tempFile.exists() && tempFile.canRead()) {
+					try (DataInputStream dis = new DataInputStream(new FileInputStream(tempFile))) {
+						numberOfItems = dis.readInt();
+					}
+					catch (IOException e) {
+						e.printStackTrace();
+					}
+				}
+				else {
+					// 読み取れなかった場合は新しくメタデータの総数を取得して書き込む
+					// 初期化のフラグをセット(メタデータの総数が読み取れなかった場合は他のファイルも設定し直す)
+					initflag = true;
+					// 一度全てを初期化する
+					if (mCacheDir.exists()) {
+						// 内部のファイルを再帰的に削除する
+						deleteRecursive(mCacheDir);
+					}
+					// キャッシュディレクトリを作成
+					boolean result = mCacheDir.mkdirs();
+					if (archive == null) {
+						// 圧縮ファイルを開けなかった場合(SMB接続失敗等)はここで打ち切る。
+						// 打ち切らずに進むとarchiveがnullのままgetNumberOfItems()を呼びNPEでクラッシュする。
+						throw new IOException(TAG + ": cmpFileList: 圧縮ファイルを開けませんでした. mFilePath=" + mFilePath);
+					}
+					numberOfItems = archive.getNumberOfItems();
+					try (DataOutputStream dos = new DataOutputStream(new FileOutputStream(tempFile))) {
+						dos.writeInt(numberOfItems);
+					}
+					catch (IOException ex) {
+						ex.printStackTrace();
+					}
+				}
+				mItems = new String[numberOfItems];
+				// ファイル名をキャッシュから読み出す
+				for (int i = 0; i < numberOfItems; i++) {
+					tempFile = new File(mCacheDir, mMetaName + i);
+					if (tempFile.exists() && tempFile.canRead() && !initflag) {
+						// FileReaderの代わりにInputStreamReaderを使用(API30未満対応)
+						try (BufferedReader reader = new BufferedReader(
+							new InputStreamReader(new FileInputStream(tempFile), StandardCharsets.UTF_8))) {
+							mItems[i] = reader.readLine();
+						}
+						catch (IOException e) {
+							e.printStackTrace();
+						}
+					}
+					else {
+						// 読み取れなかった場合は新しくファイル名を取得して書き込む
+						mItems[i] = getDecodedPath(archive, i);
+						// 書き込み側も明示的にUTF-8を指定する
+						try (BufferedWriter writer = new BufferedWriter(
+						new OutputStreamWriter(new FileOutputStream(tempFile), StandardCharsets.UTF_8))) {
+							writer.write(mItems[i]);
+						}
+						catch (IOException ex) {
+							ex.printStackTrace();
+						}
+					}
+				}
+				tempFile = new File(mCacheDir, mSolidName);
+				// ソリッド書庫の情報をキャッシュから読み出す
+				if (tempFile.exists() && tempFile.canRead() && !initflag) {
+					try (DataInputStream dis = new DataInputStream(new FileInputStream(tempFile))) {
+						mSolid = dis.readBoolean();
+					}
+					catch (IOException e) {
+						e.printStackTrace();
+					}
+				}
+				else {
+					// 読み取れなかった場合は新しくソリッド書庫の情報を取得して書き込む
+					Object isSolid = archive.getArchiveProperty(PropID.SOLID);
+					mSolid = (isSolid instanceof Boolean && (Boolean) isSolid) ? true : false;
+					try (DataOutputStream dos = new DataOutputStream(new FileOutputStream(tempFile))) {
+						dos.writeBoolean(mSolid);
+					}
+					catch (IOException ex) {
+						ex.printStackTrace();
+					}
+				}
+			}
+		}
+
+		if	(!stop)	{
+			if (!mSkipSevenZip) {
+				try {
+					// アーカイブ形式の取得
+					ArchiveFormat format = archive.getArchiveFormat();
+					// 形式名の表示 (例: "7z", "zip", "rar")
+					String formatName = format.getMethodName();
+					if (formatName.equalsIgnoreCase("zip")) {
+						Logcat.d(logLevel, "ZIPファイルです.");
+						mFileType = FILETYPE_ZIP;
+					}
+					else if (formatName.equalsIgnoreCase("rar") || formatName.equalsIgnoreCase("rar5")) {
+						Logcat.d(logLevel, "RARファイルです.");
+						mFileType = FILETYPE_RAR;
+					}
+					else if (formatName.equalsIgnoreCase("7z")) {
+						Logcat.d(logLevel, "7-Zipファイルです.");
+						mFileType = FILETYPE_7Z;
+					}
+					else if (formatName.equalsIgnoreCase("tar")) {
+						Logcat.d(logLevel, "TARファイルです.");
+						mFileType = FILETYPE_TAR;
+					}
+					else if (formatName.equalsIgnoreCase("cab")) {
+						Logcat.d(logLevel, "CABファイルです.");
+						mFileType = FILETYPE_CAB;
+					}
+					else if (formatName.equalsIgnoreCase("lzh")) {
+						Logcat.d(logLevel, "LZHファイルです.");
+						mFileType = FILETYPE_LZH;
+					}
+					else {
+						mFileList = new FileListItem[0];
+						return;
+					}
+					Object isSolid = archive.getArchiveProperty(PropID.SOLID);
+					mSolid = (isSolid instanceof Boolean && (Boolean) isSolid) ? true : false;
+				}
+				catch (Exception e) {
+					Logcat.d(logLevel, "アーカイブとして認識できないか、未対応の形式です。");
 					mFileList = new FileListItem[0];
 					return;
 				}
+			}
 
-				Logcat.d(logLevel, MessageFormat.format("ループ実行: count={0}, fileLength={1}, headpos={2}", new Object[]{count, fileLength, headpos}));
-				if(headpos != 0){
-					if(headpos < fileLength) {
-						readSize = (int) ((fileLength - headpos >= 1024) ? 1024 : fileLength - headpos);
-						int pos = (int) (cdhLength - (fileLength - headpos));
-						buf = Arrays.copyOfRange(cdhBuf, pos, readSize+pos);
-						Logcat.d(logLevel, MessageFormat.format("バッファをコピーします: count={0}, readSize={1}, pos={2}", new Object[]{count, readSize, pos}));
-					}else
-						readSize = -1;
-				}else {
-					// RARはファイル情報とファイルデータが交互に格納されている
-					readSize = cmpDirectRead(buf, 0, SIZE_BUFFER);
-					Logcat.d(logLevel, MessageFormat.format("バッファを読み込みました: count={0}, readSize={1}", new Object[]{count, readSize}));
-				}
-				if (readSize <= 0) {
-					// ファイル終了
-					break;
-				}
-
-				if (mFileType == FILETYPE_ZIP) {
-					// 通常バージョンで読み込み
-					if (headpos == 0) {
-						fl = zipFileListItem(buf, cmppos, orgpos, readSize, true);
-						fl.sizefixed = true;
-					} else {
-						fl = zipFileListOldItemLite(buf, orgpos, readSize);
-						if (fl != null) {
-							fl.sizefixed = false;
+			if (mSkipSevenZip) {
+				FileListItem fl = null;
+				try {
+					while (!stop) {
+						if (!mRunningFlag) {
+							mFileList = new FileListItem[0];
+							return;
 						}
-					}
-				} else if (mFileType == FILETYPE_RAR) {
-					// RAR読み込み
-					if (rar5) {
-						// RAR5
-						fl = rar5FileListItem(buf, cmppos, orgpos, readSize);
-					} else {
-						// RAR4.x以前
-						fl = rarFileListItem(buf, cmppos, orgpos, readSize);
-					}
-				} else {
-					// 読み込み不可
-					return;
-				}
+						Logcat.d(logLevel, MessageFormat.format("ループ実行: count={0}, fileLength={1}, headpos={2}", new Object[]{count, fileLength, headpos}));
+						if(headpos != 0){
+							if(headpos < fileLength) {
+								readSize = (int) ((fileLength - headpos >= 1024) ? 1024 : fileLength - headpos);
+								int pos = (int) (cdhLength - (fileLength - headpos));
+								buf = Arrays.copyOfRange(cdhBuf, pos, readSize+pos);
+								Logcat.d(logLevel, MessageFormat.format("バッファをコピーします: count={0}, readSize={1}, pos={2}", new Object[]{count, readSize, pos}));
+							}else
+								readSize = -1;
+						}else {
+							readSize = cmpDirectRead(buf, 0, SIZE_BUFFER);
+							Logcat.d(logLevel, MessageFormat.format("バッファを読み込みました: count={0}, readSize={1}", new Object[]{count, readSize}));
+						}
+						if (readSize <= 0) {
+							// ファイル終了
+							break;
+						}
 
-				if (fl != null) {
-					Logcat.d(logLevel, "ファイルデータの取得に成功しました. count=" + count + ", fl.name=" + fl.name);
-
-					// 対象ファイル判定
-					if (fl.name != null && fl.name.length() > 4 && fl.orglen > 0 && fl.cmplen > 0) {
-						if (!mHidden || !DEF.checkHiddenFile(fl.name)) {
-							fl.type = FileData.getType(mActivity, fl.name);
-							fl.exttype = FileData.getExtType(mActivity, fl.name);
-							boolean use = true;
-							if (fl.type == FileData.FILETYPE_ARC || fl.type == FileData.FILETYPE_PARENT || fl.type == FileData.FILETYPE_DIR) {
-								use = false;
-							}
-							else if (fl.type == FileData.FILETYPE_TXT && mOpenMode != OPENMODE_LIST && mOpenMode != OPENMODE_TEXTVIEW) {
-								use = false;
-							}
-							else if (fl.type == FileData.FILETYPE_EPUB) {
-								use = false;
-							}
-							else if (fl.type == FileData.FILETYPE_EPUB_SUB) {
-								if (mOpenMode == OPENMODE_TEXTVIEW) {
-									use = true;
-								}
-								else if (mOpenMode == OPENMODE_LIST) {
-									// リストに表示しないものもページ数の計算に使うのでtrue
-									use = true;
-									//if (!fl.name.equals("META-INF/container.xml")) {
-									//	use = false;
-									//}
-								}
-								else {
-									use = false;
+						if (mFileType == FILETYPE_ZIP) {
+							// 通常バージョンで読み込み
+							if (headpos == 0) {
+								fl = zipFileListItem(buf, cmppos, orgpos, readSize, true);
+								fl.sizefixed = true;
+							} else {
+								fl = zipFileListOldItemLite(buf, orgpos, readSize);
+								if (fl != null) {
+									fl.sizefixed = false;
 								}
 							}
-							else if (fl.type == FileData.FILETYPE_NONE) {
-								use = false;
+						} else if (mFileType == FILETYPE_RAR) {
+							// RAR読み込み
+							if (rar5) {
+								// RAR5
+								fl = rar5FileListItem(buf, cmppos, orgpos, readSize);
+							} else {
+								// RAR4.x以前
+								fl = rarFileListItem(buf, cmppos, orgpos, readSize);
 							}
+						} else {
+							// 読み込み不可
+							return;
+						}
 
-							if (use) {
-								// リストへ登録
-								list.add(fl);
-								if (mFileType == FILETYPE_RAR) {
-									if (maxcmplen < fl.cmplen - fl.header) {
-										// 最大サイズを求める
-										maxcmplen = fl.cmplen - fl.header;
+						if (fl != null) {
+							Logcat.d(logLevel, "ファイルデータの取得に成功しました. count=" + count + ", fl.name=" + fl.name);
+
+							// 対象ファイル判定
+							if (fl.name != null && fl.name.length() > 4 && fl.orglen > 0 && fl.cmplen > 0) {
+								if (!mHidden || !DEF.checkHiddenFile(fl.name)) {
+									fl.type = FileData.getType(mActivity, fl.name);
+									fl.exttype = FileData.getExtType(mActivity, fl.name);
+									boolean use = true;
+									if (fl.type == FileData.FILETYPE_ARC || fl.type == FileData.FILETYPE_PARENT || fl.type == FileData.FILETYPE_DIR || fl.type == FileData.FILETYPE_PDF || fl.type == FileData.FILETYPE_WEB) {
+										use = false;
 									}
-								}
-								if (maxorglen < fl.orglen) {
-									// 最大サイズを求める
-									maxorglen = fl.orglen;
-								}
-								if (mFileType == FILETYPE_RAR) {
-									// RARファイルの時
-									if (mOpenMode == OPENMODE_THUMBNAIL && list.size() >= 5) {
-										// ソートなしのサムネイル取得であれば先頭5ファイルで終了
-										Logcat.d(logLevel, "ソートなし. thumbSortType=" + thumbSortType + ", mHostType=" + mHostType);
-										break;
+									else if (fl.type == FileData.FILETYPE_TXT && mOpenMode != OPENMODE_TEXTVIEW) {
+										if (mFileType == FILETYPE_ZIP) {
+											// ZIPファイルだった場合はテキストファイルを取り出す
+											try (ZipFile zip = new ZipFile(mFilePath)) {
+												// 特定のファイルを指定して取得
+												ZipEntry entry = zip.getEntry(fl.name);
+												if (entry != null) {
+													// ファイルが見つかれば読み込む
+													InputStream fis = zip.getInputStream(entry);
+													int length;
+													if ((length = fis.read(buff)) > 0) {
+														// ファイルが読み込めた場合
+														// 文字列に変換
+														String str = new String(buff, 0, length, StandardCharsets.UTF_8);
+														// テキストを解析
+														TextAnalysis(str);
+														if (GetContentsLegnth() > 0) {
+															// 解析結果が有れば
+															mContentsFound = true;
+															// サイズとバッファを保存
+															mContentsLen = length;
+															mContentsbuff = Arrays.copyOf(buff, length);
+														}
+													}
+													fis.close();
+												}
+											} catch (Exception e) {
+											}
+										}
+										use = false;
 									}
-									else if (mOpenMode == OPENMODE_THUMBSORT && list.size() >= 5) {
-										// ソートありのサムネイル取得であればソート条件で分岐
-										Logcat.d(logLevel, "ソートあり. thumbSortType=" + thumbSortType + ", mHostType=" + mHostType);
+									else if (fl.type == FileData.FILETYPE_EPUB) {
+										use = false;
+									}
+									else if (fl.type == FileData.FILETYPE_EPUB_SUB) {
+										if (mOpenMode == OPENMODE_TEXTVIEW) {
+											use = true;
+										}
+										else if (mOpenMode == OPENMODE_LIST) {
+											// リストに表示しないものもページ数の計算に使うのでtrue
+											use = true;
+										}
+										else {
+											use = false;
+										}
+									}
+									else if (fl.type == FileData.FILETYPE_NONE) {
+										use = false;
+									}
 
-										switch (thumbSortType) {
-											case 0:
-												// ソートなし
-												Logcat.d(logLevel, "ソートあり. case 0: SET stop = true");
-												stop = true;
-												break;
-											case 1:
-												if (mHostType != DEF.ACCESS_TYPE_LOCAL) {
-													// ローカルだけソートあり
-													Logcat.d(logLevel, "ソートあり. case 1: SET stop = true");
-													stop = true;
-												}
-												break;
-											case 2:
-												if (mHostType != DEF.ACCESS_TYPE_LOCAL && mHostType != DEF.ACCESS_TYPE_SMB) {
-													// ローカルとSMBはソートあり
-													Logcat.d(logLevel, "ソートあり. case 2: SET stop = true");
-													stop = true;
-												}
-												break;
-											default:
-												// すべてソートあり
-												break;
+									if (use) {
+										// リストへ登録
+										list.add(fl);
+										if (mFileType == FILETYPE_RAR) {
+											if (maxcmplen < fl.cmplen - fl.header) {
+												// 最大サイズを求める
+												maxcmplen = fl.cmplen - fl.header;
+											}
+										}
+										if (maxorglen < fl.orglen) {
+											// 最大サイズを求める
+											maxorglen = fl.orglen;
 										}
 									}
 								}
 							}
+
+							// 次のファイルへ
+							cmppos += fl.cmplen;
+							orgpos += fl.orglen;
+							if (mFileType == FILETYPE_ZIP && headpos > 0) {
+								// 旧タイプのZIPの場合はセントラルヘッダをアクセス
+								headpos += fl.header;
+								cmpDirectSeek(headpos);
+								Logcat.d(logLevel, MessageFormat.format("シークします: count={0}, headpos={1}", new Object[]{count, headpos}));
+							}
+							else {
+								cmpDirectSeek(cmppos);
+								Logcat.d(logLevel, MessageFormat.format("シークします: count={0}, cmppos={1}", new Object[]{count, cmppos}));
+							}
+
+							count++;
+							if (mFileType == FILETYPE_RAR) {
+								totalSize += fl.cmplen;
+							}
+							else {
+								totalSize += fl.orglen;
+							}
+							oldPercent = nowPercent;
+							// 割合を計算する
+							nowPercent = (int)(((float)totalSize / (float)fileLength + 0.005) * 100);
+							// 100パーセントを超えた場合はリミッタを掛ける
+							nowPercent = nowPercent > 100 ? 100 : nowPercent;
+							if (oldPercent != nowPercent) {
+								// 値が変化していればメッセージを送る
+								if (!sendProgress(0, nowPercent, totalSize, fileLength)) {
+									mFileList = new FileListItem[0];
+									return;
+								}
+							}
+						}
+						else {
+							Logcat.d(logLevel, "ファイルデータの取得に失敗しました. count=" + count + ", fl=null");
+							break;
 						}
 					}
-
-					// 次のファイルへ
-					cmppos += fl.cmplen;
-					orgpos += fl.orglen;
-					if (mFileType == FILETYPE_ZIP && headpos > 0) {
-						// 旧タイプのZIPの場合はセントラルヘッダをアクセス
-						headpos += fl.header;
-						cmpDirectSeek(headpos);
-						Logcat.d(logLevel, MessageFormat.format("シークします: count={0}, headpos={1}", new Object[]{count, headpos}));
+				} catch (Exception e) {
+					if (mCloseFlag) {
+						Logcat.w(logLevel, "圧縮ファイルの解析がキャンセルされました. count=" + count, e);
 					}
 					else {
-						cmpDirectSeek(cmppos);
-						Logcat.d(logLevel, MessageFormat.format("シークします: count={0}, cmppos={1}", new Object[]{count, cmppos}));
-					}
-
-					count++;
-					if (!sendProgress(0, count)) {
-						mFileList = new FileListItem[0];
-						return;
+						Logcat.e(logLevel, "圧縮ファイルの解析でエラーになりました. count=" + count, e);
 					}
 				}
-				else {
-					Logcat.d(logLevel, "ファイルデータの取得に失敗しました. count=" + count + ", fl=null");
-					break;
-				}
-			}
-		} catch (Exception e) {
-			if (mCloseFlag) {
-				Logcat.w(logLevel, "圧縮ファイルの解析がキャンセルされました. count=" + count, e);
 			}
 			else {
-				Logcat.e(logLevel, "圧縮ファイルの解析でエラーになりました. count=" + count, e);
+				if (IsArchive(mFileType)) {
+					Logcat.d(logLevel, "解析を開始します: " + mFilePath);
+
+					numberOfItems = archive.getNumberOfItems();
+					mItems = new String[numberOfItems];
+
+					for (int i = 0; i < numberOfItems; i++) {
+						if (!mRunningFlag) {
+							mFileList = new FileListItem[0];
+							return;
+						}
+						FileListItem fl = new FileListItem();
+						fl.name = getDecodedPath(archive, i);
+						// メタデータからそのままファイル名を取得して格納(7-Zip-JBinding-4Androidはインデックスでファイルアクセスするため)
+						mItems[i] = fl.name;
+						Long size = (Long) archive.getProperty(i, PropID.SIZE);
+						fl.orglen = (size != null) ? size.intValue() : 0;
+						Long packedSize = (Long) archive.getProperty(i, PropID.PACKED_SIZE);
+						fl.cmplen = (packedSize != null) ? packedSize.intValue() : 0;
+						Date mTime = (Date) archive.getProperty(i, PropID.LAST_MODIFICATION_TIME);
+						if (mTime != null) {
+							fl.dtime = mTime.getTime();
+						}
+						String method = archive.getStringProperty(i, PropID.METHOD);
+						fl.nocomp = "Store".equalsIgnoreCase(method);
+						// 対象ファイル判定
+						if (fl.name != null && fl.name.length() > 4 && (fl.orglen > 0 || fl.cmplen > 0)) {
+							if (!mHidden || !DEF.checkHiddenFile(fl.name)) {
+								fl.type = FileData.getType(mActivity, fl.name);
+								fl.exttype = FileData.getExtType(mActivity, fl.name);
+								boolean use = true;
+								if (fl.type == FileData.FILETYPE_ARC || fl.type == FileData.FILETYPE_PARENT || fl.type == FileData.FILETYPE_DIR || fl.type == FileData.FILETYPE_PDF || fl.type == FileData.FILETYPE_WEB) {
+									use = false;
+								}
+								else if (fl.type == FileData.FILETYPE_TXT && mOpenMode != OPENMODE_TEXTVIEW) {
+									// テキストファイルを取り出す
+									try {
+										File cacheFile = new File(mCacheDir, mCacheName + i);
+										if (!cacheFile.exists() || cacheFile.length() == 0) {
+											LoadFileToCache(i);
+										}
+										// キャッシュファイルファイルから直接ストリームを作成
+										InputStream fileStream = new FileInputStream(cacheFile);
+										InputStream inputStream = new BufferedInputStream(fileStream);
+										int length;
+										if ((length = inputStream.read(buff)) > 0) {
+											// ファイルが読み込めた場合
+											// 文字列に変換
+											String str = new String(buff, 0, length, StandardCharsets.UTF_8);
+											// テキストを解析
+											TextAnalysis(str);
+											if (GetContentsLegnth() > 0) {
+												// 解析結果が有れば
+												mContentsFound = true;
+												// サイズとバッファを保存
+												mContentsLen = length;
+												mContentsbuff = Arrays.copyOf(buff, length);
+											}
+										}
+										fileStream.close();
+									}
+									catch (Exception e) {
+									}
+									// テキストファイルを展開するかを判断
+									use = mExpandTextEnable;
+								}
+								else if (fl.type == FileData.FILETYPE_EPUB) {
+									use = false;
+								}
+								else if (fl.type == FileData.FILETYPE_EPUB_SUB) {
+									if (mOpenMode == OPENMODE_TEXTVIEW) {
+										use = true;
+									}
+									else if (mOpenMode == OPENMODE_LIST) {
+										// リストに表示しないものもページ数の計算に使うのでtrue
+										use = true;
+									}
+									else {
+										use = false;
+									}
+								}
+								else if (fl.type == FileData.FILETYPE_NONE) {
+									use = false;
+								}
+
+								if (use) {
+									// リストへ登録
+									list.add(fl);
+									if (mFileType == FILETYPE_RAR) {
+										if (maxcmplen < fl.cmplen - fl.header) {
+											// 最大サイズを求める
+											maxcmplen = fl.cmplen - fl.header;
+										}
+									}
+									if (maxorglen < fl.orglen) {
+										// 最大サイズを求める
+										maxorglen = fl.orglen;
+									}
+								}
+							}
+						}
+						// 次のファイルへ
+						cmppos += fl.cmplen;
+						orgpos += fl.orglen;
+
+						oldPercent = nowPercent;
+						// 割合を計算する
+						nowPercent = (int)(((float)i / (float)numberOfItems + 0.005) * 100);
+						// 100パーセントを超えた場合はリミッタを掛ける
+						nowPercent = nowPercent > 100 ? 100 : nowPercent;
+						if (oldPercent != nowPercent) {
+							// 値が変化していればメッセージを送る
+							sendProgress(0, nowPercent, i, numberOfItems);
+						}
+					}
+				}
 			}
 		}
 
-		sort(list);
-		mFileList = list.toArray(new FileListItem[0]);
+		if	(!stop)	{
+			sort(list);
+			mFileList = list.toArray(new FileListItem[0]);
+
+			if (!mFileListCacheOff) {
+				// ファイルリストのキャッシュが有効の場合
+				synchronized (mLock) {
+					retObject = null;
+					try {
+						// ファイルリストをシリアライズする
+						ByteArrayOutputStream byteos = new ByteArrayOutputStream();
+						ObjectOutputStream objos = new ObjectOutputStream(byteos);
+						objos.writeObject(mFileList);
+						retObject = byteos.toByteArray();
+						objos.close();
+						byteos.close();
+					} catch (Exception e) {
+						// シリアライズに失敗した場合は戻る
+						Logcat.e(logLevel, "Serializable error.", e);
+						return;
+					}
+
+					// RARのメモリ確保時のパラメータを書き出す
+					lbuff = ByteBuffer.allocate(4).putInt(maxcmplen).array();
+					for (int i = 0; i < 4; i++)	{
+						zbuff[i] = lbuff[i];
+					}
+					// RARのメモリ確保時のパラメータを書き出す
+					lbuff = ByteBuffer.allocate(4).putInt(maxorglen).array();
+					for (int i = 0; i < 4; i++)	{
+						zbuff[i + 4] = lbuff[i];
+					}
+					// タイムスタンプを書き出す(イメージビューアからの呼び出しがあることを想定しているため中身が0でもそのまま書き込む)
+					lbuff = ByteBuffer.allocate(4).putInt(mTimestamp).array();
+					for (int i = 0; i < 4; i++)	{
+						zbuff[i + 8] = lbuff[i];
+					}
+					// ファイルのタイプを書きだす
+					bbuff = ByteBuffer.allocate(2).putShort(mFileType).array();
+					for (int i = 0; i < 2; i++)	{
+						zbuff[i + 12] = bbuff[i];
+					}
+
+					try {
+						// あらかじめZIPファイルを削除
+						new File(file).delete();
+					} catch (Exception e) {
+						// ファイルが存在しなかった場合は素通り
+						Logcat.e(logLevel, "Delete error.", e);
+					}
+				    // ZIP形式の出力ストリーム
+				    ZipOutputStream zos = null;
+					try {
+						// ZipOutputStreamオブジェクトの作成
+						zos = new ZipOutputStream(new FileOutputStream(file));
+					} catch (Exception e) {
+						// オブジェクトの作成に失敗した場合は戻る
+						Logcat.e(logLevel, "ZipOutputStream error.", e);
+						return;
+					}
+					// ファイル名の格納用
+					String filename;
+					try {
+						// エントリのファイル名を設定
+						filename = String.format("mFileList.bin");
+			            // 最初のZIPエントリを作成
+			            ZipEntry ze1 = new ZipEntry(filename);
+			            // 作成したZIPエントリを登録
+			            zos.putNextEntry(ze1);
+			            // バッファからZIP形式の出力ストリームへ書き出す
+						zos.write(retObject);
+			            // エントリをクローズする
+						zos.closeEntry();
+						// 次のエントリのファイル名を設定
+						filename = String.format("setting.bin");
+			            // 次のZIPエントリを作成
+			            ZipEntry ze2 = new ZipEntry(filename);
+			            // 作成したZIPエントリを登録
+			            zos.putNextEntry(ze2);
+			            // バッファからからZIP形式の出力ストリームへ書き出す
+						zos.write(zbuff);
+			            // エントリをクローズする
+						zos.closeEntry();
+						// 出力ストリームを閉じる
+						zos.flush();
+						zos.close();
+					} catch (Exception e) {
+						// ZIPファイルへの書き込みが失敗した場合は戻る
+						Logcat.e(logLevel, "Write error.", e);
+						return;
+					}
+				}
+			}
+			if (mEnableContentsFile) {
+				// ファイル名の末尾に目次を加える
+				wname = name + "_contents";
+				// ファイル名をMD5のハッシュ値へ変換
+				pathcode = DEF.makeCode(wname, 0, 0);
+				wfile = DEF.getBaseDirectory() + "filelist/" + pathcode + ".cache";
+				try {
+					// 以前のファイルを削除
+					new File(wfile).delete();
+				} catch (Exception e) {
+				}
+				// 目次のファイルを保存
+				if (mContentsFound) {
+					// 解析結果が有れば
+					try {
+						FileOutputStream fos = new FileOutputStream(wfile);
+						byte[] copiedArray = Arrays.copyOf(mContentsbuff, mContentsLen);
+						// ファイルの中身が直ぐに分からないようにするためにBASE64エンコードする
+						byte[] enc = Base64.getEncoder().encode(copiedArray);
+						// ファイルを書き出す
+						fos.write(enc, 0, enc.length);
+						fos.close();
+					} catch (Exception e) {
+					}
+				}
+			}
+			if (!mSkipSevenZip) {
+				if (!mCacheDir.exists()) {
+					// キャッシュディレクトリを作成
+					boolean result = mCacheDir.mkdirs();
+				}
+				// メタデータを保存
+				// メタデータの総数を取得して書き込む
+				numberOfItems = archive.getNumberOfItems();
+				tempFile = new File(mCacheDir, mNumberName);
+				try (DataOutputStream dos = new DataOutputStream(new FileOutputStream(tempFile))) {
+					dos.writeInt(numberOfItems);
+				}
+				catch (IOException e) {
+					e.printStackTrace();
+				}
+				// ファイル名を取得して書き込む
+				mItems = new String[numberOfItems];
+				for (int i = 0; i < numberOfItems; i++) {
+					tempFile = new File(mCacheDir, mMetaName + i);
+					mItems[i] = getDecodedPath(archive, i);
+					// FileWriterの代わりにOutputStreamWriterを使用(API30未満対応)
+					try (BufferedWriter writer = new BufferedWriter(
+						new OutputStreamWriter(new FileOutputStream(tempFile), StandardCharsets.UTF_8))) {
+						writer.write(mItems[i]);
+					}
+					catch (IOException e) {
+						e.printStackTrace();
+					}
+				}
+				// ソリッド書庫の情報を取得して書き込む
+				Object isSolid = archive.getArchiveProperty(PropID.SOLID);
+				mSolid = (isSolid instanceof Boolean && (Boolean) isSolid) ? true : false;
+				tempFile = new File(mCacheDir, mSolidName);
+				try (DataOutputStream dos = new DataOutputStream(new FileOutputStream(tempFile))) {
+					dos.writeBoolean(mSolid);
+				}
+				catch (IOException e) {
+					e.printStackTrace();
+				}
+			}
+		}
 		// RARであればメモリ確保
-		if (mFileType == FILETYPE_RAR) {
+		if (mFileType == FILETYPE_RAR && mSkipSevenZip) {
 			int ret = CallJniLibrary.rarAlloc(maxcmplen, maxorglen);
 			if (ret != 0) {
 				throw new IOException("Memory Alloc Error.");
@@ -630,21 +2236,57 @@ public class ImageManager extends InputStream implements Runnable {
 		mMaxCmpLength = maxcmplen;
 		mMaxOrgLength = maxorglen;
 
+		// 保存済みのテキストを読み出して解析を行う
+		CheckTextAnalysis();
+
+		long perfScanElapsed = System.currentTimeMillis() - perfScanStart;
+		// 1秒を超えた場合のみ記録(通常のキャッシュヒット時は数ms程度のため、ログを圧迫しない)
+		if (perfScanElapsed > 1000) {
+			Logcat.w(logLevel, "ファイル一覧の読み込みに時間がかかりました. elapsed=" + perfScanElapsed + "ms, count=" + count
+					+ ", mFileType=" + mFileType + ", mSkipSevenZip=" + mSkipSevenZip + ", mFilePath=" + mFilePath);
+		}
 		Logcat.d(logLevel, "終了します. mMaxCmpLength=" + mMaxCmpLength + ", mMaxOrgLength=" + mMaxOrgLength);
 	}
 
-	public boolean sendProgress(int type, int count) {
-		// 10ファイル単位で通知
-		//if (count % 10 == 0) {
-			if (!mRunningFlag) {
-				return false;
-			}
-			Message message = new Message();
-			message.what = DEF.HMSG_PROGRESS;
-			message.arg1 = count;
-			message.arg2 = type;
-			mHandler.sendMessage(message);
-		//}
+	public boolean sendProgress(int type, int count, long numerator, long denominator) {
+		// 割合を通知
+		if (!mRunningFlag) {
+			return false;
+		}
+		// 呼び出しの種類でメッセージの送出先を変更する
+		int messagewhat = 0;
+		long delay = 0;
+		if (mMessageMode == DEF.MESSAGE_IMAGE) {
+			// イメージビューアの場合
+			messagewhat = DEF.HMSG_PROGRESS_IMAGE;
+		}
+		else if (mMessageMode == DEF.MESSAGE_EXPAND) {
+			// ファイルの展開の場合
+			messagewhat = DEF.HMSG_PROGRESS_EXPAND;
+		}
+		else if (mMessageMode == DEF.MESSAGE_IMAGE_START) {
+			messagewhat = DEF.HMSG_PROGRESS_IMAGE_START;
+			// ソリッド書庫の場合は時間がかかるのが判明しているので先にメッセージを送ってしまう
+			delay = 1000;
+		}
+		else if (mMessageMode == DEF.MESSAGE_IMAGE_END) {
+			mHandler.removeMessages(DEF.HMSG_PROGRESS_IMAGE_START);
+			messagewhat = DEF.HMSG_PROGRESS_IMAGE_END;
+		}
+		else {
+			// 該当なし
+			messagewhat = DEF.HMSG_PROGRESS;
+		}
+		Message message = new Message();
+		message.what = messagewhat;
+		message.arg1 = count;
+		message.arg2 = type;
+		Bundle bundle = new Bundle();
+		bundle.putLong("arg3", numerator);
+		bundle.putLong("arg4", denominator);
+		message.setData(bundle);
+		long NextTime = SystemClock.uptimeMillis() + delay;
+		mHandler.sendMessageAtTime(message, NextTime);
 		return true;
 	}
 
@@ -1167,6 +2809,26 @@ public class ImageManager extends InputStream implements Runnable {
 		return imgfile;
 	}
 
+	public class AnimeList{
+		boolean animeon;
+		boolean animefile;
+		File filename;
+		private AnimeList(boolean enable, boolean fileon, File file) {
+			animeon = enable;
+			animefile = fileon;
+			filename = file;
+		}
+		public boolean getAnimeOn() {
+			return animeon;
+		}
+		public boolean getAnimeFile() {
+			return animefile;
+		}
+		public File getFile() {
+			return filename;
+		}
+	}
+
 	private void DirFileList(String path, String user, String pass) throws IOException {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します. path=" + path);
@@ -1181,8 +2843,22 @@ public class ImageManager extends InputStream implements Runnable {
 			return;
 		}
 
+		int nowPercent = 0;
+		int oldPercent = 0;
+
 		int count = 0;
+		int maxsize = 0;
+		try {
+			maxsize = FileSelectList.getFileList().size();
+		}
+		catch (Exception e) {
+			Logcat.e(logLevel, "", e);
+		}
 		while (true) {
+			if (!mRunningFlag) {
+				// 読み込み処理中断
+				break;
+			}
 			FileListItem fl = dirGetFileListItem();
 			if (fl == null) {
 				break;
@@ -1193,23 +2869,123 @@ public class ImageManager extends InputStream implements Runnable {
 				maxorglen = fl.orglen;
 			}
 			// 読込通知
+			oldPercent = nowPercent;
+			// 割合を計算する
+			nowPercent = (int)(((float)count / (float)maxsize + 0.005) * 100);
+			// 100パーセントを超えた場合はリミッタを掛ける
+			nowPercent = nowPercent > 100 ? 100 : nowPercent;
+			// 読込通知
 			count++;
-			if (count % 10 == 0) {
+			if (oldPercent != nowPercent) {
 				if (!mRunningFlag) {
 					mFileList = new FileListItem[0];
 					return;
 				}
 				Message message = new Message();
-				message.what = DEF.HMSG_PROGRESS;
-				message.arg1 = count;
+				message.what = DEF.HMSG_PROGRESS_IMAGE;
+				message.arg1 = nowPercent;
 				message.arg2 = 0;
+				Bundle bundle = new Bundle();
+				bundle.putLong("arg3", count);
+				bundle.putLong("arg4", maxsize);
+				message.setData(bundle);
 				mHandler.sendMessage(message);
 			}
 		}
+		mBlank = false;
 
-		sort(list);
+		if (mImageSort) {
+			// 例外が発生する可能性があるためtry～catchで囲む
+			try {
+				// 画像ファイルのソートをファイルリストから参照して行う
+				mFileList2 = FileSelectList.getFileList();
+				Map<String, Integer> priorityMap = new HashMap<>();
+				for (int i = 0; i < mFileList2.size(); i++) {
+					priorityMap.put(mFileList2.get(i).getName(), i);
+				}
+				list.sort(Comparator.comparingInt(item -> 
+					priorityMap.getOrDefault(item.name, 99999)
+				));
+			}
+			catch (Exception e) {
+				Logcat.e(logLevel, "", e);
+			}
+		}
+		else {
+			sort(list);
+		}
 		mFileList = (FileListItem[]) list.toArray(new FileListItem[0]);
 		mMaxOrgLength = maxorglen;
+		// アニメーションファイルを有効にしない場合は戻る
+		if (!mAnimationEnable) return;
+
+		SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(mActivity);
+		boolean mAnimationScan = SetImageActivity.getAnimationScan(sp);
+
+		List<AnimeList> animelist = new ArrayList<AnimeList>();
+		if (mAnimationScan) {
+			mMessageMode = DEF.MESSAGE_IMAGE_START;
+			sendProgress(0, 0, 0, 0);
+		}
+		for (int i = 0; i < mFileList.length; i++) {
+			boolean enable = false;
+			boolean fileon = false;
+			File file = null;
+			if (!mRunningFlag) {
+				// 読み込み処理中断
+				break;
+			}
+			if (!(mFileList[i].exttype == FileData.EXTTYPE_WEBP) && !(mFileList[i].exttype == FileData.EXTTYPE_GIF)) {
+				// WebP/Gifファイル以外は何もしない
+			}
+			else if (!mAnimationScan) {
+				// スキャンをしない
+				fileon = true;
+			}
+			else {
+				// ファイルのスキャンを行う
+				fileon = true;
+				try {
+					String filepath = DEF.relativePath(mActivity, mFilePath, mFileList[i].name);
+					if (filepath != null && (filepath.startsWith("smb:/") || filepath.startsWith("smb://"))) {
+						File safeCacheDir = mActivity.getCacheDir(); 
+
+						mTimestamp = (int)FileAccess.date(mActivity, filepath, mUser, mPass);
+						File tempFile = new File(safeCacheDir, "smb_temp_anime" + mTimestamp + mFileList[i].name);
+						if (tempFile.exists()) {
+							// ファイルが存在すれば読み込み動作はスキップ
+							file = tempFile;
+						}
+						else{
+							// SMBの場合は読み込み動作(プログレスバーは既に表示済みなので出さない)
+							file = loadSmbfile(filepath, tempFile, false);
+						}
+					}
+					else {
+						file = new File(filepath);
+					}
+					// デコーダーへファイルを送る
+					ImageDecoder.Source source = ImageDecoder.createSource(file);
+					// デコード結果を得る
+					Drawable drawable = ImageDecoder.decodeDrawable(source);
+					if (drawable instanceof AnimatedImageDrawable) {
+						enable = true;
+					}
+				}
+				catch (Exception e) {
+				}
+				
+				int nowpercent = (int)((float)i * 100 / (float)mFileList.length);
+				sendProgress(0, nowpercent, i, mFileList.length);
+			}
+			animelist.add(new AnimeList(enable, fileon, file));
+		}
+		if (mAnimationScan) {
+			mMessageMode = DEF.MESSAGE_IMAGE_END;
+			sendProgress(0, 0, 0, 0);
+		}
+		mAnimeList = (AnimeList[]) animelist.toArray(new AnimeList[0]);
+
 		Logcat.d(logLevel, "終了します. ");
 	}
 
@@ -1241,24 +3017,249 @@ public class ImageManager extends InputStream implements Runnable {
 		Logcat.d(logLevel, "終了します. path=" + path + ", length=" + mMaxOrgLength);
 	}
 
+	// 共通のコピーメソッド(ParcelFileDescriptorを使うと不安定になるので作成した)
+	// 読み込み(ネットワーク)と書き込み(ローカルディスク)を別スレッドで重ね合わせることで、
+	// SMB上のPDF等をキャッシュへコピーする際の速度を改善する(DownloadDialogと同じ手法)。
+	private void copyToCache(InputStream is, long totalSize, File tempFile) throws IOException {
+		try (InputStream input = is;
+			OutputStream os = new BufferedOutputStream(new FileOutputStream(tempFile))) {
+
+			final int CHUNK_SIZE = 1024 * 1024;
+			final byte[] EOF_MARKER = new byte[0];
+			final BlockingQueue<byte[]> writeQueue = new ArrayBlockingQueue<byte[]>(3);
+			final Exception[] writeError = new Exception[1];
+			final OutputStream writeTarget = os;
+
+			Thread writerThread = new Thread(new Runnable() {
+				public void run() {
+					try {
+						while (true) {
+							byte[] chunk = writeQueue.take();
+							if (chunk == EOF_MARKER) {
+								break;
+							}
+							writeTarget.write(chunk, 0, chunk.length);
+						}
+					}
+					catch (Exception e) {
+						writeError[0] = e;
+						// 書き込みに失敗した後も、読み込み側がキュー満杯のput()で待ち続けないよう、
+						// 終わりの印が来るまで残りを読み捨てる
+						try {
+							while (writeQueue.take() != EOF_MARKER) {
+								;
+							}
+						}
+						catch (InterruptedException ie) {
+							;
+						}
+					}
+				}
+			});
+			writerThread.start();
+
+			byte[] buffer = new byte[CHUNK_SIZE];
+			int length;
+			long downloaded = 0;
+			boolean stop = false;
+			try {
+				while ((length = input.read(buffer)) != -1) {
+					// スレッド中断チェック(ゾンビプロセス防止)
+					if (Thread.currentThread().isInterrupted()) {
+						stop = true;
+						break;
+					}
+					if (!mRunningFlag) {
+						stop = true;
+						break;
+					}
+					if (writeError[0] != null) {
+						// 書き込みスレッドで既にエラーが発生している
+						break;
+					}
+					byte[] chunk = (length == buffer.length) ? buffer : Arrays.copyOf(buffer, length);
+					// 次の読み込み用に新しいバッファを用意する(書き込みスレッドがchunkを参照中のため使い回さない)
+					buffer = new byte[CHUNK_SIZE];
+					try {
+						writeQueue.put(chunk);
+					}
+					catch (InterruptedException e) {
+						Thread.currentThread().interrupt();
+						break;
+					}
+					downloaded += length;
+					// 進捗通知
+					if (totalSize > 0) {
+						int nowPercent = (int) (downloaded * 100 / totalSize);
+						final int p = nowPercent;
+						final long d = downloaded;
+						mHandler.post(() -> sendProgress(0, p, d, totalSize));
+					}
+				}
+			}
+			finally {
+				try {
+					writeQueue.put(EOF_MARKER);
+				}
+				catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+				try {
+					writerThread.join();
+				}
+				catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			}
+
+			if (writeError[0] != null) {
+				throw new IOException("copyToCache write failed", writeError[0]);
+			}
+
+			os.flush();
+			// 書き込みを確定させる
+			if (os instanceof FileOutputStream) {
+				((FileOutputStream) os).getFD().sync();
+			}
+			if (stop) {
+				// 強制的に終了した場合は削除
+				try {
+					if (tempFile.exists()) {
+						tempFile.delete();
+					}
+				}
+				catch (Exception e) {
+				}
+			}
+		}
+	}
+
 	private void PdfFileList(String path, String user, String pass) throws IOException {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		int maxPage = 0;
 		mMaxOrgLength = 0;
 
-		Logcat.d(logLevel, "開始します. path=" + path + ", user=" + user + ", pass=" + pass);
+		Logcat.d(logLevel, "開始します. path=" + path + ", user=" + user + ", pass=" + Logcat.mask(pass));
 
+		if (mPdfExpand == -1) {
+			int type = FileAccess.accessType(path);
+			if (type != DEF.ACCESS_TYPE_LOCAL) {
+				// リモートアクセスなら対応する定数を強制代入
+				mPdfExpand = type;
+				Logcat.v(logLevel, "mPdfExpand が -1 だったため自動補正しました: " + mPdfExpand);
+			}
+		}
 		if (mPdfRenderer == null) {
 			Logcat.d(logLevel, "PdfRendererを取得します.");
-            ParcelFileDescriptor parcelFileDescriptor = null;
-            try {
-				// ParcelFileDescriptorインスタンスを作成する。
-                parcelFileDescriptor = FileAccess.openParcelFileDescriptor(mActivity, path, user, pass, mActivity, mHandler);
-				//ParcelFileDescriptorインスタンスを使用しPdfRendererをインスタンス化する。
-				mPdfRenderer = new PdfRenderer(parcelFileDescriptor);
-            } catch (Exception e) {
+			AtomicReference<ParcelFileDescriptor> parcelFileDescriptor = new AtomicReference<>();
+			try {
+				if (mPdfExpand != -1) {
+					File tempFile = null;
+					InputStream bis = null;
+					try {
+						// キャッシュファイルの処理
+						String cachename = mFilePath;
+						// 区切りをアンダーバーへ変換
+						cachename = cachename.replace("\\", "_");
+						cachename = cachename.replace("/", "_");
+						// PDFファイルのヘッダーとタイムスタンプを追加
+						mCachePDFName = DEF.makeCode(cachename + "_pdffile_" + mTimestamp, 0, 0);
+						tempFile = new File(mActivity.getCacheDir(), mCachePDFName);
+						if (!tempFile.exists()) {
+							long totalSize = 0;
+							// アクセス方式に応じて InputStream とファイルサイズを取得
+							if (mPdfExpand == DEF.ACCESS_TYPE_SMB) {
+								Logcat.v(logLevel, "SMBのストリームアクセス");
+								CIFSContext mSmbContext = SingletonContext.getInstance().withCredentials(new NtlmPasswordAuthenticator(null, user, pass));
+								SmbFile smbFile = new SmbFile(mFilePath, mSmbContext);
+								bis = smbFile.getInputStream();
+								totalSize = smbFile.length();
+							}
+							else if (mPdfExpand == DEF.ACCESS_TYPE_SAF) {
+								Logcat.v(logLevel, "ストレージアクセスフレームワーク");
+								Uri uri = Uri.parse(mFilePath);
+								bis = mActivity.getContentResolver().openInputStream(uri);
+							}
+							else if (mPdfExpand == DEF.ACCESS_TYPE_WEBDAV) {
+								Logcat.v(logLevel, "WebDAVのストリームアクセス");
+								try {
+									Sardine sardine = WebDavFileAccess.getSardine(user, pass);
+									// プロトコル部分 (://) 以外の重複スラッシュ（//）を単一のスラッシュに正規化する
+									String targetUrl = mFilePath.replaceAll("(?<!:)//+", "/");
+									Logcat.d(logLevel, "WebDAV Sanitized URL: " + targetUrl);
+									bis = sardine.get(targetUrl);
+									// ファイルサイズの取得
+									try {
+										java.util.List<com.thegrizzlylabs.sardineandroid.DavResource> resources = sardine.list(targetUrl);
+										if (resources != null && !resources.isEmpty()) {
+											totalSize = resources.get(0).getContentLength();
+										}
+									}
+									catch (Exception e) {
+										totalSize = 0;
+									}
+								}
+								catch (Exception e) {
+									// 詳細なエラー原因をログに出力する
+									Logcat.e(logLevel, "WebDAV stream acquisition failed: " + e.getMessage(), e);
+									throw new IOException("Failed to obtain WebDAV input stream: " + e.getMessage(), e);
+								}
+							}
+							else if (mPdfExpand == DEF.ACCESS_TYPE_FTP || mPdfExpand == DEF.ACCESS_TYPE_FTPS) {
+								Logcat.v(logLevel, "FTP/FTPSの一括ダウンロード処理");
+								mIsCancelled.set(false);
+								boolean isFtps = (mPdfExpand == DEF.ACCESS_TYPE_FTPS);
+								boolean success = FtpFileAccess.downloadFile(
+									mFilePath, user, pass, isFtps,
+									FileAccess.getServerPort(), FileAccess.getPassiveMode(), tempFile, mIsCancelled
+								);
+								if (!success || !tempFile.exists() || tempFile.length() <= 0) {
+									if (tempFile != null && tempFile.exists()) {
+										tempFile.delete();
+									}
+									throw new IOException("Failed to download FTP/FTPS PDF file.");
+								}
+							}
+							else if (mPdfExpand == DEF.ACCESS_TYPE_SFTP) {
+								Logcat.v(logLevel, "SFTPのストリームアクセス");
+								bis = SftpFileAccess.getInputStream(mFilePath, user, pass, FileAccess.getServerPort());
+								totalSize = SftpFileAccess.length(mFilePath, user, pass, FileAccess.getServerPort());
+							}
+							if (bis != null) {
+								sendProgress(0, 0, 0, 0);
+								copyToCache(bis, totalSize, tempFile);
+							}
+							else if (mPdfExpand != DEF.ACCESS_TYPE_FTP && mPdfExpand != DEF.ACCESS_TYPE_FTPS) {
+								// FTP/FTPS以外で bis が取れなかった場合のみ例外にする
+								throw new IOException("Failed to obtain input stream for caching.");
+							}
+						}
+						// ダウンロード完了後、ローカルキャッシュファイルからシーク可能なPFDを開く
+						parcelFileDescriptor.set(ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_ONLY));
+						sendProgress(0, 0, 0, 0);
+						mPdfRenderer = new PdfRenderer(parcelFileDescriptor.get());
+					}
+					catch (Exception e) {
+						Logcat.e(logLevel, "error.", e);
+						// 失敗した場合は破損したキャッシュファイルを削除
+						if (tempFile != null && tempFile.exists()) {
+							try { tempFile.delete(); } catch (Exception ignored) {}
+						}
+					}
+					finally {
+						if (bis != null) {
+							try { bis.close(); } catch (IOException ignored) {}
+						}
+					}
+				}
+				else {
+					// mPdfExpand が -1 の場合のフォールバック
+					parcelFileDescriptor.set(FileAccess.openParcelFileDescriptor(mActivity, path, user, pass, mActivity, mHandler));
+					mPdfRenderer = new PdfRenderer(parcelFileDescriptor.get());
+				}
+			} catch (Exception e) {
 				Logcat.e(logLevel, "PDFの読み込みに失敗しました.", e);
-            }
+			}
 		}
 		if (mPdfRenderer == null) {
 			Logcat.e(logLevel, "mPdfRendererがnullです.");
@@ -1269,6 +3270,8 @@ public class ImageManager extends InputStream implements Runnable {
 		// ファイルリストを作成
 		maxPage = mPdfRenderer.getPageCount();
 		mFileList = new FileListItem[maxPage];
+		int nowPercent = 0;
+		int oldPercent = 0;
 
 		for (int page = 0; page < maxPage; page++) {
 
@@ -1278,19 +3281,30 @@ public class ImageManager extends InputStream implements Runnable {
 			filelist.name = "Page" + (page+1);
 			filelist.orglen = 0; // ファイルリスト読込中
 			mFileList[page] = filelist;
-
+			// 使用されていないのでコメントアウトにした
+			/*
+			oldPercent = nowPercent;
+			// 割合を計算する
+			nowPercent = (int)(((float)page / (float)maxPage + 0.005) * 100);
+			// 100パーセントを超えた場合はリミッタを掛ける
+			nowPercent = nowPercent > 100 ? 100 : nowPercent;
 			// 読込通知
-			if ((page+1) % 10 == 0) {
+			if (oldPercent != nowPercent) {
 				if (!mRunningFlag) {
 					mFileList = new FileListItem[0];
 					return;
 				}
 				Message message = new Message();
-				message.what = DEF.HMSG_PROGRESS;
-				message.arg1 = (page+1);
+				message.what = DEF.HMSG_PROGRESS_IMAGE;
+				message.arg1 = nowPercent;
 				message.arg2 = 0;
+				Bundle bundle = new Bundle();
+				bundle.putLong("arg3", page);
+				bundle.putLong("arg4", maxPage);
+				message.setData(bundle);
 				mHandler.sendMessage(message);
 			}
+			*/
 		}
 		Logcat.d(logLevel, "終了します.");
 	}
@@ -1324,6 +3338,9 @@ public class ImageManager extends InputStream implements Runnable {
 		return mFileType;
 	}
 
+	public int getExttype(int index) {
+		return mFileList[index].exttype;
+	}
 	// 最大ファイルサイズ(圧縮時)を返す
 	public int getMaxCmpLength() {
 		return mMaxCmpLength;
@@ -1342,11 +3359,17 @@ public class ImageManager extends InputStream implements Runnable {
 	// 読み込み処理中断
 	public void setBreakTrigger() {
 		mRunningFlag = false;
+		mIsCancelled.set(true);
 	}
 
 	// 読み込み処理中断
 	public void unsetBreakTrigger() {
 		mRunningFlag = true;
+	}
+
+	// 読み込み処理が実行中かどうかを返す(イメージビューア終了のダイアログでチェックさせる目的のために入れた)
+	public boolean getRunningFlag() {
+		return mRunningFlag;
 	}
 
 	// ファイル数を返す
@@ -1390,6 +3413,24 @@ public class ImageManager extends InputStream implements Runnable {
 		else if (mHostType == DEF.ACCESS_TYPE_SAF || mHostType == DEF.ACCESS_TYPE_PICKER) {
 			strPath = FileAccess.filename(mActivity, strPath);
 		}
+		else if (mHostType == DEF.ACCESS_TYPE_WEBDAV) {
+			int idx = strPath.indexOf("@");
+			if (idx >= 0) {
+				strPath = "http://" + strPath.substring(idx + 1);
+			}
+		}
+		else if (mHostType == DEF.ACCESS_TYPE_FTP || mHostType == DEF.ACCESS_TYPE_FTPS) {
+			int idx = strPath.indexOf("@");
+			if (idx >= 0) {
+				strPath = "ftp://" + strPath.substring(idx + 1);
+			}
+		}
+		else if (mHostType == DEF.ACCESS_TYPE_SFTP) {
+			int idx = strPath.indexOf("@");
+			if (idx >= 0) {
+				strPath = "sftp://" + strPath.substring(idx + 1);
+			}
+		}
 
 		String pageStr;
 		pageStr = (page + 1) + " / " + mFileList.length + "\n" + strPath + "\n" + mFileList[page].name;
@@ -1412,6 +3453,17 @@ public class ImageManager extends InputStream implements Runnable {
 		mCacheBreak = true;
 		CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 1);
 		ccmCancelRun();
+		synchronized (mLock) {
+			CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 1);
+		}
+		// キャンセルを送出した後に確実に実行させるため100ミリ秒の時間待ちを入れてみた
+		new Thread(() -> {
+			try {
+				Thread.sleep(100);
+			} catch (InterruptedException e) {
+				e.printStackTrace();
+			}
+		}).start();
 		synchronized (mLock) {
 			if (!mCloseFlag) {
 				CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 0);
@@ -1446,6 +3498,17 @@ public class ImageManager extends InputStream implements Runnable {
 		CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 1);
 		ccmCancelRun();
 		synchronized (mLock) {
+			CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 1);
+		}
+		// キャンセルを送出した後に確実に実行させるため100ミリ秒の時間待ちを入れてみた
+		new Thread(() -> {
+			try {
+				Thread.sleep(100);
+			} catch (InterruptedException e) {
+				e.printStackTrace();
+			}
+		}).start();
+		synchronized (mLock) {
 			if (!mCloseFlag) {
 				CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 0);
 				CallImgLibrary.ImageScaleFree(mActivity, mHandler, mCacheIndex, -1, -1);
@@ -1463,6 +3526,43 @@ public class ImageManager extends InputStream implements Runnable {
 		}
 	}
 
+	// キャッシュ登録ループを即座に止める要求を出す
+	public void stopCacheRegistrationNow() {
+		mCacheForceStop = true;
+		mCacheBreak = true;
+		mCacheSleep = false;
+
+		synchronized (mStateLock) {
+			mRunningFlag = false;
+			mStateLock.notifyAll();
+		}
+		// ComiColorMate: 裏の着色と待ちも止める（interrupt では推論は止まらない）
+		ccmCancelRun();
+		ccmWake();
+
+		Thread t = mCacheThread;
+		if (t != null && t != Thread.currentThread()) {
+			t.interrupt();
+		}
+	}
+	// 短い上限時間だけ終了を待つ
+	public void awaitCacheThreadStop(long timeoutMs) {
+		Thread t = mCacheThread;
+		if (t == null || t == Thread.currentThread() || !t.isAlive()) {
+			return;
+		}
+		try {
+			t.join(Math.max(1L, timeoutMs));
+		}
+		catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+	}
+	// 強制停止すべきかどうかの共通判定
+	private boolean isCacheForceStopped() {
+		return mCacheForceStop || !mRunningFlag || mCloseFlag || Thread.currentThread().isInterrupted();
+	}
+
 	public void run() {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します.");
@@ -1476,11 +3576,15 @@ public class ImageManager extends InputStream implements Runnable {
 		boolean fMemCacheExec = false;
 		int prevReadPage = -1;
 		int sleepTimer;
+		boolean mInitCacheFlag = false;
+		int mDiffPage = 0;
 
 		sleepTimer = 1000;
+		// ページキャッシュ開始の閾値
+		double mThreshold = (10 - mMemCacheThreshold) * 0.1;
 
 		// キャッシュ読込
-		while (mRunningFlag && !isError) {
+		while (!isCacheForceStopped() && !isError) {
 
 			// 処理中断フラグ
 			boolean fContinue = false;
@@ -1500,8 +3604,13 @@ public class ImageManager extends InputStream implements Runnable {
 			}
 			sleepTimer = 50;
 
+			if (isCacheForceStopped()) {
+				break;
+			}
+
 			boolean fMemCacheWrite = false;
 			int page = -1;
+			mCacheSleepOn = false;
 			if (mCacheBreak || mCacheSleep) {
 				mCacheBreak = false;
 				if (mMemPriority != null && mMemPriority.length > 0) {
@@ -1509,34 +3618,32 @@ public class ImageManager extends InputStream implements Runnable {
 					prevReadPage = -1;
 				}
 
-				// ComiColorMate v0.4.1: めくりの拡大縮小が済んだら（ccmWake）300ミリ秒待たずに続ける
-				if (ccmSleep(300, true) && !mCacheBreak && !mCacheSleep) {
+				boolean ccmWoke = ccmSleep(300, true);
+				if (isCacheForceStopped()) {
+					break;
+				}
+				if (mCacheSleep) {
+					mCacheSleepOn = true;
+				} else if (ccmWoke && !mCacheBreak) {
+					// ComiColorMate v0.4.1: めくりの拡大縮小が済んだら（ccmWake）300ミリ秒待たずに続ける
 					sleepTimer = 0;
 				}
 				continue;
 			}
 
 			synchronized (mLock) {
-				if (mCloseFlag) {
+				if (isCacheForceStopped()) {
 					break;
 				}
 				// ComiColorMate: 表示中（と次）のページを先に着色する。1回に1ページだけ
 				if (ccmColorizeStep(true)) {
 					continue;
 				}
-				if (fMemCacheExec) {
+				if (fMemCacheExec && mMemPriority != null && mFileList != null) {
 					int iPrio;
 					for (iPrio = 1; iPrio < mMemPriority.length && page == -1; iPrio++) {
-						if (mCloseFlag) {
-							break;
-						}
-						if (mCacheBreak) {
+						if (isCacheForceStopped() || mCacheBreak) {
 							// キャッシュ処理中断
-							break;
-						}
-
-						if (!fMemCacheExec) {
-							// メモリキャッシュ不可ならそれ以上しない
 							break;
 						}
 
@@ -1545,34 +3652,71 @@ public class ImageManager extends InputStream implements Runnable {
 						int chkPage2 = mMemPriority[iPrio] + mCurrentPage + (mMemPriority[iPrio] >= 0 ? 1 : -1);
 
 						if (0 <= chkPage2 && chkPage2 < mFileList.length && mFileList[chkPage2].width <= 0) {
-							if (SizeCheckImage(chkPage2) < 0) {
-								Logcat.e(logLevel, "SizeCheckImage(chkPage2) < 0, chkPage2=" + chkPage2);
+							// PDFファイルのスキャンに失敗すると落ちる可能性があるためtry～catchで囲む
+							try {
+								if (SizeCheckImage(chkPage2) < 0) {
+									Logcat.e(logLevel, "SizeCheckImage(chkPage2) < 0, chkPage2=" + chkPage2);
+									break;
+								}
+							}
+							catch(Exception e) {
+								// キャッシュ処理中断
 								break;
 							}
+						}
+						if (isCacheForceStopped() || mCacheBreak) {
+							break;
 						}
 
 						if (0 <= chkPage && chkPage < mFileList.length) {
 							if (mFileList[chkPage].width <= 0) {
-								if (SizeCheckImage(chkPage) < 0) {
-									Logcat.e(logLevel, "SizeCheckImage(chkPage) < 0, chkPage=" + chkPage);
+								// PDFファイルのスキャンに失敗すると落ちる可能性があるためtry～catchで囲む
+								try {
+									if (SizeCheckImage(chkPage) < 0) {
+										Logcat.e(logLevel, "SizeCheckImage(chkPage) < 0, chkPage=" + chkPage);
+										break;
+									}
+								}
+								catch(Exception e) {
+									// キャッシュ処理中断
 									break;
 								}
+							}
+							if (isCacheForceStopped() || mCacheBreak) {
+								break;
 							}
 
 							// 範囲内の時だけチェック
 							if (!mMemCacheFlag[chkPage].fSource) {
-								if (prevReadPage != chkPage && memWriteLock(chkPage, 0, false)) {
+								// ページキャッシュ開始のしきい値
+								int mDiffPageMax = (int)(mDiffPage * mThreshold);
+								// ページの差分
+								int mDiffPageAbs = Math.abs(chkPage - mCurrentPage);
+								boolean mSkipFreeMemory = false;
+								if ((mInitCacheFlag == true) && ((mDiffPageMax <= mDiffPageAbs - 1) || (mDiffPageMax <= mDiffPageAbs + 1)) && (mMemCacheThreshold != 0)) {
+									// ページキャッシュ開始のしきい値に達しない場合はキャッシュの開放をスキップさせる
+									mSkipFreeMemory = true;
+								}
+								if (prevReadPage != chkPage && memWriteLock(chkPage, 0, false, mSkipFreeMemory)) {
 									// メモリキャッシュ確保OK
 									// Logcat.d(logLevel, "current" + mCurrentPage + ", chkPage" + chkPage + ", prevPage=" + prevReadPage);
 									page = chkPage;
 									prevReadPage = chkPage;
 									fMemCacheWrite = true;
 									fContinue = false;
+									// ページの差分を計算させるため初回時に戻す
+									mInitCacheFlag = false;
 								}
 								else {
 									// メモリがなくなったら終了
 									// Logcat.d(logLevel, "chkPage" + chkPage + ", prevReadPage=" + prevReadPage);
 									fMemCacheExec = false;
+									if (mInitCacheFlag == false && mMemCacheThreshold != 0) {
+										// 初回時のみ
+										mInitCacheFlag = true;
+										// ページの差分を計算(これが最大のページ格納サイズになる)
+										mDiffPage = Math.abs(chkPage - mCurrentPage);
+									}
 								}
 								// ロックしてみたら結果によらずこれ以上探さない
 								break;
@@ -1657,6 +3801,10 @@ public class ImageManager extends InputStream implements Runnable {
 													// スケール失敗
 													fMemCacheExec = false;
 												}
+												if (isCacheForceStopped()) {
+													fMemCacheExec = false;
+													break;
+												}
 											}
 										}
 										else if (page1 != -1 && page2 != -1) {
@@ -1674,6 +3822,10 @@ public class ImageManager extends InputStream implements Runnable {
 													// スケール失敗
 													fMemCacheExec = false;
 												}
+												if (isCacheForceStopped()) {
+													fMemCacheExec = false;
+													break;
+												}
 											}
 										}
 									}
@@ -1687,6 +3839,10 @@ public class ImageManager extends InputStream implements Runnable {
 													// スケール失敗
 													fMemCacheExec = false;
 												}
+												if (isCacheForceStopped()) {
+													fMemCacheExec = false;
+													break;
+												}
 												// スケールしたら結果によらずこれ以上探さない
 												fContinue = true;
 											}
@@ -1698,6 +3854,10 @@ public class ImageManager extends InputStream implements Runnable {
 													if (!ImageScaling(chkPage, -1, ImageData.HALF_RIGHT, ImageData.HALF_NONE, null, null)) {
 														// スケール失敗
 														fMemCacheExec = false;
+													}
+													if (isCacheForceStopped()) {
+														fMemCacheExec = false;
+														break;
 													}
 													// スケールしたら結果によらずこれ以上探さない
 													fContinue = true;
@@ -1714,6 +3874,10 @@ public class ImageManager extends InputStream implements Runnable {
 												if (!ImageScaling(chkPage, -1, ImageData.HALF_NONE, ImageData.HALF_NONE, null, null)) {
 													// スケール失敗
 													fMemCacheExec = false;
+												}
+												if (isCacheForceStopped()) {
+													fMemCacheExec = false;
+													break;
 												}
 												// スケールしたら結果によらずこれ以上探さない
 												fContinue = true;
@@ -1736,9 +3900,8 @@ public class ImageManager extends InputStream implements Runnable {
 					}
 //					Logcat.d(logLevel, "----  End  ----");
 				}
-				if (fContinue) {
-					// スケール作成した
-					continue;
+				if (isCacheForceStopped()) {
+					break;
 				}
 				// ComiColorMate: 先読み済みのページを着色する（読み込むページが無いとき）
 				if (page == -1 && !mCacheBreak && ccmColorizeStep(false)) {
@@ -1749,8 +3912,8 @@ public class ImageManager extends InputStream implements Runnable {
 					continue;
 				}
 
-				if (mCacheBreak) {
-					// キャッシュ処理中断
+				if (fContinue || mCacheBreak) {
+					// スケール作成した
 					continue;
 				}
 
@@ -1764,10 +3927,7 @@ public class ImageManager extends InputStream implements Runnable {
 					page = -1;
 
 					for (range = 0; range < CACHE_RANGE; range++) {
-						if (mCloseFlag) {
-							break;
-						}
-						if (mCacheBreak) {
+						if (isCacheForceStopped() || mCacheBreak) {
 							// キャッシュ処理中断
 							break;
 						}
@@ -1817,6 +3977,9 @@ public class ImageManager extends InputStream implements Runnable {
 							}
 						}
 					}
+					if (isCacheForceStopped()) {
+						break;
+					}
 					if (mCacheBreak) {
 						// キャッシュ処理中断
 						continue;
@@ -1828,7 +3991,7 @@ public class ImageManager extends InputStream implements Runnable {
 					}
 				}
 				if (page != -1) {
-					if (!mRunningFlag) {
+					if (isCacheForceStopped()) {
 						// closeされた場合
 						break;
 					}
@@ -1871,18 +4034,20 @@ public class ImageManager extends InputStream implements Runnable {
 							}
 						}
 
-						try {
-							ImageData id = LoadImage(page, false);
-							if (id == null) {
-								// 読み込み失敗ならメモリキャッシュを継続しない
-								fMemCacheExec = false;
+						if (!isCacheForceStopped()) {
+							try {
+								ImageData id = LoadImage(page, false);
+								if (id == null) {
+									// 読み込み失敗ならメモリキャッシュを継続しない
+									fMemCacheExec = false;
+								}
 							}
-						}
-						catch (IOException e) {
-							Logcat.e(logLevel, "run: LoadImageに失敗しました.", e);
-						}
+							catch (IOException e) {
+								Logcat.e(logLevel, "run: LoadImageに失敗しました.", e);
+							}
 //							mThreadLoading = true;
 //							Logcat.d(logLevel, "---- Start ----");n
+						}
 
 					}
 					else {
@@ -1918,17 +4083,8 @@ public class ImageManager extends InputStream implements Runnable {
 						}
 
 						//
-						while (mRunningFlag) {
+						while (!isCacheForceStopped()) {
 							if (mCloseFlag) {
-								break;
-							}
-							// Logcat.d(logLevel, "---- Start ----");
-							if (!mRunningFlag) {
-								// closeされた場合
-								break;
-							}
-							if (mCacheBreak) {
-								// メインスレッドでビットマップの読込処理が入った
 								break;
 							}
 							try {
@@ -1964,10 +4120,23 @@ public class ImageManager extends InputStream implements Runnable {
 				}
 			}
 		}
+		// ComiColorMate: ページを写しただけで止まった着色を閉じる（End を呼ばないとネイティブの枠が空かない）
+		if (mCcmJob != null) {
+			mCcmJob = null;
+			synchronized (mLock) {
+				CallImgLibrary.ImageColorizeEnd(mCacheIndex, 0);
+			}
+		}
 		mTerminate = true;
 		Logcat.d(logLevel, "終了します.");
 	}
 
+	public boolean checkTerminate() {
+		return mTerminate;
+	}
+	public boolean checkCacheSleep() {
+		return mCacheSleep;
+	}
 	private void sendMessage(Handler handler, int what, int arg1, int arg2, Object obj) {
 //		Logcat.d(logLevel, "arg=" + arg1 + ", " + arg2);
 		Message message = new Message();
@@ -2034,7 +4203,7 @@ public class ImageManager extends InputStream implements Runnable {
 	// ビットマップ読み込み開始
 	public ImageData getImageData(int page) {
 		// パラメタチェック
-		if (mFileList != null && page < 0 && mFileList.length <= page) {
+		if (mFileList == null || page < 0 || mFileList.length <= page) {
 			return null;
 		}
 
@@ -2058,26 +4227,171 @@ public class ImageManager extends InputStream implements Runnable {
 		return id;
 	}
 
+	public boolean checkAnimeFile(int page) {
+		boolean enable = false;
+
+		if (mAnimationEnable) {
+			if (checkAnimeEnable(page)) {
+				enable = true;
+			}
+		}
+		return enable;
+	}
+
+	// アニメーション可能かどうかをチェック
+	public boolean checkAnimeEnable(int page) {
+		boolean enable = false;
+		if (FileData.getExtType(mActivity, mFileList[page].name) != FileData.EXTTYPE_AVIF && FileData.getExtType(mActivity, mFileList[page].name) != FileData.EXTTYPE_JXL) {
+			try {
+				File file = null;
+				mAnimefile = null;
+				short type = FileData.getType(mActivity, mFilePath);
+				if (type == FileData.FILETYPE_ARC) {
+					// 圧縮ファイルはすべてここを通る
+					File animFile = new File(mCacheDir, "anim_source." + page);
+					if (animFile.exists()) {
+						file = animFile;
+					}
+				}
+				else if (FileData.getExtType(mActivity, mFileList[page].name) != FileData.EXTTYPE_WEBP && FileData.getExtType(mActivity, mFileList[page].name) != FileData.EXTTYPE_GIF) {
+					return enable;
+				}
+				else {
+					String filepath = DEF.relativePath(mActivity, mFilePath, mFileList[page].name);
+					if (filepath != null && (filepath.startsWith("smb:/") || filepath.startsWith("smb://"))) {
+						// SMBの場合は特別に処理
+						File safeCacheDir = mActivity.getCacheDir();
+						mTimestamp = (int)FileAccess.date(mActivity, filepath, mUser, mPass);
+						File tempFile = new File(safeCacheDir, "smb_temp_anime" + mTimestamp + mFileList[page].name);
+						if (tempFile.exists()) {
+							// ファイルが存在すれば読み込み動作はスキップ
+							file = tempFile;
+						}
+						else{
+							// SMBの場合は読み込み動作(プログレスバーを表示)
+							file = loadSmbfile(filepath, tempFile, true);
+						}
+					}
+					else {
+						file = new File(filepath);
+					}
+				}
+				// デコーダーへファイルを送る
+				ImageDecoder.Source source = ImageDecoder.createSource(file);
+				// デコード結果を得る
+				Drawable drawable = ImageDecoder.decodeDrawable(source);
+				if (drawable instanceof AnimatedImageDrawable) {
+					// 可能だった場合
+					enable = true;
+					mAnimefile = file;
+				}
+			}
+				catch (Exception e) {
+			}
+		}
+		return enable;
+	}
+
+	// SMBの場合は読み込み動作を行いローカルファイルへ書き出す
+	private File loadSmbfile(String filepath, File tempFile, boolean message)
+	{
+		File file = null;
+		try {
+			if (message) {
+				mMessageMode = DEF.MESSAGE_IMAGE_START;
+				sendProgress(0, 0, 0, 0);
+			}
+			// ファイルサイズを取得するためにlength()を呼ぶ
+			long fileSize = SmbFileAccess.length(filepath, mUser, mPass);
+			long readsize = 0;
+			try (InputStream in = SmbFileAccess.getInputStream(filepath, mUser, mPass);
+                 OutputStream out = new FileOutputStream(tempFile)) {
+				
+				// 16KBのバッファ
+				byte[] buffer = new byte[16384];
+				boolean stop = false;
+				int bytesRead;
+				
+				// データを読み込みながらローカルファイルへ書き出す
+				while ((bytesRead = in.read(buffer)) != -1) {
+					// スレッド中断チェック(ゾンビプロセス防止)
+					if (Thread.currentThread().isInterrupted() || !mRunningFlag) {
+						stop = true;
+						break;
+					}
+					out.write(buffer, 0, bytesRead);
+					if (message) {
+						readsize += bytesRead;
+						int nowpercent = (int) ((float) readsize * 100 / (float) fileSize);
+						sendProgress(0, nowpercent, readsize, fileSize);
+					}
+				}
+				// 残りのデータを確実に書き出す
+				out.flush();
+				// 書き込みを確定させる
+				if (out instanceof FileOutputStream) {
+					((FileOutputStream) out).getFD().sync();
+				}
+				if (stop) {
+					// 強制的に終了した場合は削除
+					try {
+						if (tempFile.exists()) {
+							tempFile.delete();
+						}
+					}
+					catch (Exception ignored) {
+					}
+				} else {
+					file = tempFile;
+				}
+			}
+			if (message) {
+				mMessageMode = DEF.MESSAGE_IMAGE_END;
+				sendProgress(0, 0, 0, 0);
+			}
+		}
+		catch (Exception e) {
+			file = null;
+		}
+		return file;
+	}
+
+	public void loadAnime(int page) {
+		if (FileData.getExtType(mActivity, mFileList[page].name) != FileData.EXTTYPE_AVIF && FileData.getExtType(mActivity, mFileList[page].name) != FileData.EXTTYPE_JXL) {
+			// アニメーションを表示
+			if (mAnimeList != null && mAnimeList[page].getFile() != null) {
+				// スキャン済みのファイルがあれば
+				ImageActivity.PutAnimation(mAnimeList[page].getFile());
+			}
+			else if (mAnimefile != null) {
+				// 通常ファイル
+				ImageActivity.PutAnimation(mAnimefile);
+			}
+		}
+	}
+
 	// ビットマップ読み込み開始
 	public ImageData loadBitmap(int page, boolean notice) throws IOException {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
-		if (mColoring != 0) {
+		if (mCcmPass != 0) {
 			CallCcmLibrary.log(CallCcmLibrary.LOG_DEBUG, "ページ読み込み page=" + page);
 		}
 		// パラメタチェック
-		if (mFileList != null && page < 0 && mFileList.length <= page) {
+		if (mFileList == null || page < 0 || mFileList.length <= page) {
 			return null;
 		}
 
 		ImageData id = null;
 		mCacheBreak = true;
-		CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 1);
 		// ComiColorMate v0.4.1: 裏で別のページを着色中なら止めて、めくった先を先に塗る
 		ccmPreemptFor(page);
 		synchronized (mLock) {
+//			CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 1);
+//		}
+//		synchronized (mLock) {
 			if (!mCloseFlag) {
 				mCacheBreak = false;
-				CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 0);
+//				CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 0);
 				mThreadLoading = false;
 				if (mMemCacheFlag[page].fSource) {
 					// メモリキャッシュあり
@@ -2256,6 +4570,9 @@ public class ImageManager extends InputStream implements Runnable {
 				message.obj = e.getLocalizedMessage();
 				mHandler.sendMessage(message);
 			}
+			// 壊れたデータを返すと誤動作するので0を返すようにした
+			return 0;
+			/*
 			// 終了時は壊れたデータを返してやろう
 			try {
 				Arrays.fill(buf, off, len - off, (byte) 0);
@@ -2265,6 +4582,7 @@ public class ImageManager extends InputStream implements Runnable {
 			}
 			return len - off;
 			//throw new IOException(e.getLocalizedMessage());
+			*/
 		}
 
 		if (ret > 0) {
@@ -2274,8 +4592,15 @@ public class ImageManager extends InputStream implements Runnable {
 		// ちょっとだけ更新頻度を増やしてみる
 		if (!mThreadLoading && nowTime - mStartTime > (mMsgCount + 1) * 500) {
 			mMsgCount++;
-			int prog = (int) ((long) mReadSize * 100 / mDataSize);
-			int rate = (int) ((long) mReadSize * 10 / (nowTime - mStartTime));
+			int prog = 0;
+			if (mDataSize > 0) {
+				prog = (int) Math.min(100L, Math.max(0L, (long) mReadSize * 100L / mDataSize));
+			}
+			long elapsedMs = nowTime - mStartTime;
+			int rate = 0;
+			if (elapsedMs > 0) {
+				rate = (int) ((long) mReadSize * 10L / elapsedMs);
+			}
 			sendHandler(DEF.HMSG_LOADING, prog << 24 | 0x0100 | mFromType, rate, null);
 		}
 		Logcat.d(logLevel, MessageFormat.format("終了します. ret={0}", new Object[]{ret}));
@@ -2578,7 +4903,7 @@ public class ImageManager extends InputStream implements Runnable {
 		if (ret <= 0) {
 			return -1;
 		}
-		if (mCmpPos == 0 && mFileType == FILETYPE_ZIP) {
+		if (mCmpPos == 0 && mFileType == FILETYPE_ZIP && mSkipSevenZip) {
 			// SHIFT-JISで読込み
 			if (ret >= OFFSET_LCL_FNAME_LEN + 2) {
 				int lenFName = getShort(buf, OFFSET_LCL_FNAME_LEN);
@@ -2631,14 +4956,114 @@ public class ImageManager extends InputStream implements Runnable {
 		}
 	}
 
-	public void cmpClose() throws IOException {
+	private void requestStop() {
+		mCloseFlag = true;
+		mRunningFlag = false;
+		mCacheBreak = true;
+	}
+
+	private boolean isStopRequested() {
+		return mCloseFlag || !mRunningFlag || Thread.currentThread().isInterrupted();
+	}
+
+	public synchronized void cmpClose() throws IOException {
+		requestStop();
 		if (mWorkStream != null) {
-			mWorkStream.close();
-			mWorkStream = null;
+			try {
+				mWorkStream.close();
+			}
+			catch (IOException e) {
+			}
+			finally {
+				mWorkStream = null;
+			}
+		}
+		if (mRarStream != null) {
+			try {
+				mRarStream.close();
+			}
+			catch (Exception e) {
+			}
+			finally {
+				mRarStream = null;
+			}
 		}
 		if (mFileType == FILETYPE_RAR) {
 			// RARの領域解放
+			try {
+				CallJniLibrary.rarClose();
+			}
+			catch (Exception ignored) {}
+		}
+		if (archive != null) {
+			// ネイティブ側の7-Zip-JBindingのアーカイブハンドルを解放する
+			// (archive.close()はここで渡したIInStreamまでは閉じないため、下記で別途閉じる)
+			try {
+				archive.close();
+			}
+			catch (Exception e) {
+			}
+			finally {
+				archive = null;
+			}
+		}
+		if (mArchiveInStream != null) {
+			// SMB/ローカル/SAF経由で開いたままになっているアーカイブ本体のストリームを閉じる.
+			// これを閉じないとSMB側ではファイルがオープンされたままになり、削除等ができなくなる.
+			try {
+				mArchiveInStream.close();
+			}
+			catch (IOException e) {
+			}
+			finally {
+				mArchiveInStream = null;
+			}
+		}
+		if (archive != null) {
+			// ネイティブ側の7-Zip-JBindingのアーカイブハンドルを解放する
+			// (archive.close()はここで渡したIInStreamまでは閉じないため、下記で別途閉じる)
+			try {
+				archive.close();
+			}
+			catch (Exception e) {
+				// なにもしない
+			}
+			archive = null;
+		}
+		if (mArchiveInStream != null) {
+			// SMB/ローカル/SAF経由で開いたままになっているアーカイブ本体のストリームを閉じる.
+			// これを閉じないとSMB側ではファイルがオープンされたままになり、削除等ができなくなる.
+			try {
+				mArchiveInStream.close();
+			}
+			catch (IOException e) {
+				// なにもしない
+			}
+			mArchiveInStream = null;
+		}
+		// PdfRenderer を閉じる
+		if (mPdfRenderer != null) {
+			try {
+				mPdfRenderer.close();
+			}
+			catch (Exception e) {
+			}
+			finally {
+				mPdfRenderer = null;
+			}
+		}
+		// JNI 側の終了処理(RAR / 画像キャッシュライブラリ)
+		try {
 			CallJniLibrary.rarClose();
+		}
+		catch (Exception e) {
+		}
+		if (mCacheIndex >= 0) {
+			try {
+				CallImgLibrary.ImageTerminate(mActivity, mHandler, mCacheIndex);
+			}
+			catch (Exception e) {
+			}
 		}
 	}
 
@@ -2648,6 +5073,11 @@ public class ImageManager extends InputStream implements Runnable {
 
 	private int mDirIndex;
 	private int mDirOrgPos;
+	private String mBaseUri = null;
+
+	public static void setBlank() {
+ 		mBlank = true;
+	}
 
 	public void dirListFiles(String uri, String user, String pass) throws IOException {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
@@ -2655,7 +5085,31 @@ public class ImageManager extends InputStream implements Runnable {
 		mDirIndex = 0;
 		mDirOrgPos = 0;
 		try {
-			mFiles = FileAccess.listFiles(mActivity, uri, user, pass, mHandler);
+			if (mDownload) {
+				List<File> processedFiles = FileSelectActivity.getfinalFiles();
+				if (processedFiles != null) {
+					// ダミーのリストを作成
+					mFiles = new ArrayList<>();
+					if (processedFiles != null) {
+						for (File f : processedFiles) {
+							FileData fd = new FileData();
+							fd.setName(mActivity, f.getName());
+							 // 未ダウンロードの場合は0
+							fd.setSize(f.exists() ? f.length() : 0);
+							mFiles.add(fd);
+						}
+					}
+					mDirIndex = 0;
+					mDirOrgPos = 0;
+				}
+				else {
+					mFiles = FileAccess.listFiles(mActivity, uri, user, pass, mHandler);
+				}
+			}
+			else {
+				mFiles = FileAccess.listFiles(mActivity, uri, user, pass, mHandler);
+			}
+			mBaseUri = uri;
 		}
 		catch (FileAccessException e) {
 			throw new IOException(TAG + ": dirListFiles: " + e.getLocalizedMessage());
@@ -2690,18 +5144,41 @@ public class ImageManager extends InputStream implements Runnable {
 				short type = FileData.getType(mActivity, name);
 				short exttype = FileData.getExtType(mActivity, name);
 				boolean use = true;
-				if (type == FileData.FILETYPE_TXT && mOpenMode != OPENMODE_LIST && mOpenMode != OPENMODE_TEXTVIEW) {
+				if (type == FileData.FILETYPE_TXT && mOpenMode != OPENMODE_TEXTVIEW) {
 					use = false;
 				}
 				else if (type == FileData.FILETYPE_EPUB_SUB && mOpenMode != OPENMODE_TEXTVIEW) {
 					use = false;
 				}
-				else if (type == FileData.FILETYPE_ARC || type == FileData.FILETYPE_EPUB || type == FileData.FILETYPE_PDF || type == FileData.FILETYPE_NONE) {
+				else if (type == FileData.FILETYPE_ARC || type == FileData.FILETYPE_EPUB || type == FileData.FILETYPE_PDF || type == FileData.FILETYPE_WEB || type == FileData.FILETYPE_NONE) {
 					use = false;
 				}
 
 				if (use) {
 					Logcat.d(logLevel, "mDirIndex=" + mDirIndex + ", name=" + name);
+					if (mBlank) {
+						// 画像の縦と横のサイズを得る
+						// 念のためtry～catchで囲む
+						try {
+							File localFile = new File(mBaseUri, name);
+							if (mDownload && (!localFile.exists() || localFile.length() == 0)) {
+								// Web等の未キャッシュファイルはサイズチェックを行わずに通過
+							}
+							else {
+								BitmapFactory.Options option = new BitmapFactory.Options();
+								option.inJustDecodeBounds = true;
+								// ヘッダー情報のみ取得
+								BitmapFactory.decodeFile(localFile.getAbsolutePath(), option);
+								int width = option.outWidth;
+								int height = option.outHeight;
+								Logcat.d(logLevel, "mDirIndex=" + mDirIndex + ", name=" + name + ", width=" + width + ", height=" + height);
+								// サイズが小さい場合はスキップさせる
+								if (width <= 1 || height <= 1) continue;
+							}
+						}
+						catch (Exception e) {
+						}
+					}
 					FileListItem file = new FileListItem();
 					file.name = name;
 					file.type = type;
@@ -2719,7 +5196,44 @@ public class ImageManager extends InputStream implements Runnable {
 	}
 
 	public void dirSetPage(String imagefile) throws IOException {
-		mWorkStream = new WorkStream(mActivity, imagefile, mUser, mPass, mHandler);
+		if (imagefile == null || imagefile.isEmpty()) return;
+		if (mDownload) {
+			File targetFile = new File(imagefile);
+			// ファイルが存在しない(または未ダウンロードのWebキャッシュパスである)場合
+			if (!targetFile.exists() || targetFile.length() == 0) {
+				// バックグラウンドスレッド等でダウンロードを実行してからWorkStreamに渡す
+				// loader はクラスのフィールド等で保持している HybridImageLoader のインスタンス
+				File downloadedFile = FileSelectActivity.loader.getOrDownloadImage(targetFile);
+				if (downloadedFile != null && downloadedFile.exists()) {
+					// ダウンロード完了後にWorkStreamを初期化
+					try {
+						mWorkStream = new WorkStream(mActivity, downloadedFile.getAbsolutePath(), mUser, mPass, mHandler);
+					}
+					catch (IOException e) {
+						e.printStackTrace();
+					}
+				}
+				else {
+					// ダウンロード失敗
+					// 404エラーの画像を生成
+					downloadedFile = FileSelectActivity.loader.saveErrorImageFile(mActivity, 400, 300, 404, "Not Found");
+					// WorkStreamを初期化
+					try {
+						mWorkStream = new WorkStream(mActivity, downloadedFile.getAbsolutePath(), mUser, mPass, mHandler);
+					}
+					catch (IOException e) {
+						e.printStackTrace();
+					}
+				}
+			}
+			else {
+				// すでにローカルにある、またはキャッシュ済みの場合
+				mWorkStream = new WorkStream(mActivity, imagefile, mUser, mPass, mHandler);
+			}
+		}
+		else {
+			mWorkStream = new WorkStream(mActivity, imagefile, mUser, mPass, mHandler);
+		}
 	}
 
 	public void dirEndPage() throws IOException {
@@ -2751,6 +5265,39 @@ public class ImageManager extends InputStream implements Runnable {
 			mWorkStream = null;
 		}
 	}
+	// リロード用のページの再読み込み
+	public void ReloadPage(int page) {
+		// バックグラウンド処理でリロード用のファイル削除を実行
+		new Thread(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					// バックグラウンドのキャッシュ処理を止める
+					mCacheSleep = true;
+					while (!mCacheSleepOn) {
+						Thread.sleep(50);
+					}
+					// リロード用のファイル名をセット
+					String mReloadfile = DEF.relativePath(mActivity, mFilePath, mFileList[page].name);
+					String packageName = mActivity.getPackageName();
+					if (mReloadfile.contains("/" + packageName + "/cache/") && mDownload) {
+						// キャッシュフォルダの場合はファイル削除を実行
+						try {
+							// ファイルを削除
+							File reload = new File(mReloadfile);
+							reload.delete();
+						}
+						catch (Exception e) {
+						}
+					}
+					// 画像のリロードのメッセージを送る
+					sendMessage(mHandler, DEF.HMSG_EVENT_RELOAD, -1, 0, null);
+				}
+				catch (Exception e) {
+				}
+			}
+		}).start();
+	}
 
 	/*************************** MemoryCache ***************************/
 	public static final byte MEMCACHE_NONE = 0;
@@ -2762,6 +5309,8 @@ public class ImageManager extends InputStream implements Runnable {
 	private int mMemSize = 0;
 	private int mMemPrevPages = 0;
 	private int mMemNextPages = 0;
+	private int mMemCacheThreshold = 0;
+	public int mMessageMode = 0;
 	private MemCacheFlag[] mMemCacheFlag;
 	private int[] mMemPriority;
 
@@ -2870,7 +5419,11 @@ public class ImageManager extends InputStream implements Runnable {
 	}
 
 	// キャッシュ書き込みするページを指定
-	public boolean memWriteLock(int page, int half, boolean sclMode) {
+	public boolean memWriteLock(int page, int half, boolean sclMode, boolean skipMode) {
+		if (skipMode) {
+			// ページキャッシュ開始しきい値が有効の場合は何もしない
+			return false;
+		}
 		if (!sclMode && mMemCacheFlag[page].fSource) {
 			// 元画像読み込みなのに未キャッシュじゃない場合
 			return false;
@@ -3063,6 +5616,14 @@ public class ImageManager extends InputStream implements Runnable {
 		return bm;
 	}
 
+	private boolean isValidPageIndex(int page) {
+		return mFileList != null && page >= 0 && page < mFileList.length;
+	}
+
+	private boolean isValidCacheIndex(int page) {
+		return isValidPageIndex(page) && mMemCacheFlag != null && page < mMemCacheFlag.length;
+	}
+
 	@SuppressLint("Range")
     private int SizeCheckImage(int page) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
@@ -3099,19 +5660,28 @@ public class ImageManager extends InputStream implements Runnable {
 					Logcat.d(logLevel, "PDFファイルです.");
 					//ページ番号を指定してPdfRenderer.Pageインスタンスを取得する。
 					PdfRenderer.Page pdfPage = mPdfRenderer.openPage(page);
-					if (mScrWidth == 0 || mScrHeight == 0) {
-						// サムネイル作成なので、元のサイズを返す
-						width = pdfPage.getWidth();
-						height = pdfPage.getHeight();
+					int pdfWidth = pdfPage.getWidth();
+					int pdfHeight = pdfPage.getHeight();
+					if (pdfWidth == 0 || pdfHeight == 0) {
+						width = 0;
+						height = 0;
+					} else if (mScrWidth == 0 || mScrHeight == 0) {
+						// サムネイル作成時、DPI倍率を考慮して小さくなりすぎないよう変換
+						float densityDpi = mActivity.getResources().getDisplayMetrics().densityDpi;
+						float scale = densityDpi / 72f;
+						width = (int)(pdfWidth * scale);
+						height = (int)(pdfHeight * scale);
 					} else {
 						// 取得したサイズのままだと画質が悪いため、大きなサイズに変換する
+						// アスペクト比を維持しつつfloatで精密に計算
 						int maxsize = Math.min(3000, Math.max(mScrWidth, mScrHeight));
-						if (pdfPage.getWidth() > pdfPage.getHeight()) {
+						float aspectRatio = (float) pdfWidth / pdfHeight;
+						if (pdfWidth > pdfHeight) {
 							width = maxsize;
-							height = maxsize * pdfPage.getHeight() / pdfPage.getWidth();
+							height = Math.round(maxsize / aspectRatio);
 						} else {
-							width = maxsize * pdfPage.getWidth() / pdfPage.getHeight();
 							height = maxsize;
+							width = Math.round(maxsize * aspectRatio);
 						}
 					}
 					Logcat.v(logLevel, "PDF: pdfPage.getWidth()=" + pdfPage.getWidth() + ", pdfPage.getHeight()=" + pdfPage.getHeight() + ", " + mFileList[page].name);
@@ -3119,7 +5689,7 @@ public class ImageManager extends InputStream implements Runnable {
 					//PdfRenderer.Pageを閉じる、この処理を忘れると次回読み込む時に例外が発生する。
 					pdfPage.close();
 				}
-				else if (mFileType == FILETYPE_ZIP) {
+				else if (mFileType == FILETYPE_ZIP && mSkipSevenZip) {
 					Logcat.v(logLevel, "ZIPファイルです.");
 					// メモリキャッシュ読込時のみZIP展開する
 					// ファイルキャッシュを作成するときはZIP展開不要
@@ -3128,11 +5698,39 @@ public class ImageManager extends InputStream implements Runnable {
 					mLoadingPage = page;
 					inputStream = new BufferedInputStream(zipStream);
 				}
-				else if (mFileType == FILETYPE_RAR) {
+				else if (mFileType == FILETYPE_RAR && mSkipSevenZip) {
 					Logcat.v(logLevel, "RARファイルです.");
 					// メモリキャッシュ読込時のみRAR展開する
 					// ファイルキャッシュを作成するときはRAR展開不要
 					inputStream = new RarInputStream(new BufferedInputStream(this, BIS_BUFFSIZE), page, mFileList[page]);
+				}
+				else if (IsArchive(mFileType)) {
+					Logcat.v(logLevel, "圧縮ファイルです. " + mFilePath + " " + mFileList[page].name);
+					int targetIndex = -1;
+					// ファイル名でインデックスを検索
+					for (int i = 0; i < numberOfItems; i++) {
+						if (mFileList[page].name.equals(mItems[i])) {
+							targetIndex = i;
+							break;
+						}
+					}
+					if (targetIndex == -1) {
+					}
+					else {
+						File cacheFile = new File(mCacheDir, mCacheName + targetIndex);
+						if (!cacheFile.exists() || cacheFile.length() == 0) {
+							LoadFileToCache(targetIndex);
+							if (!mRunningFlag) {
+								Message message = new Message();
+								message.what = DEF.HMSG_PROGRESS_CANCEL;
+								mHandler.sendMessage(message);
+								return -1;
+							}
+						}
+						// キャッシュファイルファイルから直接ストリームを作成
+						InputStream fileStream = new FileInputStream(cacheFile);
+	                    inputStream = new BufferedInputStream(fileStream);
+					}
 				}
 				else {
 					Logcat.d(logLevel, "イメージファイルです.");
@@ -3140,7 +5738,10 @@ public class ImageManager extends InputStream implements Runnable {
 				}
 				Logcat.v(logLevel, "inputStreamの準備が完了しました.");
 
-				inputStream.mark(mFileList[page].orglen + 1);
+				// PDFファイルの場合はヌルポインタになるので除外
+				if (mFileType != FileData.FILETYPE_PDF) {
+					inputStream.mark(mFileList[page].orglen + 1);
+				}
 
 				if (width <= 0 || height <= 0) {
 					if (FileData.getExtType(mActivity, mFileList[page].name) != FileData.EXTTYPE_AVIF && FileData.getExtType(mActivity, mFileList[page].name) != FileData.EXTTYPE_JXL) {
@@ -3208,13 +5809,18 @@ public class ImageManager extends InputStream implements Runnable {
 
 	private int SizeCheckImage(int page, InputStream inputStream, int[] imagesize) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
-		Logcat.d(logLevel, "開始します. page=" + page + ", " + mFileList[page].name);
 		int returnCode = 0;
 
-		if (page < -1 || mFileList.length <= page) {
+		if (!isValidPageIndex(page)) {
+			Logcat.w(logLevel, "Page is out of range. page=" + page);
 			// 範囲外
 			return -6;
 		}
+		if (imagesize == null || imagesize.length < 2) {
+			Logcat.e(logLevel, "imagesize is invalid.");
+			return -1;
+		}
+		Logcat.d(logLevel, "開始します. page=" + page + ", " + mFileList[page].name);
 		if (mFileList[page].width > 0) {
 			return -7;
 		}
@@ -3300,14 +5906,13 @@ public class ImageManager extends InputStream implements Runnable {
 
 	public Bitmap GetBitmapNative(InputStream inputStream, int page, int scale, Bitmap bm) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
-
-		Logcat.d(logLevel, "開始します. page=" + page + ", scale=" + scale + ", " + mFileList[page].name);
-
-		if (page < 0 || mFileList.length <= page) {
+		if (!isValidPageIndex(page)) {
 			// 範囲外
-			Logcat.e(logLevel, "Page is out of range. " + mFileList[page].name);
+			Logcat.e(logLevel, "Page is out of range. page=" + page);
 			return null;
 		}
+		Logcat.d(logLevel, "開始します. page=" + page + ", scale=" + scale + ", " + mFileList[page].name);
+
 		if (mFileList[page].width <= 0 || mFileList[page].height <= 0) {
 			Logcat.e(logLevel, "Image size is invalid. width=" + mFileList[page].width + ", height=" + mFileList[page].height + ", " + mFileList[page].name);
 			return null;
@@ -3381,7 +5986,14 @@ public class ImageManager extends InputStream implements Runnable {
 			Logcat.e(logLevel, "bufferd size is short. total=" + total + ", orglen=" + orglen);
 			return null;
 		} else {
+			if (width <= 0 || height <= 0) {
+				Logcat.e(logLevel, "Invalid bitmap dimensions: " + width + "x" + height);
+				return null;
+			}
 			bm = Bitmap.createBitmap(width, height, Config.RGB_565);
+			if (bm == null) {
+				return null;
+			}
 			try {
 				Logcat.d(logLevel, "CallImgLibrary.ImageGetBitmap start. exttype=" + exttype + ", scale=" + scale);
 				ret = CallImgLibrary.ImageGetBitmap(mActivity, mHandler, mCacheIndex, exttype, scale, bm);
@@ -3396,8 +6008,16 @@ public class ImageManager extends InputStream implements Runnable {
 				return null;
 			}
 			if (scale != 1) {
+				if (scale <= 0) {
+					Logcat.e(logLevel, "Invalid scale: " + scale);
+					return null;
+				}
 				int Outwidth = width / scale;
 				int Outheight = height / scale;
+				if (Outwidth <= 0 || Outheight <= 0) {
+					Logcat.e(logLevel, "Invalid scaled size: " + Outwidth + "x" + Outheight);
+					return null;
+				}
 				Logcat.d(logLevel, "Bitmap.createScaledBitmap start. width=" + Outwidth + ", height=" + Outheight);
 				bm = Bitmap.createScaledBitmap(bm, Outwidth, Outheight, true);
 				if (bm == null) {
@@ -3434,7 +6054,7 @@ public class ImageManager extends InputStream implements Runnable {
 			SizeCheckImage(page);
 		}
 
-		if (!memWriteLock(page, 0, false)) {
+		if (!memWriteLock(page, 0, false, false)) {
 			// throw new IOException("Memory Lock Error.");
 			return null;
 		}
@@ -3445,7 +6065,7 @@ public class ImageManager extends InputStream implements Runnable {
 			if (mFileType == FileData.FILETYPE_PDF) {
 				id = LoadPdfImageData(page, mPdfRenderer);
 			}
-			else if (mFileType == FILETYPE_ZIP) {
+			else if (mFileType == FILETYPE_ZIP && mSkipSevenZip) {
 				// メモリキャッシュ読込時のみZIP展開する
 				// ファイルキャッシュを作成するときはZIP展開不要
 				zipStream = new ZipInputStream(new BufferedInputStream(this, BIS_BUFFSIZE));
@@ -3454,7 +6074,7 @@ public class ImageManager extends InputStream implements Runnable {
 				// ファイル破損時に無限ループするのでコメント化
 				// zipStream.closeEntry();
 			}
-			else if (mFileType == FILETYPE_RAR) {
+			else if (mFileType == FILETYPE_RAR && mSkipSevenZip) {
 				// メモリキャッシュ読込時のみRAR展開する
 				// ファイルキャッシュを作成するときはRAR展開不要
 				if (mRarStream == null || mRarStream.getLoadPage() != page) {
@@ -3464,6 +6084,39 @@ public class ImageManager extends InputStream implements Runnable {
 					mRarStream.initSeek();
 				}
 				id = LoadImageData(page, mRarStream, mFileList[page].orglen);
+			}
+			else if (IsArchive(mFileType)) {
+				Logcat.v(logLevel, "圧縮ファイルです. " + mFilePath + " " + mFileList[page].name);
+				int targetIndex = -1;
+				// ファイル名でインデックスを検索
+				for (int i = 0; i < numberOfItems; i++) {
+					if (mFileList[page].name.equals(mItems[i])) {
+						targetIndex = i;
+						break;
+					}
+				}
+				if (targetIndex == -1) {
+				}
+				else {
+					File cacheFile = new File(mCacheDir, mCacheName + targetIndex);
+					if (!cacheFile.exists() || cacheFile.length() == 0) {
+						LoadFileToCache(targetIndex);
+						if (!mRunningFlag) {
+							Message message = new Message();
+							message.what = DEF.HMSG_PROGRESS_CANCEL;
+							mHandler.sendMessage(message);
+							return null;
+						}
+					}
+					// キャッシュファイルファイルから直接ストリームを作成
+					InputStream fileStream = new FileInputStream(cacheFile);
+                    InputStream inputStream = new BufferedInputStream(fileStream);
+					try {
+						id = LoadImageData(page, inputStream, mFileList[page].orglen);
+					}
+						catch (IOException e) {
+					}
+				}
 			}
 			else {
 				id = LoadImageData(page, this, mFileList[page].orglen);
@@ -3478,6 +6131,10 @@ public class ImageManager extends InputStream implements Runnable {
 		}
 		catch (Exception e) {
 			Logcat.e(logLevel, "", e);
+			Message message = new Message();
+			message.what = DEF.HMSG_PROGRESS_FILE_ERROR;
+			message.obj = e.getLocalizedMessage();
+			mHandler.sendMessage(message);
 		}
 
 //		Logcat.d(logLevel, "end");
@@ -3518,6 +6175,20 @@ public class ImageManager extends InputStream implements Runnable {
 		}
 
 		if (page < 0) {
+			// 見つからないならrelativePathに変換してみる (AccessTypeがSAFでテキストファイルオープンの時)
+			String target = DEF.relativePath(mActivity, mPath, filename);
+			String[] targetArray = target.split("/");
+			if (targetArray.length > 1) {
+				String name = targetArray[targetArray.length - 1];
+				for (int i = 0; i < mFileList.length; i++) {
+					if (name.equals(mFileList[i].name)) {
+						page = i;
+						break;
+					}
+				}
+			}
+		}
+		if (page < 0) {
 			// 見つからないなら名前に変換してみる (AccessTypeがPICKERでテキストファイルオープンの時)
 			String name = FileData.getName(filename);
 			for (int i = 0; i < mFileList.length; i++) {
@@ -3539,7 +6210,7 @@ public class ImageManager extends InputStream implements Runnable {
 
 		try {
 			setLoadBitmapStart(page, false);
-			if (mFileType == FILETYPE_ZIP) {
+			if (mFileType == FILETYPE_ZIP && mSkipSevenZip) {
 				// メモリキャッシュ読込時のみZIP展開する
 				// ファイルキャッシュを作成するときはZIP展開不要
 				Logcat.d(logLevel, "mFileType == FILETYPE_ZIP");
@@ -3549,12 +6220,54 @@ public class ImageManager extends InputStream implements Runnable {
 				cis.read(result, 0, result.length);
 //				zipStream.closeEntry();
 			}
-			else if (mFileType == FILETYPE_RAR) {
+			else if (mFileType == FILETYPE_RAR && mSkipSevenZip) {
 				// メモリキャッシュ読込時のみRAR展開する
 				// ファイルキャッシュを作成するときはRAR展開不要
 				Logcat.d(logLevel, "mFileType == FILETYPE_RAR");
 				mRarStream = new RarInputStream(new BufferedInputStream(this, BIS_BUFFSIZE), page, mFileList[page]);
 				mRarStream.read(result, 0, result.length);
+			}
+			if (IsArchive(mFileType)) {
+				Logcat.v(logLevel, "圧縮ファイルです. " + mFilePath + " " + mFileList[page].name);
+				int targetIndex = -1;
+				// ファイル名でインデックスを検索
+				for (int i = 0; i < numberOfItems; i++) {
+					if (mFileList[page].name.equals(mItems[i])) {
+						targetIndex = i;
+						break;
+					}
+				}
+				if (targetIndex == -1) {
+				}
+				else {
+					File cacheFile = new File(mCacheDir, mCacheName + targetIndex);
+					if (!cacheFile.exists() || cacheFile.length() == 0) {
+						LoadFileToCache(targetIndex);
+						if (!mRunningFlag) {
+							Message message = new Message();
+							message.what = DEF.HMSG_PROGRESS_CANCEL;
+							mHandler.sendMessage(message);
+							return null;
+						}
+					}
+					// キャッシュファイルから直接ストリームを作成
+					try (InputStream fileStream = new FileInputStream(cacheFile);
+						BufferedInputStream inputStream = new BufferedInputStream(fileStream, 16384);
+						ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
+						byte[] buffer = new byte[16384];
+						int len;
+						while ((len = inputStream.read(buffer)) != -1) {
+							if (!mRunningFlag) {
+								return null;
+							}
+							baos.write(buffer, 0, len);
+						}
+						result = baos.toByteArray();
+					}
+					catch (IOException e) {
+						e.printStackTrace();
+					}
+				}
 			}
 			else {
 				Logcat.d(logLevel, MessageFormat.format("mFileType == 圧縮ファイル以外 result.length={0}", new Object[]{result.length}));
@@ -3639,12 +6352,12 @@ public class ImageManager extends InputStream implements Runnable {
 
 		option.inJustDecodeBounds = false;
 		option.inPreferredConfig = Config.ARGB_8888;
-		InputStream inputStream;
+		InputStream inputStream = null;
 
 		ZipInputStream zipStream = null;
 		try {
 			setLoadBitmapStart(page, false);
-			if (mFileType == FILETYPE_ZIP) {
+			if (mFileType == FILETYPE_ZIP && mSkipSevenZip) {
 				// メモリキャッシュ読込時のみZIP展開する
 				// ファイルキャッシュを作成するときはZIP展開不要
 				zipStream = new ZipInputStream(new BufferedInputStream(this, BIS_BUFFSIZE));
@@ -3653,7 +6366,7 @@ public class ImageManager extends InputStream implements Runnable {
 				// ファイル破損時に無限ループするのでコメント化
 				// zipStream.closeEntry();
 			}
-			else if (mFileType == FILETYPE_RAR) {
+			else if (mFileType == FILETYPE_RAR && mSkipSevenZip) {
 				// メモリキャッシュ読込時のみRAR展開する
 				// ファイルキャッシュを作成するときはRAR展開不要
 				if (mRarStream == null || mRarStream.getLoadPage() != page) {
@@ -3663,6 +6376,34 @@ public class ImageManager extends InputStream implements Runnable {
 					mRarStream.initSeek();
 				}
 				inputStream = mRarStream;
+			}
+			if (IsArchive(mFileType)) {
+				Logcat.v(logLevel, "圧縮ファイルです. " + mFilePath + " " + mFileList[page].name);
+				int targetIndex = -1;
+				// ファイル名でインデックスを検索
+				for (int i = 0; i < numberOfItems; i++) {
+					if (mFileList[page].name.equals(mItems[i])) {
+						targetIndex = i;
+						break;
+					}
+				}
+				if (targetIndex == -1) {
+				}
+				else {
+					File cacheFile = new File(mCacheDir, mCacheName + targetIndex);
+					if (!cacheFile.exists() || cacheFile.length() == 0) {
+						LoadFileToCache(targetIndex);
+						if (!mRunningFlag) {
+							Message message = new Message();
+							message.what = DEF.HMSG_PROGRESS_CANCEL;
+							mHandler.sendMessage(message);
+							return null;
+						}
+					}
+					// キャッシュファイルファイルから直接ストリームを作成
+					InputStream fileStream = new FileInputStream(cacheFile);
+					inputStream = new BufferedInputStream(fileStream);
+				}
 			}
 			else {
 				inputStream = this;
@@ -3691,9 +6432,9 @@ public class ImageManager extends InputStream implements Runnable {
 		mEpubOrder = true;
 		mEpubMode = TextManager.EPUB_MODE_COVER;
 
-		LoadImageList(0, 0, 0);
+		LoadImageList(0, 0, 0, 0, 0);
 
-		if (mFileList != null || mFileList.length != 0) {
+		if (mFileList != null && mFileList.length > 0) {
 			Logcat.d(logLevel, "mFileList[0].name=" + mFileList[0].name);
 		}
 
@@ -3706,10 +6447,14 @@ public class ImageManager extends InputStream implements Runnable {
 		Logcat.d(logLevel, "開始します. page=" + page + ", width=" + width + ", height=" + height);
 
 		if (mFileList == null || mFileList.length == 0) {
-			LoadImageList(0, 0, 0);
+			LoadImageList(0, 0, 0, 0, 0);
 		}
 
 		if (mFileList == null || mFileList.length == 0) {
+			return null;
+		}
+
+		if (!isValidCacheIndex(page)) {
 			return null;
 		}
 
@@ -3718,16 +6463,22 @@ public class ImageManager extends InputStream implements Runnable {
 		}
 		Logcat.d(logLevel, "開始します. page=" + page + ", mFileList[page].width=" + mFileList[page].width + ", mFileList[page].height=" + mFileList[page].height);
 
-		int sampleSize = 1;
-		if (width != 0 && height != 0) {
-			sampleSize = DEF.calcThumbnailScale(mFileList[page].width, mFileList[page].height, width, height);
+		if (mFileList[page].width <= 0 || mFileList[page].height <= 0) {
+			return null;
 		}
-		else {
-			sampleSize = 1;
+		int sampleSize = 1;
+		if (width > 0 && height > 0) {
+			sampleSize = DEF.calcThumbnailScale(mFileList[page].width, mFileList[page].height, width, height);
 		}
 		Logcat.d(logLevel, "LoadThumbnailMain を開始します. page=" + page + ", sampleSize=" + sampleSize);
 		Bitmap bm = LoadThumbnailMain(page, sampleSize);
-		Logcat.d(logLevel, "LoadThumbnailMain を終了します. page=" + page + ", bm.getWidth()=" + bm.getWidth() + ", bm.getHeight()=" + bm.getHeight());
+		if (bm != null) {
+			Logcat.d(logLevel, "LoadThumbnailMain を終了します. page=" + page
+					+ ", bm.getWidth()=" + bm.getWidth() + ", bm.getHeight()=" + bm.getHeight());
+		}
+		else {
+			Logcat.w(logLevel, "LoadThumbnailMain が null を返しました. page=" + page);
+		}
 
 		Logcat.d(logLevel, "終了します.");
 		return bm;
@@ -3754,17 +6505,23 @@ public class ImageManager extends InputStream implements Runnable {
 				Logcat.v(logLevel, "PDFファイルを開きます. filename=" + mFileList[page].name);
 				//ページ番号を指定してPdfRenderer.Pageインスタンスを取得する。
 				PdfRenderer.Page pdfPage = mPdfRenderer.openPage(page);
-				int Outwidth = pdfPage.getWidth() / sampleSize;
-				int Outheight = pdfPage.getHeight()/ sampleSize;
-
-				//PdfRenderer.Pageの情報を使って空の描画用Bitmapインスタンスを作成する。
-				bm = Bitmap.createBitmap(pdfPage.getWidth() , pdfPage.getHeight() , Config.ARGB_8888);
+				// 端末の画面DPIから適切なスケール倍率を計算(72dpi基準)
+				float densityDpi = mActivity.getResources().getDisplayMetrics().densityDpi;
+				float scale = densityDpi / 72f;
+				// 画面解像度に合わせたピクセルサイズを算出
+				int Outwidth = (int)(pdfPage.getWidth() * scale);
+				int Outheight = (int)(pdfPage.getHeight() * scale);
+				Logcat.d(logLevel, "PDF Render Target Size: width=" + Outwidth + ", height=" + Outheight);
+				// 計算した解像度で空のBitmapインスタンスを作成
+				bm = Bitmap.createBitmap(Outwidth, Outheight, Config.ARGB_8888);
 				// PDFをレンダリングする前にBitmapを白く塗る。
 				Canvas canvas = new Canvas(bm);
 				canvas.drawColor(Color.WHITE);
-				canvas.drawBitmap(bm, 0, 0, null);
-				//空のBitmapにPDFの内容を描画する。
-				pdfPage.render(bm , null,null , PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+				// PDFのPointサイズをBitmapのPixelサイズに拡大縮小するMatrixを設定
+				Matrix matrix = new Matrix();
+				matrix.postScale(scale, scale);
+				// Matrixを指定してレンダリング
+				pdfPage.render(bm, null, matrix, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
 				//PdfRenderer.Pageを閉じる、この処理を忘れると次回読み込む時に例外が発生する。
 				pdfPage.close();
 				if (bm == null) {
@@ -3785,7 +6542,7 @@ public class ImageManager extends InputStream implements Runnable {
 					}
 				}
 			}
-			else if (mFileType == FILETYPE_ZIP) {
+			else if (mFileType == FILETYPE_ZIP && mSkipSevenZip) {
 				// メモリキャッシュ読込時のみZIP展開する
 				// ファイルキャッシュを作成するときはZIP展開不要
 				zipStream = new ZipInputStream(new BufferedInputStream(this, BIS_BUFFSIZE));
@@ -3794,7 +6551,7 @@ public class ImageManager extends InputStream implements Runnable {
 				// ファイル破損時に無限ループするのでコメント化
 				// zipStream.closeEntry();
 			}
-			else if (mFileType == FILETYPE_RAR) {
+			else if (mFileType == FILETYPE_RAR && mSkipSevenZip) {
 				// メモリキャッシュ読込時のみRAR展開する
 				// ファイルキャッシュを作成するときはRAR展開不要
 				if (mRarStream == null || mRarStream.getLoadPage() != page) {
@@ -3804,6 +6561,31 @@ public class ImageManager extends InputStream implements Runnable {
 					mRarStream.initSeek();
 				}
 				inputStream = new BufferedInputStream(mRarStream);
+			}
+			else if (IsArchive(mFileType)) {
+					Logcat.v(logLevel, "圧縮ファイルです. " + mFilePath + " " + mFileList[page].name);
+					int targetIndex = -1;
+					// ファイル名でインデックスを検索
+					for (int i = 0; i < numberOfItems; i++) {
+						if (mFileList[page].name.equals(mItems[i])) {
+							targetIndex = i;
+							break;
+						}
+					}
+					if (targetIndex == -1) {
+					}
+					else {
+						File cacheFile = new File(mCacheDir, mCacheName + targetIndex);
+						if (!cacheFile.exists() || cacheFile.length() == 0) {
+							LoadFileToCache(targetIndex);
+							if (!mRunningFlag) {
+								return null;
+							}
+						}
+						// キャッシュファイルファイルから直接ストリームを作成
+						InputStream fileStream = new FileInputStream(cacheFile);
+						inputStream = new BufferedInputStream(fileStream);
+					}
 			}
 			else {
 				inputStream = new BufferedInputStream(this);
@@ -3865,38 +6647,59 @@ public class ImageManager extends InputStream implements Runnable {
 	}
 
 	private ImageData LoadPdfImageData(int page, PdfRenderer mPdfRenderer) {
+		if (!isValidCacheIndex(page) || mPdfRenderer == null) {
+			return null;
+		}
 		int logLevel = Logcat.LOG_LEVEL_WARN;
-		int ret = 0;
-		ImageData id = null;
 		//ページ番号を指定してPdfRenderer.Pageインスタンスを取得する。
 		PdfRenderer.Page pdfPage = mPdfRenderer.openPage(page);
-		//PdfRenderer.Pageの情報を使って空の描画用Bitmapインスタンスを作成する。
-		Logcat.d(logLevel, "BitmapSize pdfPage.getWidth()=" + pdfPage.getWidth() + ", pdfPage.getHeight()=" + pdfPage.getHeight() + ", " + mFileList[page].name);
-		Logcat.d(logLevel, "BitmapSize  mFileList[page].width=" + mFileList[page].o_width + ", mFileList[page].height =" + mFileList[page].o_height + ", " + mFileList[page].name);
-		Bitmap bm = Bitmap.createBitmap(mFileList[page].o_width , mFileList[page].o_height, Config.ARGB_8888);
-		// PDFをレンダリングする前にBitmapを白く塗る。
-		Canvas canvas = new Canvas(bm);
-		canvas.drawColor(Color.WHITE);
-		canvas.drawBitmap(bm, 0, 0, null);
-		//空のBitmapにPDFの内容を描画する。
-		pdfPage.render(bm , null,null , PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-		//PdfRenderer.Pageを閉じる、この処理を忘れると次回読み込む時に例外が発生する。
-		pdfPage.close();
-		if (bm != null) {
+		Bitmap bm = null;
+		try {
+			int pdfWidth = pdfPage.getWidth();
+			int pdfHeight = pdfPage.getHeight();
+			int targetWidth = mFileList[page].o_width;
+			int targetHeight = mFileList[page].o_height;
+			if (pdfWidth <= 0 || pdfHeight <= 0 || targetWidth <= 0 || targetHeight <= 0) {
+				Logcat.e(logLevel, "Invalid PDF page or target size.");
+				return null;
+			}
+			//PdfRenderer.Pageの情報を使って空の描画用Bitmapインスタンスを作成する。
+			Logcat.d(logLevel, "BitmapSize pdfPage.getWidth()=" + pdfWidth + ", pdfPage.getHeight()=" + pdfHeight + ", " + mFileList[page].name);
+			Logcat.d(logLevel, "BitmapSize mFileList[page].width=" + targetWidth + ", mFileList[page].height =" + targetHeight + ", " + mFileList[page].name);
+			// 指定サイズでBitmapを作成
+			bm = Bitmap.createBitmap(targetWidth, targetHeight, Config.ARGB_8888);
+			// PDFをレンダリングする前にBitmapを白く塗る。
+			Canvas canvas = new Canvas(bm);
+			canvas.drawColor(Color.WHITE);
+			// pdfPageのサイズからtargetWidth/HeightにフィットさせるMatrix(変形行列)を計算
+			Matrix matrix = new Matrix();
+			float scaleX = (float) targetWidth / pdfWidth;
+			float scaleY = (float) targetHeight / pdfHeight;
+			// スケールを合わせる
+			matrix.postScale(scaleX, scaleY);
+			// Matrixを指定してレンダリング
+			pdfPage.render(bm, null, matrix, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
 			Logcat.d(logLevel, "BitmapFactory decode succeed. " + mFileList[page].name);
-			ret = CallImgLibrary.ImageSetPage(mActivity, mHandler, mCacheIndex, page, 0);
+			int ret = CallImgLibrary.ImageSetPage(mActivity, mHandler, mCacheIndex, page, 0);
 			if (ret < 0) {
 				Logcat.e(logLevel, "CallImgLibrary.ImageSetPage failed. return=" + ret + ", " + mFileList[page].name);
 				return null;
 			}
-			if (mFileList[page].scale != 1) {
+			if (mFileList[page].scale > 1) {
 				int Outwidth = mFileList[page].width / mFileList[page].scale;
 				int Outheight = mFileList[page].height / mFileList[page].scale;
 				Logcat.d(logLevel, "Bitmap.createScaledBitmap start. width=" + Outwidth + ", height=" + Outheight);
-				bm = Bitmap.createScaledBitmap(bm, Outwidth, Outheight, true);
-				if (bm == null) {
-					Logcat.e(logLevel, "Bitmap.createScaledBitmap failed.");
-					return null;
+				if (Outwidth > 0 && Outheight > 0) {
+					Bitmap scaledBm = Bitmap.createScaledBitmap(bm, Outwidth, Outheight, true);
+					if (scaledBm == null) {
+						Logcat.e(logLevel, "Bitmap.createScaledBitmap failed.");
+						return null;
+					}
+					if (scaledBm != bm) {
+						// リサイズにより新しいBitmapが生成された場合は古い方を解放
+						bm.recycle(); 
+						bm = scaledBm;
+					}
 				}
 			}
 
@@ -3907,22 +6710,29 @@ public class ImageManager extends InputStream implements Runnable {
 				return null;
 			}
 			Logcat.d(logLevel, "CallImgLibrary.ImageSetBitmap succeed. " + mFileList[page].name);
-			bm.recycle();
 			// 読み込み成功
 			mMemCacheFlag[page].fSource = true;
-			id = new ImageData();
+			ImageData id = new ImageData();
 			id.Page = page;
 			id.Width = mFileList[page].width;
 			id.Height = mFileList[page].height;
+			return id;
+		}
+		finally {
+			if (bm != null && !bm.isRecycled()) {
+				bm.recycle();
+			}
+			//PdfRenderer.Pageを閉じる、この処理を忘れると次回読み込む時に例外が発生する。
+			pdfPage.close();
 		}
 
-		return id;
 	}
 
 	// ビュワー表示用の画像読込
 	private ImageData LoadImageData(int page, InputStream is, int orglen) throws IOException {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		int ret = 0;
+
 		InputStream inputStream = new BufferedInputStream(is);
 
 		BitmapFactory.Options option = new BitmapFactory.Options();
@@ -3937,8 +6747,51 @@ public class ImageManager extends InputStream implements Runnable {
 
 		inputStream.mark(orglen + 1);
 		if (FileData.getExtType(mActivity, mFileList[page].name) != FileData.EXTTYPE_AVIF && FileData.getExtType(mActivity, mFileList[page].name) != FileData.EXTTYPE_JXL) {
-			bm = BitmapFactory.decodeStream(new BufferedInputStream(inputStream), null, option);
+			if ((FileData.getExtType(mActivity, mFileList[page].name) == FileData.EXTTYPE_WEBP || FileData.getExtType(mActivity, mFileList[page].name) == FileData.EXTTYPE_GIF) && FileData.getType(mActivity, mFilePath) == FileData.FILETYPE_ARC && mAnimationEnable && mArchiveAnimationEnable) {
+				// 再読み込み可能にするためBufferedInputStreamでラップ
+				BufferedInputStream bis = new BufferedInputStream(inputStream);
+				// 後で先頭に戻れるようにマーク(読み込み制限を64KBに設定)
+				bis.mark(HEADER_LOOKAHEAD_SIZE);
+				// 判定に必要な先頭部分だけを読み出す
+				byte[] headerBuffer = new byte[HEADER_LOOKAHEAD_SIZE];
+				int bytesRead = bis.read(headerBuffer, 0, HEADER_LOOKAHEAD_SIZE);
+				// ストリームを先頭にリセット
+				bis.reset();
+				File animFile = new File(mCacheDir, "anim_source." + page);
+				try {
+					animFile.delete();
+				}
+				catch (Exception e) {
+				}
+				// アニメーション判定(バイト配列の先頭のみをチェック)
+				boolean isAnim = isAnimatedFromHeader(headerBuffer, bytesRead);
+				if (isAnim) {
+					// アニメーションの場合はストリームを全部書き出す
+					// キャッシュへ保存
+					saveStreamToFile(bis, animFile);
+					mAnimeFile = true;
+					bm = BitmapFactory.decodeFile(animFile.getAbsolutePath());
+				}
+				else {
+					// ストリームを先頭にリセット
+					bis.reset();
+					bm = BitmapFactory.decodeStream(new BufferedInputStream(bis), null, option);
+				}
+			}
+			else {
+				bm = BitmapFactory.decodeStream(new BufferedInputStream(inputStream), null, option);
+			}
 		}
+		// どんな形式でデコードされていようが標準の8bitカラー形式に作り直す(16bit png対策)
+		if (bm != null) {
+			Bitmap cleanBm = bm.copy(Bitmap.Config.ARGB_8888, true);
+			if (bm != cleanBm) {
+				// 古いメモリを破棄
+				bm.recycle();
+				bm = cleanBm;
+			}
+		}
+
 		if (bm != null) {
 			Logcat.v(logLevel, "BitmapFactory decode succeed. " + mFileList[page].name);
 			ret = CallImgLibrary.ImageSetPage(mActivity, mHandler, mCacheIndex, page, 0);
@@ -3993,6 +6846,10 @@ public class ImageManager extends InputStream implements Runnable {
 				catch (IOException e) {
 					if(total != orglen) {
 						Logcat.e(logLevel, "catch IOException. " + mFileList[page].name, e);
+						Message message = new Message();
+						message.what = DEF.HMSG_PROGRESS_FILE_ERROR;
+						message.obj = e.getLocalizedMessage();
+						mHandler.sendMessage(message);
 						throw new IOException("Can't read file.");
 					}
 					else {
@@ -4038,6 +6895,48 @@ public class ImageManager extends InputStream implements Runnable {
 		return id;
 	}
 
+	private boolean isAnimatedFromHeader(byte[] data, int length) {
+		if (data == null || length < 12) {
+			return false;
+		}
+		int safeLen = Math.min(length, data.length);
+		if (safeLen < 12) {
+			return false;
+		}
+		// GIF判定:先頭が"GIF89a"かどうか
+		if (data[0] == 'G' && data[1] == 'I' && data[2] == 'F') {
+			return true; 
+		}
+		// WebP判定:"RIFF"かつ"WEBP"を含み"ANIM"チャンクがあるか
+		int headerStrLen = Math.min(safeLen, 100);
+		String headerStr = new String(data, 0, headerStrLen, StandardCharsets.ISO_8859_1);
+		if (headerStr.startsWith("RIFF") && headerStr.contains("WEBP")) {
+			// "ANIM"チャンクをバイナリ走査
+			for (int i = 0; i < length - 4; i++) {
+				if (data[i] == 'A' && data[i+1] == 'N' && data[i+2] == 'I' && data[i+3] == 'M') {
+					return true;
+				}
+			}
+		}
+		// APNG判定:"acTL"チャンクがあるか
+		for (int i = 0; i < length - 4; i++) {
+		    if (data[i] == 'a' && data[i+1] == 'c' && data[i+2] == 'T' && data[i+3] == 'L') {
+				return true;
+			}
+		}
+		return false;
+	}
+	// キャッシュへ保存
+	private void saveStreamToFile(InputStream is, File file) throws IOException {
+		try (FileOutputStream fos = new FileOutputStream(file)) {
+			byte[] buffer = new byte[8192];
+			int len;
+			while ((len = is.read(buffer)) != -1) {
+				fos.write(buffer, 0, len);
+			}
+		}
+	}
+
 	private int mScrWidth;
 	private int mScrHeight;
 	private int mScrCenter;
@@ -4051,14 +6950,32 @@ public class ImageManager extends InputStream implements Runnable {
 	private int mScrImgScale; // 拡大
 	private int mMarginCut; // 余白削除
 	private int mMarginCutColor; // 余白削除の色
+	private int mMarginBlackMask;
+	private int mMarginLimit;
+	private int mMarginSpace;
+	private int mMarginRange;
+	private int mMarginStart;
+	private int mMarginLevel;
+	private boolean mMarginAspectMask;
+	private boolean mMarginForceIgnoreAspect;
 	private int mSharpen;	// シャープ化
 	private int mInvert;	// カラー反転
 	private int mGray;		// グレースケール
-	private int mColoring;	// ComiColorMate AI着色
+	private int mColoring;		// 自動着色
+	private int mCcmPass;	// ComiColorMate: 着色の処理に通す（AI着色か動きのどちらかがオン）
 	private int mMoire;		// モアレ軽減
 	private int mTopSingle;	// 先頭単ページ
 	private int mGamma;		// ガンマ補正
 	private int mBright;	// 明るさ
+	private int mContrast;
+	private int mHue;
+	private int mSaturation;
+	private float[] mColorMatrix;
+	private int mKelvin;
+	private boolean mCheckRgbLevel;
+	private int mRedLevel;
+	private int mGreenLevel;
+	private int mBlueLevel;
 
 	private boolean mScrFitDual;
 	private boolean mScrNoExpand;
@@ -4084,7 +7001,7 @@ public class ImageManager extends InputStream implements Runnable {
 		}
 	}
 
-	/** AI着色そのもの（mColoring は「着色の処理に通す」= 着色か動きのどちらかがオン） */
+	/** AI着色そのもの（mCcmPass は「着色の処理に通す」= 着色か動きのどちらかがオン） */
 	private boolean mCcmColor;
 
 	// ComiColorMate: AI着色・動きのオンオフ（別々）。どちらかがオンならページを着色の処理に通し
@@ -4092,12 +7009,12 @@ public class ImageManager extends InputStream implements Runnable {
 	public void setCcm(boolean coloring, boolean motion) {
 		int value = (coloring || motion) ? 1 : 0;
 		boolean colorChanged = mCcmColor != coloring;
-		boolean wasOn = mColoring != 0;
+		boolean wasOn = mCcmPass != 0;
 		mCcmColor = coloring;
-		if (mColoring == value && !colorChanged) {
+		if (mCcmPass == value && !colorChanged) {
 			return;
 		}
-		mColoring = value;
+		mCcmPass = value;
 		ccmResetPrefetch();
 		CallCcmLibrary.log(CallCcmLibrary.LOG_INFO, "AI着色 " + (coloring ? "オン" : "オフ") + "・動き " + (motion ? "オン" : "オフ"));
 		if (mCacheIndex >= 0 && (value == 0 || (wasOn && colorChanged))) {
@@ -4142,7 +7059,7 @@ public class ImageManager extends InputStream implements Runnable {
 
 	/** 表示するページの拡大縮小が済んだ: 着色の待ちをすぐ起こす */
 	public void ccmWake() {
-		if (mColoring == 0) {
+		if (mCcmPass == 0) {
 			return;
 		}
 		synchronized (mCcmWakeLock) {
@@ -4157,10 +7074,11 @@ public class ImageManager extends InputStream implements Runnable {
 	 * @return 起こされたら true
 	 */
 	private boolean ccmSleep(long ms, boolean consume) {
-		if (mColoring == 0) {
+		if (mCcmPass == 0) {
 			try {
 				Thread.sleep(ms);
-			} catch (InterruptedException ignored) {
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();	// 本家の停止要求を残す
 			}
 			return false;
 		}
@@ -4172,7 +7090,8 @@ public class ImageManager extends InputStream implements Runnable {
 					if (left <= 0) break;
 					mCcmWakeLock.wait(left);
 				}
-			} catch (InterruptedException ignored) {
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
 			}
 			boolean woke = mCcmWakeFlag;
 			if (woke && (consume || !mCacheBreak)) {
@@ -4227,7 +7146,7 @@ public class ImageManager extends InputStream implements Runnable {
 		int ret = DEF.ERROR_CODE_USER_CANCELED;
 		mCcmRunPage = job.page;
 		try {
-			if (!mCloseFlag && mColoring != 0) {
+			if (!mCloseFlag && mCcmPass != 0) {
 				ret = CallImgLibrary.ImageColorizeRun(mCacheIndex);
 			}
 		} finally {
@@ -4243,7 +7162,7 @@ public class ImageManager extends InputStream implements Runnable {
 		final int page = job.page;
 		final int half = job.half;
 		boolean colored = ret == CallCcmLibrary.RESULT_MODEL || ret == CallCcmLibrary.RESULT_DUMMY;
-		boolean flagOk = !mCloseFlag && mColoring != 0 && mMemCacheFlag != null && page < mMemCacheFlag.length
+		boolean flagOk = !mCloseFlag && mCcmPass != 0 && mMemCacheFlag != null && page < mMemCacheFlag.length
 				&& mMemCacheFlag[page] == job.flag && job.flag.fScale[half] && !job.flag.fColor[half];
 		int end = CallImgLibrary.ImageColorizeEnd(mCacheIndex, flagOk && colored ? 1 : 0);
 		long ms = SystemClock.uptimeMillis() - job.start;
@@ -4339,7 +7258,7 @@ public class ImageManager extends InputStream implements Runnable {
 	 * @return 何か処理した（または中断された）ら true
 	 */
 	private boolean ccmColorizeStep(boolean displayedOnly) {
-		if (mColoring == 0 || mGray != 0 || mInvert != 0 || mCacheIndex < 0 || mCacheBreak) {
+		if (mCcmPass == 0 || mGray != 0 || mInvert != 0 || mCacheIndex < 0 || mCacheBreak) {
 			return false;
 		}
 		if (mFileList == null || mMemCacheFlag == null || mMemPriority == null || !CallCcmLibrary.isLoaded()) {
@@ -4432,7 +7351,7 @@ public class ImageManager extends InputStream implements Runnable {
 	 * @param t 日英中の言い分け（ImageActivity.ccmT）
 	 */
 	public String ccmPrefetchSummary(java.util.function.Function<String[], String> t) {
-		if (mColoring == 0 || mFileList == null || CallCcmLibrary.aheadSetting() != 0) {
+		if (mCcmPass == 0 || mFileList == null || CallCcmLibrary.aheadSetting() != 0) {
 			return null;
 		}
 		String head = t.apply(new String[]{"先回り着色", "Coloring ahead", "预先上色"});
@@ -4492,7 +7411,7 @@ public class ImageManager extends InputStream implements Runnable {
 	 * ゲージ用: 本の全ページ先回り着色の {済み, 全ページ, 保存の上限}。全ページ先回りをしないときは null。
 	 */
 	public int[] ccmPrefetchCounts() {
-		if (mColoring == 0 || mFileList == null || CallCcmLibrary.aheadSetting() != 0) {
+		if (mCcmPass == 0 || mFileList == null || CallCcmLibrary.aheadSetting() != 0) {
 			return null;
 		}
 		if ((mHostType != DEF.ACCESS_TYPE_LOCAL && !mCcmBatch) || isDualView()) {
@@ -4560,7 +7479,7 @@ public class ImageManager extends InputStream implements Runnable {
 	 * @return 何か処理した（または中断された）ら true
 	 */
 	private boolean ccmPrefetchStep() {
-		if (mColoring == 0 || mGray != 0 || mInvert != 0 || mCacheIndex < 0 || mCacheBreak || mCloseFlag) {
+		if (mCcmPass == 0 || mGray != 0 || mInvert != 0 || mCacheIndex < 0 || mCacheBreak || mCloseFlag) {
 			return false;
 		}
 		if (mFileList == null || mMemCacheFlag == null || !CallCcmLibrary.isLoaded() || CallCcmLibrary.diagRunning()) {
@@ -4673,8 +7592,125 @@ public class ImageManager extends InputStream implements Runnable {
 		mEpubOrder = epubOrder;
 	}
 
+	// フィルター設定
+	private void SetColorEffect() {
+		// Webview版のフィルター設定の内容で書き直し
+		float cont = (float)mContrast * 0.02f;
+		float hue = (float)mHue;
+		float sat = (float)mSaturation * 0.01f;
+		// コントラストを変更
+		float translate = (0.5f - 0.5f * cont) * 255.f;
+		float[] values = {
+			cont, 0, 0, 0, translate,
+			0, cont, 0, 0, translate,
+			0, 0, cont, 0, translate,
+			0, 0, 0, 1, 0
+		};
+		ColorMatrix cm = new ColorMatrix(values);
+		// 彩度を変更
+		ColorMatrix saturationCM = new ColorMatrix();
+		saturationCM.setSaturation(sat);
+		// 連結する
+		cm.postConcat(saturationCM);
+		ColorMatrix hueCM = new ColorMatrix();
+		// 色相を変更
+		// 色相を変化させると輝度レベルが変わる可能性があったので手直ししてみた
+		float hueRad = (float) (mHue * Math.PI / 180.0);
+		float cosVal = (float) Math.cos(hueRad);
+		float sinVal = (float) Math.sin(hueRad);
+		// ITU-R BT.709 輝度の重み付け係数
+		float lumR = 0.213f;
+		float lumG = 0.715f;
+		float lumB = 0.072f;
+		// 輝度を維持したまま色相を回転させる
+		float[] hueMatrix = {
+			lumR + cosVal * (1 - lumR) + sinVal * (-lumR), lumG + cosVal * (-lumG) + sinVal * (-lumG), lumB + cosVal * (-lumB) + sinVal * (1 - lumB), 0, 0,
+			lumR + cosVal * (-lumR) + sinVal * (0.143f), lumG + cosVal * (1 - lumG) + sinVal * (0.140f), lumB + cosVal * (-lumB) + sinVal * (-0.283f), 0, 0,
+			lumR + cosVal * (-lumR) + sinVal * (-(1 - lumR)), lumG + cosVal * (-lumG) + sinVal * (lumG), lumB + cosVal * (1 - lumB) + sinVal * (lumB), 0, 0,
+			0, 0, 0, 1, 0
+		};
+		hueCM.set(hueMatrix);
+		// 連結する
+		cm.postConcat(hueCM);
+		// ケルビン値からRGBの乗算係数を計算
+		ColorMatrix kelvinCM = new ColorMatrix();
+		int[] kelvinrgb = { 100, 100, 100 };
+		kelvinrgb = getRGBFromKelvin(mKelvin);
+		float redrevel = (mCheckRgbLevel) ? (float)mRedLevel / 100 : (float)kelvinrgb[0] / 100;
+		float greenrevel = (mCheckRgbLevel) ? (float)mGreenLevel / 100 : (float)kelvinrgb[1] / 100;
+		float bluerevel = (mCheckRgbLevel) ? (float)mBlueLevel / 100 : (float)kelvinrgb[2] / 100;
+		float[] rgbvalues = {
+			redrevel, 0, 0, 0, 1,
+			0, greenrevel, 0, 0, 1,
+			0, 0, bluerevel, 0, 1,
+			0, 0, 0, 1, 0
+		};
+		kelvinCM.set(rgbvalues);
+		// 連結する
+		cm.postConcat(kelvinCM);
+		// マトリックスを取り出す
+		mColorMatrix = cm.getArray();
+	}
+
+	// ケルビン値からRGBの乗算係数を計算(戻り値をintにする)
+	public static int[] getRGBFromKelvin(int kelvin)
+{
+		double[] white = HighPrecisionColorTemp.getAccurateRGB((double)(kelvin * 100 + 3000));
+		return new int[] {
+			(int)(white[0] + 0.5),
+			(int)(white[1] + 0.5),
+			(int)(white[2] + 0.5),
+		};
+	}
+
+	// ケルビン値からRGBの乗算係数を計算(double精度)
+	public class HighPrecisionColorTemp {
+		public static double[] getAccurateRGB(double kelvin) {
+			double x, y;
+			double T = kelvin;
+			// CIE xy 座標の計算(CIE 15:2004 標準光源Dの近似式)
+			if (T <= 7000) {
+				x = -4.6070 * 1e9 / Math.pow(T, 3) + 2.9678 * 1e6 / Math.pow(T, 2) + 0.09911 * 1e3 / T + 0.244063;
+			}
+			else {
+				x = -2.0064 * 1e9 / Math.pow(T, 3) + 1.9018 * 1e6 / Math.pow(T, 2) + 0.24748 * 1e3 / T + 0.237040;
+			}
+			// yの算出(CIE規格の2次式)
+			y = -3.000 * x * x + 2.870 * x - 0.275;
+			// xyからXYZへの変換(輝度Y=1.0)
+			double X = x / y;
+			double Y = 1.0;
+			double Z = (1.0 - x - y) / y;
+			// XYZから線形sRGBへの変換行列(D65基準)
+			// 精度向上のため、Bruce Lindbloom氏の公式係数を使用
+			double rL =  3.2404542 * X - 1.5371385 * Y - 0.4985314 * Z;
+			double gL = -0.9692660 * X + 1.8760108 * Y + 0.0415560 * Z;
+			double bL =  0.0556434 * X - 0.2040259 * Y + 1.0572252 * Z;
+			double[] rgb = {rL, gL, bL};
+			// ガンマ補正(sRGB規格)
+			for (int i = 0; i < 3; i++) {
+				// 負の値をカット
+				rgb[i] = Math.max(0, rgb[i]);
+				if (rgb[i] <= 0.0031308) {
+					rgb[i] = 12.92 * rgb[i];
+				}
+				else {
+					rgb[i] = 1.055 * Math.pow(rgb[i], 1.0 / 2.4) - 0.055;
+				}
+			}
+			// 正規化(最大値を100%にする)
+			double max = Math.max(rgb[0], Math.max(rgb[1], rgb[2]));
+			if (max > 0) {
+				rgb[0] = (rgb[0] / max) * 100.0;
+				rgb[1] = (rgb[1] / max) * 100.0;
+				rgb[2] = (rgb[2] / max) * 100.0;
+			}
+			return rgb;
+		}
+	}
+
 	// 設定変更
-	public void setConfig(int mode, int center, boolean fFitDual, int dispMode, boolean noExpand, int algoMode, int rotate, int wadjust, int wscale, int scale, int pageway, int mgncut, int mgncutcolor, int quality, int bright, int gamma, int sharpen, boolean invert, boolean gray, boolean pseland, boolean moire, boolean topsingle, boolean scaleinit, boolean epubOrder, int zoomtype) {
+	public void setConfig(int mode, int center, boolean fFitDual, int dispMode, boolean noExpand, int algoMode, int rotate, int wadjust, int wscale, int scale, int pageway, int mgncut, int mgncutcolor, int quality, int bright, int gamma, int sharpen, boolean invert, boolean gray, boolean pseland, boolean moire, boolean topsingle, boolean scaleinit, boolean epubOrder, int zoomtype, int contrast, int hue, int saturation, boolean coloring, boolean marginblackmask, int marginlevel, int marginlimit, int marginspace, int marginrange, int marginstart, boolean marginaspectmask, boolean marginforceignoreaspect, boolean enablecontentsfile, int kelvin, boolean chkrgblevel, int redrevel, int greenlevel, int bluerevel, ExternalFilterData externalfilterdata) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "wscale=" + wscale + ", scale=" + scale);
 		mScrScaleMode = mode;
@@ -4693,11 +7729,20 @@ public class ImageManager extends InputStream implements Runnable {
 		mPageWay = pageway;
 		mMarginCut = mgncut;
 		mMarginCutColor = mgncutcolor;
+		mMarginBlackMask = (marginblackmask == true) ? 1 : 0;
+		mMarginLimit = marginlimit;
+		mMarginSpace = marginspace;
+		mMarginRange = marginrange;
+		mMarginStart = marginstart;
+		mMarginLevel = marginlevel;
+		mMarginAspectMask = marginaspectmask;
+		mMarginForceIgnoreAspect = marginforceignoreaspect;
 		mBright = bright;
 		mGamma = gamma;
 		mSharpen = sharpen;
 		mInvert = invert ? 1 : 0;
 		mGray = gray ? 1 : 0;
+		mColoring = coloring ? 1 : 0;
 		mQuality = quality;
 		mPseLand = pseland;
 		ccmResetPrefetch();
@@ -4707,6 +7752,19 @@ public class ImageManager extends InputStream implements Runnable {
 		mTopSingle = topsingle ? 1 : 0;
 		mEpubOrder = epubOrder;
 		mZoomType = zoomtype;
+		mContrast  = contrast;
+		mHue = hue;
+		mSaturation = saturation;
+		mEnableContentsFile = enablecontentsfile;
+		mKelvin = kelvin;
+		mCheckRgbLevel = chkrgblevel;
+		mRedLevel = redrevel;
+		mGreenLevel = greenlevel;
+		mBlueLevel = bluerevel;
+		mExternalFilterData = externalfilterdata;
+
+		// フィルター設定
+		SetColorEffect();
 
 		if (mCacheIndex >= 0) {
 			freeScaleCache();
@@ -4721,7 +7779,7 @@ public class ImageManager extends InputStream implements Runnable {
 
 	/** AI着色の参照が変わったとき、着色済みの拡大縮小キャッシュを捨てる。 */
 	public void refreshColoring() {
-		if (mColoring != 0 && mCacheIndex >= 0) {
+		if (mCcmPass != 0 && mCacheIndex >= 0) {
 			freeScaleCache();
 		}
 	}
@@ -4731,6 +7789,17 @@ public class ImageManager extends InputStream implements Runnable {
 		mCacheBreak = true;
 		CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 1);
 		ccmCancelRun();
+		synchronized (mLock) {
+			CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 1);
+		}
+		// キャンセルを送出した後に確実に実行させるため100ミリ秒の時間待ちを入れてみた
+		new Thread(() -> {
+			try {
+				Thread.sleep(100);
+			} catch (InterruptedException e) {
+				e.printStackTrace();
+			}
+		}).start();
 		synchronized (mLock) {
 			if (!mCloseFlag) {
 				CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 0);
@@ -4755,10 +7824,12 @@ public class ImageManager extends InputStream implements Runnable {
 	public boolean ImageScalingSync(int page1, int page2, int half1, int half2, ImageData img1, ImageData img2) {
 		boolean ret = false;
 		mCacheBreak = true;
-		CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 1);
 		synchronized (mLock) {
+//			CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 1);
+//		}
+//		synchronized (mLock) {
 			if (!mCloseFlag) {
-				CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 0);
+//				CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 0);
 				ret = ImageScaling(page1, page2, half1, half2, img1, img2);
 			}
 		}
@@ -4801,6 +7872,16 @@ public class ImageManager extends InputStream implements Runnable {
 		disp_x = mScrWidth;
 		disp_y = mScrHeight;
 		Logcat.v(logLevel, "Page=" + page1 + ", Half=" + half1 + ", 画面サイズ disp_x=" + disp_x + ", disp_y=" + disp_y);
+		int mMarginCutCopy1 = mMarginCut;
+		int mMarginCutCopy2 = mMarginCut;
+		if (mFileList[page1].width < 32 || mFileList[page1].height < 32) {
+			// アイコンのような小さい画像はマージンを設定しない(これを入れないとマージンカットのネイティブコードで例外が出て落ちる)
+			mMarginCutCopy1 = 0;
+		}
+		if (page2 != -1 && (mFileList[page2].width < 32 || mFileList[page2].height < 32)) {
+			// アイコンのような小さい画像はマージンを設定しない(これを入れないとマージンカットのネイティブコードで例外が出て落ちる)
+			mMarginCutCopy2 = 0;
+		}
 
 		// 画像1の情報
 		if (mScrRotate == ROTATE_NORMAL || mScrRotate == ROTATE_180DEG) {
@@ -4812,10 +7893,10 @@ public class ImageManager extends InputStream implements Runnable {
 		}
 		Logcat.v(logLevel, "Page=" + page1 + ", Half=" + half1 + ", 元画像:P1 src_x1=" + src_x[0] + ", src_y1=" + src_y[0]);
 
-		if (mMarginCut != 0) {
+		if (mMarginCutCopy1 != 0) {
 			// 余白カットありの場合
 			// 余白のサイズを計測
-			if (CallImgLibrary.GetMarginSize(mActivity, mHandler, mCacheIndex, page1, half1, 0, mMarginCut, mMarginCutColor, margin) > 0) {
+			if (CallImgLibrary.GetMarginSize(mActivity, mHandler, mCacheIndex, page1, half1, 0, mMarginCutCopy1, mMarginCutColor, margin, mMarginBlackMask, mMarginLimit, mMarginSpace, mMarginRange, mMarginStart, mMarginLevel) > 0) {
 				left[0] = margin[0];
 				right[0] = margin[1];
 				top[0] = margin[2];
@@ -4835,17 +7916,17 @@ public class ImageManager extends InputStream implements Runnable {
 			}
 			Logcat.v(logLevel, "Page=" + page2 + ", Half=" + half2 + ", 元画像:P2 src_x2=" + src_x[1] + ", src_y2=" + src_y[1]);
 
-			if (mMarginCut != 0) {
+			if (mMarginCutCopy2 != 0) {
 				// 余白カットありの場合
 				// 余白のサイズを計測
-				if (CallImgLibrary.GetMarginSize(mActivity, mHandler, mCacheIndex, page2, half2, 0, mMarginCut, mMarginCutColor, margin) > 0) {
+				if (CallImgLibrary.GetMarginSize(mActivity, mHandler, mCacheIndex, page2, half2, 0, mMarginCutCopy2, mMarginCutColor, margin, mMarginBlackMask, mMarginLimit, mMarginSpace, mMarginRange, mMarginStart, mMarginLevel) > 0) {
 					left[1] = margin[0];
 					right[1] = margin[1];
 					top[1] = margin[2];
 					bottom[1] = margin[3];
 				}
 			}
-			CallImgLibrary.GetMarginSize(mActivity, mHandler, mCacheIndex, page2, half2, 0, mMarginCut, mMarginCutColor, margin);
+			CallImgLibrary.GetMarginSize(mActivity, mHandler, mCacheIndex, page2, half2, 0, mMarginCutCopy2, mMarginCutColor, margin, mMarginBlackMask, mMarginLimit, mMarginSpace, mMarginRange, mMarginStart, mMarginLevel);
 			Logcat.v(logLevel, "Page=" + page2 + ", Half=" + half1 + ", マージン:P2 左=" + left[1] + ", 右=" + right[1] + ", 上=" + top[1] + ", 下=" + bottom[1]);
 		}
 
@@ -4873,13 +7954,13 @@ public class ImageManager extends InputStream implements Runnable {
 			// 余白カットありで縦横比を維持の場合
 
 			if (page2 != -1) {
-				if (mScrFitDual) {
+				if (mScrFitDual && src_y[0] > 0 && src_y[1] > 0) {
 					// 高さを揃える場合
 					// 上下のカット率を少ないほうに合わせる
 					if (top[0] * 1000 / src_y[0] > top[1] * 1000 / src_y[1]) {
 						top[0] = top[1] * src_y[0] / src_y[1];
 					} else {
-						top[1] = top[0] * src_y[1] / src_y[1];
+						top[1] = top[0] * src_y[1] / src_y[0];
 					}
 					if (bottom[0] * 1000 / src_y[0] > bottom[1] * 1000 / src_y[1]) {
 						bottom[0] = bottom[1] * src_y[0] / src_y[1];
@@ -4900,8 +7981,10 @@ public class ImageManager extends InputStream implements Runnable {
 				if (x * 1000 / work_x < y * 1000 / disp_y) {
 					int margin_x = (int) ((float) src_x[0] - ((float) y * ((float) work_x / (float) disp_y)));
 					margin_x = Math.max(0, margin_x);
-					left[0] = margin_x * left[0] / (left[0] + right[0]);
-					right[0] = margin_x - left[0];
+					if (!mMarginAspectMask) {
+						left[0] = margin_x * left[0] / (left[0] + right[0]);
+						right[0] = margin_x - left[0];
+					}
 				}
 			}
 			if (page2 != -1) {
@@ -4911,8 +7994,10 @@ public class ImageManager extends InputStream implements Runnable {
 					if (x * 1000 / work_x < y * 1000 / disp_y) {
 						int margin_x = (int) ((float) src_x[1] - ((float) y * ((float) work_x / (float) disp_y)));
 						margin_x = Math.max(0, margin_x);
-						left[1] = margin_x * left[1] / (left[1] + right[1]);
-						right[1] = margin_x - left[1];
+						if (!mMarginAspectMask) {
+							left[1] = margin_x * left[1] / (left[1] + right[1]);
+							right[1] = margin_x - left[1];
+						}
 					}
 				}
 			}
@@ -4924,8 +8009,10 @@ public class ImageManager extends InputStream implements Runnable {
 				if (x * 1000 / work_x > y * 1000 / disp_y) {
 					int margin_y = (int) ((float) src_y[0] - ((float) x * ((float) disp_y / (float) work_x)));
 					margin_y = Math.max(0, margin_y);
-					top[0] = margin_y * top[0] / (top[0] + bottom[0]);
-					bottom[0] = margin_y - top[0];
+					if (!mMarginAspectMask) {
+						top[0] = margin_y * top[0] / (top[0] + bottom[0]);
+						bottom[0] = margin_y - top[0];
+					}
 				}
 			}
 			if (page2 != -1) {
@@ -4935,8 +8022,10 @@ public class ImageManager extends InputStream implements Runnable {
 					if (x * 1000 / work_x > y * 1000 / disp_y) {
 						int margin_y = (int) ((float) src_y[1] - ((float) x * ((float) disp_y / (float) work_x)));
 						margin_y = Math.max(0, margin_y);
-						top[1] = margin_y * top[1] / (top[1] + bottom[1]);
-						bottom[1] = margin_y - top[1];
+						if (!mMarginAspectMask) {
+							top[1] = margin_y * top[1] / (top[1] + bottom[1]);
+							bottom[1] = margin_y - top[1];
+						}
 					}
 				}
 			}
@@ -5024,7 +8113,7 @@ public class ImageManager extends InputStream implements Runnable {
 			}
 		}
 
-		if (mMarginCut == 6) {
+		if (mMarginCut == 6 || mMarginForceIgnoreAspect) {
 			// 余白削除モードが縦横比無視の場合
 			// 元画像の縦横比を画面サイズにする
 			src_x[0] = disp_x;
@@ -5248,6 +8337,7 @@ public class ImageManager extends InputStream implements Runnable {
     		}
 		}
 
+		Logcat.w(logLevel, "拡大縮小の計算. page=" + page1 + " mode=" + mScrScaleMode + " disp=" + disp_x + "x" + disp_y + " src=" + src_cx + "x" + src_cy + " view=" + view_x + "x" + view_y + " scale=" + mScrScale + " noExpand=" + mScrNoExpand);
 		Logcat.v(logLevel, "Page=" + page1 + ", Half=" + half1 + ", 指定サイズP1 width=" + width[0] + ", height=" + height[0]);
 		Logcat.v(logLevel, "Page=" + page2 + ", Half=" + half2 + ", 指定サイズP2 width=" + width[1] + ", height=" + height[1]);
 
@@ -5287,13 +8377,13 @@ public class ImageManager extends InputStream implements Runnable {
 				Logcat.v(logLevel, "Page=" + page1 + ", Half=" + half1 + ", 画像作成開始");
 				mFileList[page1].swidth[half1] = width[0];
 				mFileList[page1].sheight[half1] = height[0];
-				if (memWriteLock(page1, half1, true)) {
+				if (memWriteLock(page1, half1, true, false)) {
 					// スケール作成
 					sendMessage(mHandler, DEF.HMSG_CACHE, 0, 2, null);
 //					long sttime = SystemClock.uptimeMillis();
-					// ComiColorMate: 着色はここではせず、キャッシュスレッドがあとでその場で行う（ccmColorizeStep）
-					int param = CallImgLibrary.ImageScaleParam(mInvert, mGray, 0, mMoire, pseland);
-					if (CallImgLibrary.ImageScale(mActivity, mHandler, mCacheIndex, page1, half1, width[0], height[0], left[0], right[0], top[0], bottom[0], mScrAlgoMode, mScrRotate, mMarginCut, mMarginCutColor, mSharpen, mBright, mGamma, param, size) >= 0) {
+					// ComiColorMate: AI着色はここではせず、キャッシュスレッドがあとでその場で行う。AI着色がオンなら本家の自動着色（疑似4色）は掛けない
+					int param = CallImgLibrary.ImageScaleParam(mInvert, mGray, mCcmColor ? 0 : mColoring, mMoire, pseland);
+					if (CallImgLibrary.ImageScale(mActivity, mHandler, mCacheIndex, page1, half1, width[0], height[0], left[0], right[0], top[0], bottom[0], mScrAlgoMode, mScrRotate, mMarginCutCopy1, mMarginCutColor, mSharpen, mBright, mGamma, param, size, mColorMatrix, mExternalFilterData) >= 0) {
 						Logcat.v(logLevel, "Page=" + page1 + ", Half=" + half1 + ", 完成サイズP1 size_w=" + size[0] + ", size_h=" + size[1]);
 						mMemCacheFlag[page1].fScale[half1] = true;
 						mMemCacheFlag[page1].fColor[half1] = false;
@@ -5333,13 +8423,13 @@ public class ImageManager extends InputStream implements Runnable {
 			else {
 				mFileList[page2].swidth[half2] = width[1];
 				mFileList[page2].sheight[half2] = height[1];
-				if (memWriteLock(page2, half2, true)) {
+				if (memWriteLock(page2, half2, true, false)) {
 					// スケール作成
 					sendMessage(mHandler, DEF.HMSG_CACHE, 0, 2, null);
 //					long sttime = SystemClock.uptimeMillis();
-					// ComiColorMate: 着色はここではせず、キャッシュスレッドがあとでその場で行う（ccmColorizeStep）
-					int param = CallImgLibrary.ImageScaleParam(mInvert, mGray, 0, mMoire, pseland);
-					if (CallImgLibrary.ImageScale(mActivity, mHandler, mCacheIndex, page2, half2, width[1], height[1], left[1], right[1], top[1], bottom[1], mScrAlgoMode, mScrRotate, mMarginCut, mMarginCutColor, mSharpen, mBright, mGamma, param, size) >= 0) {
+					// ComiColorMate: AI着色はここではせず、キャッシュスレッドがあとでその場で行う。AI着色がオンなら本家の自動着色（疑似4色）は掛けない
+					int param = CallImgLibrary.ImageScaleParam(mInvert, mGray, mCcmColor ? 0 : mColoring, mMoire, pseland);
+					if (CallImgLibrary.ImageScale(mActivity, mHandler, mCacheIndex, page2, half2, width[1], height[1], left[1], right[1], top[1], bottom[1], mScrAlgoMode, mScrRotate, mMarginCutCopy2, mMarginCutColor, mSharpen, mBright, mGamma, param, size, mColorMatrix, mExternalFilterData) >= 0) {
 						Logcat.d(logLevel, "Page=" + page2 + ", Half=" + half2 + ", 完成サイズP2 size_w=" + size[0] + ", size_h=" + size[1]);
 						mMemCacheFlag[page2].fScale[half2] = true;
 						mMemCacheFlag[page2].fColor[half2] = false;
@@ -5381,10 +8471,12 @@ public class ImageManager extends InputStream implements Runnable {
 
 		String resultPath = null;
 		mCacheBreak = true;
-		CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 1);
 		synchronized (mLock) {
+//			CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 1);
+//		}
+//		synchronized (mLock) {
 			if (!mCloseFlag) {
-				CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 0);
+//				CallImgLibrary.ImageCancel(mActivity, mHandler, mCacheIndex, 0);
 
 				// キャッシュ読込モードオン
 				new File(DEF.getBaseDirectory()).mkdirs();
@@ -5418,29 +8510,52 @@ public class ImageManager extends InputStream implements Runnable {
 					if (mFileType == FileData.FILETYPE_PDF) {
 						Logcat.d(logLevel, "PDFファイルを開きます.");
 						//ページ番号を指定してPdfRenderer.Pageインスタンスを取得する。
-						PdfRenderer.Page pdfPage = mPdfRenderer.openPage(page);
-						//PdfRenderer.Pageの情報を使って空の描画用Bitmapインスタンスを作成する。
-						Bitmap bm = Bitmap.createBitmap(pdfPage.getWidth() , pdfPage.getHeight() , Config.ARGB_8888);
-						// PDFをレンダリングする前にBitmapを白く塗る。
-						Canvas canvas = new Canvas(bm);
-						canvas.drawColor(Color.WHITE);
-						canvas.drawBitmap(bm, 0, 0, null);
-						//空のBitmapにPDFの内容を描画する。
-						pdfPage.render(bm , null,null , PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-						//PdfRenderer.Pageを閉じる、この処理を忘れると次回読み込む時に例外が発生する。
-						pdfPage.close();
-						if (bm == null) {
-							Logcat.e(logLevel, "PDFファイルのレンダリングに失敗しました.");
+						if (mPdfRenderer == null || mActivity == null) {
 							return null;
 						}
-						else {
+						PdfRenderer.Page pdfPage = mPdfRenderer.openPage(page);
+						Bitmap bm = null;
+						try {
+							// 端末の画面DPIから適切なスケール倍率を計算(72dpi基準)
+							float densityDpi = mActivity.getResources().getDisplayMetrics().densityDpi;
+							float scale = densityDpi / 72f;
+							// 画面解像度に合わせたピクセルサイズを算出
+							int Outwidth = (int) (pdfPage.getWidth() * scale);
+							int Outheight = (int) (pdfPage.getHeight() * scale);
+							Logcat.d(logLevel, "PDF Render Target Size: width=" + Outwidth + ", height=" + Outheight);
+							if (Outwidth <= 0 || Outheight <= 0) {
+								Logcat.e(logLevel, "Invalid PDF render size: " + Outwidth + "x" + Outheight);
+								return null;
+							}
+							// 計算した解像度で空のBitmapインスタンスを作成
+							bm = Bitmap.createBitmap(Outwidth, Outheight, Config.ARGB_8888);
+							// PDFをレンダリングする前にBitmapを白く塗る。
+							Canvas canvas = new Canvas(bm);
+							canvas.drawColor(Color.WHITE);
+							// PDFのPointサイズをBitmapのPixelサイズに拡大縮小するMatrixを設定
+							Matrix matrix = new Matrix();
+							matrix.postScale(scale, scale);
+							// Matrixを指定してレンダリング
+							pdfPage.render(bm, null, matrix, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+							//PdfRenderer.Pageを閉じる、この処理を忘れると次回読み込む時に例外が発生する。
 							Logcat.d(logLevel, "PDFファイルのレンダリングに成功しました.");
 							Logcat.d(logLevel, "JPG形式で保存します.");
 							// jpegで保存
 							bm.compress(Bitmap.CompressFormat.JPEG, 100, os);
 						}
+						finally {
+							if (bm == null) {
+								Logcat.e(logLevel, "PDFファイルのレンダリングに失敗しました.");
+							}
+							else {
+								if (bm != null && !bm.isRecycled()) {
+									bm.recycle();
+								}
+							}
+							pdfPage.close();
+						}
 					}
-					else if (mFileType == FILETYPE_ZIP) {
+					else if (mFileType == FILETYPE_ZIP && mSkipSevenZip) {
 						// メモリキャッシュ読込時のみZIP展開する
 						// ファイルキャッシュを作成するときはZIP展開不要
 						ZipInputStream zipStream = new ZipInputStream(new BufferedInputStream(this, BIS_BUFFSIZE));
@@ -5460,12 +8575,19 @@ public class ImageManager extends InputStream implements Runnable {
 							long nowTime = System.currentTimeMillis();
 							if (nowTime - mStartTime > (mMsgCount + 1) * 200) {
 								mMsgCount++;
-								int prog = (int) ((long) readsum * 100 / mDataSize);
-								int rate = (int) ((long) readsum * 10 / (nowTime - mStartTime));
+								int prog = 0;
+								if (mDataSize > 0) {
+									prog = (int) ((long) readsum * 100 / mDataSize);
+								}
+								long elapsedMs = nowTime - mStartTime;
+								int rate = 0;
+								if (elapsedMs > 0) {
+									rate = (int) ((long) readsum * 10L / elapsedMs);
+								}
 								sendHandler(DEF.HMSG_LOADING, prog << 24, rate, null);
 							}
 						}
-					} else if (mFileType == FILETYPE_RAR) {
+					} else if (mFileType == FILETYPE_RAR && mSkipSevenZip) {
 						// メモリキャッシュ読込時のみRAR展開する
 						// ファイルキャッシュを作成するときはRAR展開不要
 						mRarStream = new RarInputStream(new BufferedInputStream(this, BIS_BUFFSIZE), page, mFileList[page], mHandler);
@@ -5478,6 +8600,39 @@ public class ImageManager extends InputStream implements Runnable {
 								break;
 							}
 							os.write(buff, 0, readsize);
+						}
+					}
+					else if (IsArchive(mFileType)) {
+						Logcat.v(logLevel, "圧縮ファイルです. " + mFilePath + " " + mFileList[page].name);
+						int targetIndex = -1;
+						// ファイル名でインデックスを検索
+						for (int i = 0; i < numberOfItems; i++) {
+							if (mFileList[page].name.equals(mItems[i])) {
+								targetIndex = i;
+								break;
+							}
+						}
+						if (targetIndex == -1) {
+						}
+						else {
+							File cacheFile = new File(mCacheDir, mCacheName + targetIndex);
+							if (!cacheFile.exists() || cacheFile.length() == 0) {
+								LoadFileToCache(targetIndex);
+								if (!mRunningFlag) {
+									return null;
+								}
+							}
+							// キャッシュファイルファイルから直接ストリームを作成
+							InputStream fileStream = new FileInputStream(cacheFile);
+							InputStream inputStream = new BufferedInputStream(fileStream);
+							ByteArrayOutputStream bos = new ByteArrayOutputStream();
+							byte[] buffer = new byte[8192];
+							int len;
+							while ((len = inputStream.read(buffer)) != -1) {
+								bos.write(buffer, 0, len);
+							}
+							byte[] inputbuff = bos.toByteArray();
+							os.write(inputbuff, 0, inputbuff.length);
 						}
 					} else {
 						while (mRunningFlag) {
@@ -5551,19 +8706,31 @@ public class ImageManager extends InputStream implements Runnable {
 
 		@Override
 		public int read(byte[] buf, int off, int len) throws IOException {
-			int size = len;
+			if (buf == null) {
+				throw new NullPointerException("buf is null");
+			}
+			if (off < 0 || len < 0 || off > buf.length - len) {
+				throw new IndexOutOfBoundsException("off=" + off + ", len=" + len + ", buf.length=" + buf.length);
+			}
+			if (len == 0) {
+				return 0;
+			}
+			if (mInputStream == null) {
+				return -1;
+			}
+			int remaining = len;
 			int total = 0;
 			int ret = 0;
-			while (size > 0) {
-				ret = mInputStream.read(buf, off + total, size);
+			while (remaining > 0) {
 				if (!mRunningFlag) {
 					return DEF.RETURN_CODE_TERMINATED;
 				}
+				ret = mInputStream.read(buf, off + total, remaining);
 				if (ret <= 0) {
 					break;
 				}
 				total += ret;
-				size -= ret;
+				remaining -= ret;
 			}
 			if (total == 0 && ret < 0) {
 				return -1;
@@ -5574,5 +8741,713 @@ public class ImageManager extends InputStream implements Runnable {
 
 	public int getCacheIndex() {
 		return mCacheIndex;
+	}
+	// 展開の手順でソリッド書庫の先読みの有無を設定する(サムネイル画像の作成時は先読みをさせない)
+	public void setAccessMode(boolean mode) {
+		mAccessMode = mode;
+	}
+	// 圧縮ファイルからキャッシュファイルへ書き出す
+	public void LoadFileToCache(int currentPage) {
+		// パスワードに対応している圧縮ファイルをチェック
+		boolean isPasswordType = mFilePath != null && (mFilePath.toLowerCase().endsWith(".zip") || mFilePath.toLowerCase().endsWith(".rar") || mFilePath.toLowerCase().endsWith(".7z"));
+		// パスワード対応版はパスワード未対応の圧縮ファイルで誤動作する場合があるので処理を分けた
+		if (mSetArchivePassword && isPasswordType) {
+			// パスワードに対応させる場合
+			LoadFileToCachePassword(currentPage);
+		}
+		else {
+			// 通常の場合
+			LoadFileToCacheMain(currentPage);
+		}
+	}
+	// 圧縮ファイルからキャッシュファイルへ書き出す
+	public void LoadFileToCacheMain(int currentPage) {
+		int logLevel = Logcat.LOG_LEVEL_WARN;
+		Logcat.d(logLevel, "開始します.");
+		int[] indices;
+		boolean[] checklist;
+		// ここで登録(リトライ中に変更されておかしな動きになるのを防ぐ)
+		boolean mode = !mAccessMode;
+		int mStart = 0;
+		int countmax = 0;
+		int count = 0;
+		int fileseek_max = 0;
+		int error_retry_max;
+		int error_delay_max;
+		final int[] countstart = {0};
+		if (archive == null) {
+			Logcat.d(logLevel, "アーカイブが既に閉じられています.");
+			return;
+		}
+		if (mAccessType == DEF.ACCESS_TYPE_SMB) {
+			// SMBのアクセスは特別にリトライ回数と時間待ちを工夫する
+			error_retry_max = FILEERROR_RETRY_SMB;
+			error_delay_max = FILEERROR_DELAY_SMB;
+		}
+		else {
+			// ローカルパス/ストレージアクセスフレームワークの場合はリトライの必要はないがもしものために設定する
+			error_retry_max = FILEERROR_RETRY;
+			error_delay_max = FILEERROR_DELAY;
+		}
+		boolean errorcheck = false;
+		int errorcount = 0;
+		do {
+			// 中断フラグをクリア(7-Zip-JBinding-4Androidが実行を中断しないようにする)
+			if (Thread.interrupted()) {
+				Logcat.d(logLevel, "中断フラグが立っていたためクリアしました.");
+			}
+			if (mSolid && mode) {
+				// ソリッド書庫でサムネイル画像の作成以外の場合
+				int total = 0;
+				int fileseek;
+				// ソリッド書庫の場合は先読みの範囲を前後に広げる
+				fileseek = FILESEEK_MAX_SOLID;
+				fileseek_max = fileseek * 2;
+				// 先読みの先頭位置を設定
+				if (currentPage < fileseek) {
+					mStart = 0;
+				}
+				else {
+					mStart = currentPage - fileseek;
+				}
+				// 圧縮ファイルのエントリー数を得る
+				total = numberOfItems;
+				for (int i = 0; i < fileseek_max; i++) {
+					// ソリッド書庫の場合は必ず先頭から連続する必要がある
+					if ((mStart + i) >= total) {
+						// 圧縮ファイルのエントリー数を超えた場合はループ終了
+						break;
+					}
+					countmax++;
+
+				}
+				// ページの前後を先読みさせるためのリストを作成
+				indices = new int[countmax];
+				for (int i = 0; i < countmax; i++) {
+					// 登録
+					indices[count] = mStart + i;
+					count++;
+				}
+				// ソートを行う
+				indices = IntStream.of(indices).distinct().sorted().toArray();
+			}
+			else {
+				// 通常の書庫の場合は1ファイル毎に解凍する
+				indices = new int[1];
+				indices[0] = currentPage;
+			}
+			if (mSolid) {
+				// メッセージを送る
+				mMessageMode = DEF.MESSAGE_IMAGE_START;
+				sendProgress(0, 0, 0, mStart);
+			}
+			// 解凍処理を実行
+			errorcheck = false;
+			try {
+				int finalMStart = mStart;
+				int finalCount = count;
+				// 圧縮ファイルからの解凍を行う(7-Zip-JBinding-4Android)
+				archive.extract(indices, false, new IArchiveExtractCallback() {
+					BufferedOutputStream currentBufferedStream = null;
+					@Override
+					public ISequentialOutStream getStream(int index, ExtractAskMode mode) throws SevenZipException {
+						if (!mRunningFlag) {
+							// 外部から中断させる場合
+							// 例外を投げて全体の処理を強制終了させる
+							throw new SevenZipException("User cancelled extraction.");
+						}
+						if (mode != ExtractAskMode.EXTRACT) {
+							// 処理中なら
+							return null;
+						}
+						// 展開中の進捗のメッセージを送る
+						sendProgress(0, (int)((float) countstart[0] / (float)finalCount * 100), index, finalMStart + finalCount);
+						countstart[0]++;
+						try {
+							// キャッシュファイルを開く
+							File tempFile = new File(mCacheDir, mCacheName + index);
+							currentBufferedStream = new BufferedOutputStream(new FileOutputStream(tempFile), 32768);
+					        // 毎回新しくストリームを開く(EMFILEエラー対策)
+							final BufferedOutputStream fos = currentBufferedStream;
+							// ラムダ式を返す
+							return data -> {
+								try {
+									fos.write(data, 0, data.length);
+									return data.length;
+								}
+								catch (IOException e) {
+									throw new SevenZipException("Write error", e);
+								}
+							};
+					    }
+						catch (IOException e) {
+							// エラーが発生した場合もSevenZipExceptionを投げて中断させる
+							throw new SevenZipException("Failed to open stream for index " + index, e);
+						}
+					}
+	    			@Override
+					public void setOperationResult(ExtractOperationResult result) {
+						// 処理が終了した場合
+						if (currentBufferedStream != null) {
+							try {
+								currentBufferedStream.flush();
+								currentBufferedStream.close();
+							}
+							catch (IOException e) {
+							}
+							finally {
+								// 参照をクリア
+								currentBufferedStream = null;
+							}
+						}
+					}
+					public void prepareOperation(ExtractAskMode mode) {}
+					public void setCompleted(long completeValue) {}
+					public void setTotal(long totalValue) {}
+				});
+			}
+			catch (Exception e) {
+				// エラーになった
+				errorcheck = true;
+				errorcount++;
+				Logcat.e(logLevel, "", e);
+				// 中断フラグをクリア
+				Thread.interrupted();
+				// リトライ前に時間待ちを入れる
+				if (mAccessType == DEF.ACCESS_TYPE_SMB && mSmbRetryMode) {
+					// SMBのリトライ回数に応じて段階的に待ち時間を延ばしてNASの制限に引っかかりにくくする
+					long dynamicDelay = (long) FILEERROR_DELAY_SMB_LONG * errorcount; 
+					try {
+						// 最大30秒
+						Thread.sleep(Math.min(dynamicDelay, 30000));
+					}
+					catch (Exception ex) {
+					}
+				}
+				else {
+					// ローカル/SAFの場合は定数通りのウェイト
+					try {
+						Thread.sleep(error_delay_max); 
+					}
+					catch (Exception ex) {
+					}
+				}
+			}
+			// もしもエラーになった場合はリトライを行う
+		} while (errorcheck && errorcount < error_retry_max && mRunningFlag);
+		if (errorcount > 0) {
+			Logcat.v(logLevel, "errorcount=" + errorcount);
+		}
+		if (mSolid) {
+			mMessageMode = DEF.MESSAGE_IMAGE_END;
+			sendProgress(0, 0, 0, 0);
+		}
+	}
+	// 圧縮ファイルからキャッシュファイルへ書き出す(パスワード対応)
+	public void LoadFileToCachePassword(int currentPage) {
+		int logLevel = Logcat.LOG_LEVEL_WARN;
+		// 前の解凍が終わるまでここで順番待ち(ブロック)させる(これを入れないとサムネイル画像の大量リクエストで溢れる可能性があるため)
+		synchronized (extractionLock) {
+			while (isExtractingNow) {
+				try {
+					// 前の処理が終わる(notifyされる)のを待つ
+					extractionLock.wait();
+				}
+				catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					return;
+				}
+			}
+			isExtractingNow = true;
+		}
+		try {
+			Logcat.d(logLevel, "開始します.");
+			// この書庫固有のパスワードをSharedPreferencesから最初に読み込む
+			if (mArchivePassword == null || mArchivePassword.isEmpty()) {
+				mArchivePassword = (mSetArchivePassword && mSaveArchivePassword) ? loadPasswordFromPreferences(mFilePath) : "";
+			}
+
+			int[] indices;
+			boolean[] checklist;
+			// ここで登録(リトライ中に変更されておかしな動きになるのを防ぐ)
+			boolean mode = !mAccessMode;
+			int mStart = 0;
+			int countmax = 0;
+			int count = 0;
+			int fileseek_max = 0;
+			int error_retry_max;
+			int error_delay_max;
+			final int[] countstart = {0};
+			if (archive == null) {
+				Logcat.d(logLevel, "アーカイブが既に閉じられています.");
+				return;
+			}
+			if (mAccessType == DEF.ACCESS_TYPE_SMB) {
+				// SMBのアクセスは特別にリトライ回数と時間待ちを工夫する
+				error_retry_max = FILEERROR_RETRY_SMB;
+				error_delay_max = FILEERROR_DELAY_SMB;
+			}
+			else {
+				// ローカルパス/ストレージアクセスフレームワークの場合はリトライの必要はないがもしものために設定する
+				error_retry_max = FILEERROR_RETRY;
+				error_delay_max = FILEERROR_DELAY;
+			}
+			boolean errorcheck = false;
+			int errorcount = 0;
+			mPasswordRetryCount = 0;
+			// エラーメッセージ表示用フラグ
+			boolean hasErrorOccurred = false;
+			do {
+				// 中断フラグをクリア(7-Zip-JBinding-4Androidが実行を中断しないようにする)
+				if (Thread.interrupted()) {
+					Logcat.d(logLevel, "中断フラグが立っていたためクリアしました.");
+				}
+				if (mSolid && mode) {
+					// ソリッド書庫でサムネイル画像の作成以外の場合
+					int total = 0;
+					int fileseek;
+					// ソリッド書庫の場合は先読みの範囲を前後に広げる
+					fileseek = FILESEEK_MAX_SOLID;
+					fileseek_max = fileseek * 2;
+					// 先読みの先頭位置を設定
+					if (currentPage < fileseek) {
+						mStart = 0;
+					}
+					else {
+						mStart = currentPage - fileseek;
+					}
+					// 圧縮ファイルのエントリー数を得る
+					total = numberOfItems;
+					for (int i = 0; i < fileseek_max; i++) {
+						// ソリッド書庫の場合は必ず先頭から連続する必要がある
+						if ((mStart + i) >= total) {
+							// 圧縮ファイルのエントリー数を超えた場合はループ終了
+							break;
+						}
+						countmax++;
+
+					}
+					// ページの前後を先読みさせるためのリストを作成
+					indices = new int[countmax];
+					for (int i = 0; i < countmax; i++) {
+						// 登録
+						indices[count] = mStart + i;
+						count++;
+					}
+					// ソートを行う
+					indices = IntStream.of(indices).distinct().sorted().toArray();
+				}
+				else {
+					// 通常の書庫の場合は1ファイル毎に解凍する
+					indices = new int[1];
+					indices[0] = currentPage;
+				}
+				// 解凍処理を実行
+				errorcheck = false;
+				try {
+					int finalMStart = mStart;
+					int finalCount = count;
+					// 圧縮ファイルからの解凍を行う(7-Zip-JBinding-4Android)
+					archive.extract(indices, false, new ArchiveExtractCallbackWithPassword(
+						mArchivePassword, mFilePath, hasErrorOccurred, finalCount, finalMStart, countstart,
+						new Runnable() {
+							@Override
+							public void run() {
+								// パスワード認証および検証が完了し、実際のデータ書き込みがスタートする直前のタイミングで進捗開始を通知
+								mMessageMode = DEF.MESSAGE_IMAGE_START;
+								sendProgress(0, 0, 0, finalMStart);
+							}
+						}
+					));
+					// 成功したら次回のためにカウンタやエラーフラグをリセット(mArchivePasswordは同一書庫内での利便性のため保持)
+					mPasswordRetryCount = 0;
+					hasErrorOccurred = false;
+					// 解凍に成功したら、この書庫専用のパスワードとして保存する
+					if (mArchivePassword != null && !mArchivePassword.isEmpty() && mSetArchivePassword && mSaveArchivePassword) {
+						savePasswordToPreferences(mFilePath, mArchivePassword);
+					}
+
+					Logcat.d(logLevel, "ファイルの解凍に成功しました。");
+					break; // 正常終了
+				}
+				catch (Exception e) {
+					if (!mSetArchivePassword) {
+						mRunningFlag = false;
+						break;
+					}
+					// ユーザーがキャンセルした場合
+					if (e.getMessage() != null && (e.getMessage().contains("Password input cancelled") || e.getMessage().contains("cancelled"))) {
+						Logcat.d(logLevel, "ユーザーによってパスワード入力がキャンセルされました。");
+						mRunningFlag = false;
+						break;
+					}
+					// エラー内容から「パスワード間違い・暗号化エラー」なのか「ネットワーク/I/Oエラー」なのかを判定
+					String errorMsg = e.getMessage() != null ? e.getMessage() : "";
+					boolean isPasswordError = errorMsg.contains("Password") || errorMsg.contains("password") || errorMsg.contains("CRC");
+
+					if (isPasswordError) {
+						// パスワード間違い・解凍エラーの処理
+						Logcat.e(logLevel, "解凍エラー（パスワード間違いの可能性）", e);
+						mPasswordRetryCount++;
+						// パスワード間違い・エラー時はこの書庫用の保存データをクリア
+						clearPasswordFromPreferences(mFilePath);
+						mArchivePassword = "";
+
+						// 試行回数上限を超えた場合
+						if (mPasswordRetryCount >= PASSWORD_RETRY_MAX) {
+							Logcat.e(logLevel, "パスワードの試行回数が上限に達しました。");
+							mActivity.runOnUiThread(() -> 
+								Toast.makeText(mActivity, R.string.inputpasswordabort, Toast.LENGTH_SHORT).show()
+							);
+							mRunningFlag = false;
+							break;
+						}
+					}
+					else {
+						// ネットワーク共有(SMB)やファイルIOなどのエラーの場合
+						Logcat.e(logLevel, "ネットワークまたはファイルI/Oエラーによるリトライ", e);
+					}
+					// 次回ループ時は「エラー発生状態(パスワード間違い)」としてダイアログを出す
+					hasErrorOccurred = true;
+					errorcheck = true;
+					errorcount++;
+					Logcat.e(logLevel, "", e);
+					// 中断フラグをクリア
+					Thread.interrupted();
+					// リトライ前に時間待ちを入れる
+					if (mAccessType == DEF.ACCESS_TYPE_SMB && mSmbRetryMode) {
+						// SMBのリトライ回数に応じて段階的に待ち時間を延ばしてNASの制限に引っかかりにくくする
+						long dynamicDelay = (long) FILEERROR_DELAY_SMB_LONG * errorcount; 
+						try {
+							// 最大30秒
+							Thread.sleep(Math.min(dynamicDelay, 30000));
+						}
+						catch (Exception ex) {
+						}
+					}
+					else {
+						// ローカル/SAFの場合は定数通りのウェイト
+						try {
+							Thread.sleep(error_delay_max); 
+						}
+						catch (Exception ex) {
+						}
+					}
+				}
+				// もしもエラーになった場合はリトライを行う
+			} while (errorcheck && errorcount < error_retry_max && mRunningFlag);
+			if (errorcount > 0) {
+				Logcat.v(logLevel, "errorcount=" + errorcount);
+			}
+			// 処理終了時(成功・キャンセル・上限到達いずれの場合も)に進捗ダイアログを閉じるシグナルを送る
+			mMessageMode = DEF.MESSAGE_IMAGE_END;
+			sendProgress(0, 0, 0, 0);
+		}
+		finally {
+			// 処理が成功・失敗・キャンセルいずれの場合でも、必ずフラグを解除して次を受け付けられるようにする
+			synchronized (extractionLock) {
+				isExtractingNow = false;
+				extractionLock.notifyAll();
+			}
+		}
+	}
+	// 圧縮ファイルからの解凍を行うコールバック(7-Zip-JBinding-4Android)
+	private class ArchiveExtractCallbackWithPassword implements IArchiveExtractCallback, ICryptoGetTextPassword {
+		private final String initialPassword;
+		private final String archivePath;
+		private final boolean showErrorMessage;
+		private final int finalCount;
+		private final int finalMStart;
+		private final int[] countstartRef;
+		private final Runnable onStarted;
+		private BufferedOutputStream currentBufferedStream = null;
+		// パスワードが入力され準備完了したかどうか
+		private boolean isPasswordReady = false;
+		// 進捗ダイアログの開始シグナルが送出されたかどうか
+		private boolean hasProgressStarted = false;
+		// 暗号化書庫でパスワード要求が発生したかどうか
+		private boolean isCryptoRequested = false;
+		// 全ての抽出・クリーンアップが完了したかどうか
+		private boolean isFinished = false;
+		private static String cachedPassword = "";
+
+		public ArchiveExtractCallbackWithPassword(String password, String archivePath, boolean showErrorMessage, int finalCount, int finalMStart, int[] countstartRef, Runnable onStarted) {
+			this.archivePath = archivePath;
+
+			String validPassword = password;
+			// 静的キャッシュまたはSharedPreferencesを確認
+			if (validPassword == null || validPassword.isEmpty()) {
+				validPassword = (mSetArchivePassword) ? cachedPassword : "";
+			}
+			if (validPassword == null || validPassword.isEmpty()) {
+				validPassword = (mSetArchivePassword && mSaveArchivePassword) ? loadPasswordFromPreferences(archivePath) : "";
+			}
+
+			if (validPassword != null && !validPassword.isEmpty() && mSetArchivePassword) {
+				this.initialPassword = validPassword;
+				cachedPassword = validPassword;
+				this.isPasswordReady = true;
+			}
+			else {
+				this.initialPassword = "";
+			}
+			this.showErrorMessage = showErrorMessage;
+			this.finalCount = finalCount;
+			this.finalMStart = finalMStart;
+			this.countstartRef = countstartRef;
+			this.onStarted = onStarted;
+		}
+		// 安全に一度だけ進捗開始を呼び出すヘルパーメソッド
+		private void triggerStartIfNeeded() {
+			// 既に終了している場合は何もしない
+			if (isFinished || !mSetArchivePassword) return;
+			// 暗号化書庫でありながらパスワードが未入力の段階では、ダイアログのかぶりを防ぐため進捗を開始しない
+			if (isCryptoRequested && !isPasswordReady) {
+				return;
+			}
+			if (!hasProgressStarted) {
+				hasProgressStarted = true;
+				if (onStarted != null) {
+					onStarted.run();
+				}
+			}
+		}
+
+		@Override
+		public String cryptoGetTextPassword() throws SevenZipException {
+			// パスワードが要求された＝暗号化ファイルであると記録
+			isCryptoRequested = true;
+			// すでにキャンセルされている、または処理フラグが折れている場合はダイアログを出さずに即座に終了する
+			if (!mRunningFlag || isFinished) {
+				throw new SevenZipException("Password input cancelled by user.");
+			}
+			// 静的キャッシュまたはSharedPreferencesを確認
+			if (cachedPassword == null || cachedPassword.trim().isEmpty()) {
+				cachedPassword = (mSetArchivePassword && mSaveArchivePassword) ? loadPasswordFromPreferences(archivePath) : "";
+			}
+			if (cachedPassword != null && !cachedPassword.trim().isEmpty() && mSetArchivePassword) {
+				isPasswordReady = true;
+				return cachedPassword;
+			}
+			if (!mSetArchivePassword) return null;
+			final String[] enteredPassword = new String[1];
+			final boolean[] isCancelled = {false};
+			final CountDownLatch latch = new CountDownLatch(1);
+			// UIスレッドでパスワード入力ダイアログを表示する
+			mActivity.runOnUiThread(new Runnable() {
+				@Override
+				public void run() {
+					AlertDialog.Builder builder = new AlertDialog.Builder(mActivity, R.style.MyAlertDialogStyle);
+					builder.setTitle(R.string.inputpassword);
+					if (showErrorMessage) {
+						builder.setMessage(R.string.inputpasswordnext);
+					}
+					else {
+						builder.setMessage(R.string.inputpasswordfirst);
+					}
+					// 入力用EditTextの作成
+					final EditText input = new EditText(mActivity);
+					input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+					builder.setView(input);
+					// OKボタン
+					builder.setPositiveButton(R.string.btnOK, new DialogInterface.OnClickListener() {
+						@Override
+						public void onClick(DialogInterface dialog, int which) {
+							String rawInput = input.getText().toString();
+							// 前後の空白を自動削除して空文字チェックに備える
+							enteredPassword[0] = rawInput != null ? rawInput.trim() : "";
+							// 待機を解除
+							latch.countDown();
+						}
+					});
+					// キャンセルボタン
+					builder.setNegativeButton(R.string.btnCancel, new DialogInterface.OnClickListener() {
+						@Override
+						public void onClick(DialogInterface dialog, int which) {
+							enteredPassword[0] = "";
+							isCancelled[0] = true;
+							// キャンセル時に全体の実行フラグをオフにする
+							mRunningFlag = false;
+							// 待機を解除
+							latch.countDown();
+						}
+					});
+					// ダイアログ外タップや戻るキーでキャンセルされた場合
+					builder.setOnCancelListener(new DialogInterface.OnCancelListener() {
+						@Override
+						public void onCancel(DialogInterface dialog) {
+							enteredPassword[0] = "";
+							isCancelled[0] = true;
+							// キャンセル時に全体の実行フラグをオフにする
+							mRunningFlag = false;
+							latch.countDown();
+						}
+					});
+					builder.show();
+				}
+			});
+			try {
+				// ユーザーが入力し終わるまでバックグラウンドスレッドをここで一時停止して待つ
+				latch.await();
+			}
+			catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				throw new SevenZipException("Password input interrupted", e);
+			}
+			if (isCancelled[0] || !mRunningFlag || enteredPassword[0] == null) {
+				throw new SevenZipException("Password input cancelled by user.");
+			}
+			// 空白のみ(空文字)が入力された場合は無効なパスワードとして例外を投げる
+			if (enteredPassword[0].isEmpty()) {
+				throw new SevenZipException("Password cannot be empty.");
+			}
+			cachedPassword = enteredPassword[0];
+			mArchivePassword = cachedPassword;
+			if (mSetArchivePassword && mSaveArchivePassword) savePasswordToPreferences(archivePath, cachedPassword);
+			isPasswordReady = true;
+			return cachedPassword;
+		}
+		@Override
+		public ISequentialOutStream getStream(int index, ExtractAskMode mode) throws SevenZipException {
+			if (!mRunningFlag || isFinished) {
+				// 外部から中断させる場合
+				// 例外を投げて全体の処理を強制終了させる
+				throw new SevenZipException("User cancelled extraction.");
+			}
+			if (mode != ExtractAskMode.EXTRACT) {
+				// 処理中なら
+				return null;
+			}
+			// パスワード要求があるのにまだ入力・準備ができていない検証段階では、進捗を開始せずストリームだけ返す(ダイアログかぶり防止)
+			if (isCryptoRequested && !isPasswordReady) {
+				// パスワード入力待ちの裏で呼ばれた場合はストリームだけ返して進捗はスキップ
+				try {
+					File tempFile = new File(mCacheDir, mCacheName + index);
+					currentBufferedStream = new BufferedOutputStream(new FileOutputStream(tempFile), 32768);
+					final BufferedOutputStream fos = currentBufferedStream;
+					return data -> {
+						try {
+							fos.write(data, 0, data.length);
+							return data.length;
+						}
+						catch (IOException e) {
+							throw new SevenZipException("Write error", e);
+						}
+					};
+				}
+				catch (IOException e) {
+					throw new SevenZipException("Failed to open stream for index " + index, e);
+				}
+			}
+			try {
+				// キャッシュファイルを開く
+				File tempFile = new File(mCacheDir, mCacheName + index);
+				currentBufferedStream = new BufferedOutputStream(new FileOutputStream(tempFile), 32768);
+		        // 毎回新しくストリームを開く(EMFILEエラー対策)
+				final BufferedOutputStream fos = currentBufferedStream;
+				// ラムダ式を返す
+				return data -> {
+					try {
+						// すでに完了している場合は進捗を送らない
+						if (isFinished) {
+							fos.write(data, 0, data.length);
+							return data.length;
+						}
+						// 実際のデータ書き込みが始まった瞬間に初めて進捗開始を許可する
+						triggerStartIfNeeded();
+						// 進捗が 100% を超えないように安全にクランプする
+						int progressPercent = (finalCount > 0) ? (int)((float) countstartRef[0] / (float)finalCount * 100) : 100;
+						if (progressPercent > 100) progressPercent = 100;
+						
+						sendProgress(0, progressPercent, index, finalMStart + finalCount);
+						
+						fos.write(data, 0, data.length);
+						return data.length;
+					}
+					catch (IOException e) {
+						throw new SevenZipException("Write error", e);
+					}
+				};
+			}
+			catch (IOException e) {
+				// エラーが発生した場合もSevenZipExceptionを投げて中断させる
+				throw new SevenZipException("Failed to open stream for index " + index, e);
+			}
+		}
+		@Override
+		public void setOperationResult(ExtractOperationResult result) {
+			// ストリームの後処理・クローズ
+			if (currentBufferedStream != null) {
+				try {
+					currentBufferedStream.flush();
+					currentBufferedStream.close();
+				}
+				catch (IOException ignored) {
+				}
+				finally {
+					// 参照をクリア
+					currentBufferedStream = null;
+				}
+			}
+			// 結果をチェックし、OK以外(パスワード間違いなど)の場合の処理を行う
+			if (result != ExtractOperationResult.OK) {
+				// 間違ったパスワードをキャッシュから即座に削除する
+				cachedPassword = ""; 
+				mArchivePassword = "";
+				clearPasswordFromPreferences(archivePath);
+				isPasswordReady = false;
+			}
+			else {
+				// ファイルが1つ正常に抽出されるごとにカウントを進める
+				countstartRef[0]++;
+				// すべてのカウント(あるいは最終目標)に達したら完了フラグを立てて、以後の無関係な進捗イベントをブロックする
+				if (countstartRef[0] >= finalCount) {
+					isFinished = true;
+				}
+			}
+		}
+
+		@Override
+		public void setTotal(long total) {}
+
+		@Override
+		public void prepareOperation(ExtractAskMode mode) {}
+
+		@Override
+		public void setCompleted(long complete) {}
+		// パスワード入力のキャッシュをクリア(これを入れないと同じパスワードのファイルがあると無条件で通ってしまうため)
+		public static void clearPasswordCache() {
+			cachedPassword = "";
+			mArchivePassword = "";
+			mPasswordRetryCount = 0;
+		}
+	}
+	// archivePath が空でないかチェックするヘルパー
+	private String getValidKey(String archivePath) {
+		if (archivePath == null || archivePath.isEmpty()) {
+			return "default_archive_password";
+		}
+		return archivePath + "_password";
+	}
+	// パスワードを保存
+	private void savePasswordToPreferences(String archivePath, String password) {
+		if (mActivity == null) return;
+		String key = getValidKey(archivePath);
+		SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(mActivity);
+		prefs.edit().putString(key, password).apply();
+	}
+	// パスワードを読み込み
+	public String loadPasswordFromPreferences(String archivePath) {
+		if (mActivity == null) return "";
+		String key = getValidKey(archivePath);
+		SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(mActivity);
+		return prefs.getString(key, "");
+	}
+	// パスワードを削除
+	public void clearPasswordFromPreferences(String archivePath) {
+		if (mActivity == null) return;
+		String key = getValidKey(archivePath);
+		SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(mActivity);
+		prefs.edit().remove(key).apply();
 	}
 }

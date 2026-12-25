@@ -3,6 +3,8 @@ package src.comitton.cropimageview;
 import android.annotation.SuppressLint;
 import android.app.ProgressDialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
@@ -11,16 +13,20 @@ import android.os.Message;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.Log;
+import android.view.OrientationEventListener;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.preference.PreferenceManager;
 
 import jp.dip.muracoro.comittonx.R;
 import src.comitton.common.DEF;
 import src.comitton.common.Logcat;
 import src.comitton.imageview.ImageManager;
+import src.comitton.config.SetCommonActivity;
 
 
 public class CropImageActivity extends AppCompatActivity implements Runnable, TextWatcher, CropImageView.CropCallback{
@@ -34,16 +40,54 @@ public class CropImageActivity extends AppCompatActivity implements Runnable, Te
 
 
     private CropImageView mCropImageView;
-    private ProgressDialog mProgress;
     private EditText mEditAspectRatio;
     float mAspectRatio;
 
     private Thread mThread;
     private Bitmap mBitmap;
 
+	private boolean mNotice = false;
+	private boolean mImmEnable = false;
+	private final int mSdkVersion = android.os.Build.VERSION.SDK_INT;
+	private static int mviewrota;
+	private static OrientationEventListener orientationEventListener = null;
+	private static int deviceOrientation = -1;
+	private static SharedPreferences sharedPreferences;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+		sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
+
+		mNotice = SetCommonActivity.getForceHideStatusBar(sharedPreferences);
+		if (mNotice) {
+			// 通知領域非表示
+			getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+		}
+		mImmEnable = SetCommonActivity.getForceHideNavigationBar(sharedPreferences);
+		if (mImmEnable && mSdkVersion >= 19) {
+			int uiOptions = getWindow().getDecorView().getSystemUiVisibility();
+				uiOptions |= View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+				uiOptions |= View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+				getWindow().getDecorView().setSystemUiVisibility(uiOptions);
+		}
+		SetOrientationEventListener(this, sharedPreferences);
+
+		// 全画面(Edge-to-Edge)を可能な限り抑制する
+		androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
+		View root = findViewById(android.R.id.content);
+		androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+			// 直接数値を取り出す
+			int l = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()).left;
+			int t = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()).top;
+			int r = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()).right;
+			int b = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()).bottom;
+			// この箱自体に余白を持たせることで中のView(onTouchEventを持つViewを押し戻す
+			v.setPadding(l, t, r, b);
+			return androidx.core.view.WindowInsetsCompat.CONSUMED;
+		});
+
         setContentView(R.layout.cropimage);
 
         Intent intent = getIntent();
@@ -62,12 +106,6 @@ public class CropImageActivity extends AppCompatActivity implements Runnable, Te
         mCropImageView = (CropImageView) findViewById(R.id.cropImageView);
         mCropImageView.setAspectRatio(mAspectRatio);
         mCropImageView.setCallback(this);
-
-        mProgress = new ProgressDialog(this, R.style.MyDialog);
-        mProgress.setIndeterminate(true);
-        mProgress.setMessage("Loading...");
-        mProgress.setProgressStyle(ProgressDialog.STYLE_SPINNER);
-        mProgress.show();
 
         mThread = new Thread(this);
         mThread.start();
@@ -104,7 +142,7 @@ public class CropImageActivity extends AppCompatActivity implements Runnable, Te
             @Override
             public void onClick(View v) {
                 mAspectRatio -= 0.01f;
-                mEditAspectRatio.setText(String.format("%.3f", mAspectRatio));
+                mEditAspectRatio.setText(String.format(java.util.Locale.ROOT, "%.3f", mAspectRatio));
             }
         });
         Button btnPlus = (Button) findViewById(R.id.btn_plus);
@@ -112,7 +150,7 @@ public class CropImageActivity extends AppCompatActivity implements Runnable, Te
             @Override
             public void onClick(View v) {
                 mAspectRatio += 0.01f;
-                mEditAspectRatio.setText(String.format("%.3f", mAspectRatio));
+                mEditAspectRatio.setText(String.format(java.util.Locale.ROOT, "%.3f", mAspectRatio));
             }
         });
 
@@ -144,7 +182,7 @@ public class CropImageActivity extends AppCompatActivity implements Runnable, Te
         ImageManager imageMgr = null;
         if(mCropPath == null) {
             imageMgr = new ImageManager(this, mPath, mFile, mUser, mPass, ImageManager.FILESORT_NAME_UP, handler,true, ImageManager.OPENMODE_THUMBSORT, 1);
-            imageMgr.LoadImageList(0, 0, 0);
+            imageMgr.LoadImageList(0, 0, 0, 0, 0);
             mCropPath = imageMgr.decompFile(mPage, null);
         }
         if(mCropPath != null) {
@@ -177,12 +215,11 @@ public class CropImageActivity extends AppCompatActivity implements Runnable, Te
                 }
             }
         }
-        mProgress.dismiss();
         handler.sendMessage(message);
     }
 
     public void cropCallback(float aspectRatio){
-        mEditAspectRatio.setText(String.format("%.3f", aspectRatio));
+        mEditAspectRatio.setText(String.format(java.util.Locale.ROOT, "%.3f", aspectRatio));
     }
 
     private final Handler handler = new Handler() {
@@ -190,7 +227,6 @@ public class CropImageActivity extends AppCompatActivity implements Runnable, Te
         public void handleMessage(Message message){
             switch (message.what){
                 case DEF.HMSG_LOADING: // ロード状況表示
-                    mProgress.setMessage( String.valueOf(message.arg1 >> 24) + "%\n" + ((float) message.arg2 / 10) + "KB/S");
                     break;
                 case DEF.HMSG_LOAD_END:
                     mCropImageView.setImageBitmap(mBitmap);
@@ -200,9 +236,6 @@ public class CropImageActivity extends AppCompatActivity implements Runnable, Te
                     finish();
                     break;
                 case DEF.HMSG_PROGRESS:
-                    if (message.obj != null) {
-                        mProgress.setMessage(message.obj.toString());
-                    }
                     break;
                 case DEF.HMSG_WORKSTREAM:
                     // ファイルアクセスの表示
@@ -210,6 +243,125 @@ public class CropImageActivity extends AppCompatActivity implements Runnable, Te
             }
         }
     };
+
+	private static void RotateMain(AppCompatActivity activity, int orientation, int viewrota) {
+		if (orientation == OrientationEventListener.ORIENTATION_UNKNOWN) {
+			return;
+		}
+		if (orientation >= 45 && orientation < 135) {
+			// 90度
+			if (deviceOrientation != 3) {
+				deviceOrientation = 3;
+				if (viewrota == DEF.ROTATE_ALL_AUTO_REVERSE_PORTRAIT || viewrota == DEF.ROTATE_ALL_AUTO || viewrota == DEF.ROTATE_ALL_LANDSCAPE) {
+					// 横上下反転
+					activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE);
+				}
+				if (viewrota == DEF.ROTATE_ALL_AUTO_REVERSE_PORTRAIT_LANDSCAPE || viewrota == DEF.ROTATE_ALL_AUTO_REVERSE_LANDSCAPE || viewrota == DEF.ROTATE_ALL_REVERSE_LANDSCAPE) {
+					// 横通常表示
+					activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+				}
+			}
+		}
+		else if (orientation >= 135 && orientation < 225) {
+			// 180度
+			if (deviceOrientation != 2) {
+				deviceOrientation = 2;
+				if (viewrota == DEF.ROTATE_ALL_AUTO_REVERSE_LANDSCAPE || viewrota == DEF.ROTATE_ALL_AUTO || viewrota == DEF.ROTATE_ALL_PORTRAIT) {
+					// 縦上下反転
+					activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT);
+				}
+				if (viewrota == DEF.ROTATE_ALL_AUTO_REVERSE_PORTRAIT_LANDSCAPE || viewrota == DEF.ROTATE_ALL_AUTO_REVERSE_PORTRAIT || viewrota == DEF.ROTATE_ALL_REVERSE_PORTRAIT) {
+					// 縦通常表示
+					activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+				}
+			}
+		}
+		else if (orientation >= 225 && orientation < 315) {
+			// 270度
+			if (deviceOrientation != 1) {
+				deviceOrientation = 1;
+				if (viewrota == DEF.ROTATE_ALL_AUTO_REVERSE_LANDSCAPE || viewrota == DEF.ROTATE_ALL_AUTO_REVERSE_PORTRAIT_LANDSCAPE || viewrota == DEF.ROTATE_ALL_REVERSE_LANDSCAPE) {
+					// 横上下反転
+					activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE);
+				}
+				if (viewrota == DEF.ROTATE_ALL_AUTO || viewrota == DEF.ROTATE_ALL_LANDSCAPE || viewrota == DEF.ROTATE_ALL_AUTO_REVERSE_PORTRAIT) {
+					// 横通常表示
+					activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+				}
+			}
+		}
+		else {
+			// 0度
+			if (deviceOrientation != 0) {
+				deviceOrientation = 0;
+				if (viewrota == DEF.ROTATE_ALL_AUTO_REVERSE_PORTRAIT || viewrota == DEF.ROTATE_ALL_AUTO_REVERSE_PORTRAIT_LANDSCAPE || viewrota == DEF.ROTATE_ALL_REVERSE_PORTRAIT) {
+					// 縦上下反転
+					activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT);
+				}
+				if (viewrota == DEF.ROTATE_ALL_AUTO || viewrota == DEF.ROTATE_ALL_PORTRAIT || viewrota == DEF.ROTATE_ALL_AUTO_REVERSE_LANDSCAPE) {
+					// 縦通常表示
+					activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+				}
+			}
+		}
+	}
+
+	public static void SetOrientationEventListener(AppCompatActivity activity, SharedPreferences sharedPreferences) {
+		// 起動時は回転動作にならないので固定値の場合は個別で設定する
+		mviewrota = SetCommonActivity.getViewRotaAll(sharedPreferences);
+		if (!SetCommonActivity.getForceTradOldViewRotate(sharedPreferences)) {
+			// 従来の設定で回転させる
+			DEF.setRotationAll(activity, mviewrota);
+			return;
+		}
+		deviceOrientation = -1;
+		switch (mviewrota) {
+			case 1:
+				RotateMain(activity, 0, mviewrota);
+				break;
+			case 2:
+				RotateMain(activity ,270, mviewrota);
+				break;
+			case 6:
+				RotateMain(activity, 180, mviewrota);
+				break;
+			case 7:
+				RotateMain(activity, 90, mviewrota);
+				break;
+		}
+		orientationEventListener = new OrientationEventListener(activity) {
+			// 傾きセンサーの角度を得る
+			public void onOrientationChanged(int orientation) {
+				RotateMain(activity, orientation, mviewrota);
+			}
+		};
+	}
+
+	public static void SetOrientationEventListenerEnable(SharedPreferences sharedPreferences) {
+		if (!SetCommonActivity.getForceTradOldViewRotate(sharedPreferences) || orientationEventListener == null) {
+			return;
+		}
+		orientationEventListener.enable();
+	}
+
+	public static void SetOrientationEventListenerDisable(SharedPreferences sharedPreferences) {
+		if (!SetCommonActivity.getForceTradOldViewRotate(sharedPreferences) || orientationEventListener == null) {
+			return;
+		}
+		orientationEventListener.disable();
+	}
+
+	@Override
+	protected void onResume() {
+		super.onResume();
+		// バックグラウンドからフォアグランドに戻った時
+		SetOrientationEventListenerEnable(sharedPreferences);
+	}
+	@Override
+	protected void onPause() {
+		super.onPause();
+		SetOrientationEventListenerDisable(sharedPreferences);
+	}
 
     @Override
     public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -221,7 +373,18 @@ public class CropImageActivity extends AppCompatActivity implements Runnable, Te
 
     @Override
     public void afterTextChanged(Editable s) {
-        mAspectRatio = Float.parseFloat(s.toString());
+        float ratio;
+        try {
+            ratio = Float.parseFloat(s.toString());
+        }
+        catch (NumberFormatException e) {
+            // 入力途中(空や"."だけ)は数値にならないので、前の値のままにする
+            return;
+        }
+        if (Float.isNaN(ratio) || Float.isInfinite(ratio)) {
+            return;
+        }
+        mAspectRatio = ratio;
         if(mAspectRatio < 0.1f)
             mAspectRatio = 0.1f;
         mCropImageView.setAspectRatio(mAspectRatio);

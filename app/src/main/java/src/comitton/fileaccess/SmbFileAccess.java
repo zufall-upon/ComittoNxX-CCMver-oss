@@ -25,18 +25,23 @@ import jcifs.CIFSContext;
 import jcifs.CIFSException;
 import jcifs.context.SingletonContext;
 import jcifs.smb.NtlmPasswordAuthenticator;
+import jcifs.smb.NtlmPasswordAuthentication;
 import jcifs.smb.SmbException;
 import jcifs.smb.SmbFile;
 import jcifs.smb.SmbFileInputStream;
 import jcifs.smb.SmbFileOutputStream;
 import jcifs.smb.SmbRandomAccessFile;
+import jcifs.config.PropertyConfiguration;
+import jcifs.context.BaseContext;
 import jp.dip.muracoro.comittonx.R;
 import src.comitton.common.DEF;
 import src.comitton.common.Logcat;
 import src.comitton.fileview.data.FileData;
+import src.comitton.fileview.FileSelectActivity;
 
 public class SmbFileAccess {
 	private static final String TAG = "SmbFileAccess";
+	private static boolean mSmbAccessSwitch = false;
 
 	private static String[] parseUri(@NonNull final String uri) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
@@ -113,19 +118,36 @@ public class SmbFileAccess {
 		SmbFile sfile = null;
 		NtlmPasswordAuthenticator smbAuth;
 		CIFSContext context;
+		BaseContext baseContext;
+		boolean smb_mode = FileSelectActivity.getSmbMode();
 
 		// SMBの基本設定
 		Properties prop = new Properties();
 
 		// SMB1, SMB202, SMB210, SMB300, SMB302, SMB311
-		prop.setProperty("jcifs.smb.client.minVersion", "SMB1");
-		prop.setProperty("jcifs.smb.client.maxVersion", "SMB311");
+		if (smb_mode) {
+			// ComittoN 互換モードはSMB1決め打ちなのでSMB1に特化する
+			prop.setProperty("jcifs.smb.client.minVersion", "SMB1");
+			prop.setProperty("jcifs.smb.client.maxVersion", "SMB1");
+		}
+		else {
+			prop.setProperty("jcifs.smb.client.minVersion", "SMB1");
+			prop.setProperty("jcifs.smb.client.maxVersion", "SMB311");
+		}
 
 		// https://github.com/AgNO3/jcifs-ng/issues/171
 		prop.setProperty("jcifs.traceResources", "false");
 
 		// JCIFSのログを出力しない
 		prop.setProperty("jcifs.util.loglevel", "0");
+
+		// 待ち時間(ミリ秒). 初期値(応答30秒・接続/ソケット35秒)だと、通信が途切れたときに
+		// 失敗と判断するまで長くかかり、ぐるぐるが出続ける.
+		// NAS(pve-samba)のディスクは省電力で止まらないため回り始めの待ちは不要だが、
+		// Tailscale の中継経由でも足りるよう応答待ちは15秒にしておく
+		prop.setProperty("jcifs.smb.client.connTimeout", "10000");
+		prop.setProperty("jcifs.smb.client.responseTimeout", "15000");
+		prop.setProperty("jcifs.smb.client.soTimeout", "20000");
 
 		//prop.setProperty("jcifs.smb.lmCompatibility", "3");
 		//prop.setProperty("jcifs.smb.client.useExtendedSecuruty", "true");
@@ -152,25 +174,40 @@ public class SmbFileAccess {
 		String domain = userData[0];
 		String real_user = userData[1];
 
-		if (domain != null && !domain.isEmpty()) {
-			smbAuth = new NtlmPasswordAuthenticator(domain, real_user, pass);
-			context = SingletonContext.getInstance().withCredentials(smbAuth);
-
-		} else if (real_user != null && !real_user.isEmpty() && !(real_user.equalsIgnoreCase("guest") && pass.isEmpty())) {
-			smbAuth = new NtlmPasswordAuthenticator(real_user, pass);
-			context = SingletonContext.getInstance().withCredentials(smbAuth);
-
-		} else if (real_user.equalsIgnoreCase("guest") && pass.isEmpty()) {
-			// Guest認証を期待するWindows共有の接続向け
-			context = SingletonContext.getInstance().withGuestCrendentials();
-		} else {
-			// Connect with anonymous mode
-			context = SingletonContext.getInstance().withAnonymousCredentials();
-		}
-
-        try {
-            sfile = new SmbFile(uri, context);
-        } catch (MalformedURLException e) {
+		try {
+			if (domain != null && !domain.isEmpty() && !smb_mode) {
+				//接続コンテキストを作成する
+				smbAuth = new NtlmPasswordAuthenticator(domain, real_user, pass);
+				context = SingletonContext.getInstance().withCredentials(smbAuth);
+			} else if (real_user != null && !real_user.isEmpty() && !(real_user.equalsIgnoreCase("guest") && pass.isEmpty())) {
+				//接続コンテキストを作成する
+				if (smb_mode) {
+					// ComittoN 互換モードでアクセスする
+					baseContext = new BaseContext(new PropertyConfiguration(prop));
+					// 旧式の関数NtlmPasswordAuthenticationを使用する
+					smbAuth = new NtlmPasswordAuthentication(baseContext, "", real_user, pass);
+					context = baseContext.withCredentials(smbAuth);
+				}
+				else {
+					smbAuth = new NtlmPasswordAuthenticator(real_user, pass);
+					context = SingletonContext.getInstance().withCredentials(smbAuth);
+				}
+			} else if (real_user.equalsIgnoreCase("guest") && pass.isEmpty()) {
+				// Guest認証を期待するWindows共有の接続向け
+				//接続コンテキストを作成する
+				context = SingletonContext.getInstance().withGuestCrendentials();
+			} else {
+				// Connect with anonymous mode
+				//接続コンテキストを作成する
+				context = SingletonContext.getInstance().withAnonymousCredentials();
+			}
+		    try {
+		        sfile = new SmbFile(uri, context);
+		    } catch (MalformedURLException e) {
+				// 認証できない
+				Logcat.e(logLevel, "", e);
+		    }
+		} catch (CIFSException e) {
 			// 認証できない
 			Logcat.e(logLevel, "", e);
         }
@@ -212,6 +249,10 @@ public class SmbFileAccess {
 		return result;
 	}
 
+	private static final java.util.regex.Pattern SLASHES = java.util.regex.Pattern.compile("/+");
+	private static final java.util.regex.Pattern PARENT_MID = java.util.regex.Pattern.compile("[^/]+/\\.\\./");
+	private static final java.util.regex.Pattern PARENT_END = java.util.regex.Pattern.compile("[^/]+/\\.\\.$");
+
 	public static String relativePath(@NonNull final String base, @NonNull final String target) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します. base=" + base + ", target=" + target);
@@ -230,18 +271,20 @@ public class SmbFileAccess {
 		}
 
 		// 連続するスラッシュは1つにまとめる
-		result = result.replaceAll("/+", "/");
+		result = SLASHES.matcher(result).replaceAll("/");
 		result = result.replace("smb:/", "smb://");
-		// ../があれば親ディレクトリを削除
-		while (true) {
+		// ../があれば親ディレクトリを削除(書庫管理の既読集計など大量に呼ばれるため、無い場合は正規表現を使わない)
+		while (result.contains("/../")) {
 			tmp = result;
-			result = result.replaceFirst("[^/]+/\\.\\./", "");
+			result = PARENT_MID.matcher(result).replaceFirst("");
 			if (result.equals(tmp)) {
 				break;
 			}
 		}
 		// 末尾が..なら親ディレクトリを削除
-		result = result.replaceFirst("[^/]+/\\.\\.$", "");
+		if (result.endsWith("/..")) {
+			result = PARENT_END.matcher(result).replaceFirst("");
+		}
 
 		if (!result.startsWith(base)) {
 			// resultがbaseの子孫じゃなければ空文字列を返す
@@ -253,7 +296,7 @@ public class SmbFileAccess {
 
 	public static ParcelFileDescriptor openParcelFileDescriptor(@NonNull final Activity activity, @NonNull final String uri, @NonNull final String user, @NonNull final String pass, @Nullable final Handler handler) throws FileAccessException {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
-		Logcat.d(logLevel, "uri=" + uri + ", user=" + user + ", pass=" + pass);
+		Logcat.d(logLevel, "uri=" + uri + ", user=" + user + ", pass=" + Logcat.mask(pass));
 
 		ParcelFileDescriptor parcelFileDescriptor = null;
 
@@ -274,7 +317,7 @@ public class SmbFileAccess {
 	// ユーザ認証付きSambaストリーム
 	public static SmbRandomAccessFile openRandomAccessFile(@NonNull final String uri, @NonNull final String user, @NonNull final String pass, @NonNull final String mode) throws FileAccessException {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
-		Logcat.d(logLevel, "uri=" + uri + ", user=" + user + ", pass=" + pass);
+		Logcat.d(logLevel, "uri=" + uri + ", user=" + user + ", pass=" + Logcat.mask(pass));
 		//if (debug) {DEF.StackTrace(TAG, "smbAccessFile: ");}
 		SmbRandomAccessFile stream;
 		try {
@@ -304,7 +347,7 @@ public class SmbFileAccess {
 					return new SmbRandomAccessFile(sfile, "r");
 				}
 			});
-
+			executor.shutdown();
 			try {
 				stream = future.get();
 			} catch (Exception e) {
@@ -347,7 +390,7 @@ public class SmbFileAccess {
 	// ファイル存在チェック
 	public static boolean exists(@NonNull final String uri, @NonNull final String user, @NonNull final String pass) throws FileAccessException {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
-		Logcat.d(logLevel, "uri=" + uri + ", user=" + user + ", pass=" + pass);
+		Logcat.d(logLevel, "uri=" + uri + ", user=" + user + ", pass=" + Logcat.mask(pass));
 		boolean result = false;
 
 		if (!DEF.isUiThread()) {
@@ -380,7 +423,7 @@ public class SmbFileAccess {
 					return result;
 				}
 			});
-
+			executor.shutdown();
 			try {
 				result = future.get();
 			} catch (Exception e) {
@@ -425,7 +468,7 @@ public class SmbFileAccess {
 					return result;
 				}
 			});
-
+			executor.shutdown();
 			try {
 				result = future.get();
 			} catch (Exception e) {
@@ -440,7 +483,7 @@ public class SmbFileAccess {
 	@SuppressLint("SuspiciousIndentation")
     public static ArrayList<FileData> listFiles(@NonNull final Activity activity, @NonNull final String uri, @NonNull final String user, @NonNull final String pass, @Nullable Handler handler) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
-		Logcat.d(logLevel, "開始します. uri=" + uri + ", user=" + user + ", pass=" + pass);
+		Logcat.d(logLevel, "開始します. uri=" + uri + ", user=" + user + ", pass=" + Logcat.mask(pass));
 		boolean isLocal;
 
 		String[] urlData = parseUri(uri);
@@ -480,6 +523,10 @@ public class SmbFileAccess {
 				}
 			} catch (SmbException e) {
 				Logcat.e(logLevel, "エラーが発生しました. uri=" + uri, e);
+				if	(e.getLocalizedMessage().indexOf("directory") != -1)	{
+					// カスタムURLスキームのfileopen時にエラーになるので暫定的にToast処理を中断して戻る
+					return fileList;
+				}
 				DEF.sendMessage(activity.getString(R.string.SmbAccessError) + ":\n" + e.getLocalizedMessage(), Toast.LENGTH_LONG, handler);
 				return fileList;
 			}
@@ -518,14 +565,14 @@ public class SmbFileAccess {
 						name += "/";
 					}
 				}
-
-				FileData fileData = new FileData(activity, name, size, date);
+				// リスト表示用に特別に用意(htmlを認識させるため)
+				FileData fileData = new FileData(activity, name, size, date, true);
 				fileList.add(fileData);
 
 				Logcat.d(logLevel, "index=" + (fileList.size() - 1) + ", name=" + fileData.getName() + ", type=" + fileData.getType() + ", extType=" + fileData.getExtType());
 			}
 
-			if (!fileList.isEmpty()) {
+			if (!fileList.isEmpty() && !FileSelectActivity.getSkipSortFilelist()) {
 				Collections.sort(fileList, new FileAccess.FileDataComparator());
 			}
 		}
@@ -610,12 +657,13 @@ public class SmbFileAccess {
 						Logcat.d(logLevel, "index=" + (fileList.size() - 1) + ", name=" + fileData.getName() + ", type=" + fileData.getType() + ", extType=" + fileData.getExtType());
 					}
 
-					if (!fileList.isEmpty()) {
+					if (!fileList.isEmpty() && !FileSelectActivity.getSkipSortFilelist()) {
 						Collections.sort(fileList, new FileAccess.FileDataComparator());
 					}
 					return fileList;
 				}
 			});
+			executor.shutdown();
 			try {
 				fileList = future.get();
 			} catch (Exception e) {
@@ -629,7 +677,7 @@ public class SmbFileAccess {
 
 	public static boolean renameTo(@NonNull final String uri, @NonNull final String fromfile, @NonNull final String tofile, @NonNull final String user, @NonNull final String pass) throws FileAccessException {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
-		Logcat.d(logLevel, "uri=" + uri + ", fromfile=" + fromfile + ", tofile=" + tofile + ", user=" + user + ", pass=" + pass);
+		Logcat.d(logLevel, "uri=" + uri + ", fromfile=" + fromfile + ", tofile=" + tofile + ", user=" + user + ", pass=" + Logcat.mask(pass));
 		if (tofile.indexOf('/') > 0) {
 			throw new FileAccessException(TAG + ": renameTo: Invalid file name.");
 		}
@@ -714,6 +762,7 @@ public class SmbFileAccess {
 					}
 				}
 			});
+			executor.shutdown();
 			try {
 				return future.get();
 			} catch (Exception e) {
@@ -739,7 +788,7 @@ public class SmbFileAccess {
 	// ファイル削除
 	public static boolean delete(@NonNull final String uri, @NonNull final String user, @NonNull final String pass) throws FileAccessException {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
-		Logcat.d(logLevel, "開始します. uri=" + uri + ", user=" + user + ", pass=" + pass );
+		Logcat.d(logLevel, "開始します. uri=" + uri + ", user=" + user + ", pass=" + Logcat.mask(pass) );
 
 		if (!DEF.isUiThread()) {
 			// UIスレッドではない時はそのまま実行
@@ -768,6 +817,7 @@ public class SmbFileAccess {
 					}
 				}
 			});
+			executor.shutdown();
 			try {
 				return future.get();
 			} catch (Exception e) {
@@ -819,6 +869,7 @@ public class SmbFileAccess {
 					}
 				}
 			});
+			executor.shutdown();
 			try {
 				result = future.get();
 			} catch (Exception e) {
@@ -872,6 +923,7 @@ public class SmbFileAccess {
 					}
 				}
 			});
+			executor.shutdown();
 			try {
 				result = future.get();
 			} catch (Exception e) {
@@ -882,4 +934,10 @@ public class SmbFileAccess {
 		return result;
 	}
 
+	public static void setSmbAccessSwitch(boolean sw) {
+		mSmbAccessSwitch = sw;
+	}
+	public static boolean getSmbAccessSwitch() {
+		return mSmbAccessSwitch;
+	}
 }

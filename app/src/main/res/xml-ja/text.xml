@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" >
-    <PreferenceCategory android:title="起動時の表示状態の設定" >
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="displaystatusatstartup_category"
+        android:title="起動時の表示状態の設定"
+        android:layout="@layout/custom_preference_category">
         <ListPreference
             android:defaultValue="2"
             android:dialogTitle="サイズ調整方法"
@@ -25,8 +28,11 @@
             android:key="txPaperSize"
             android:summary="dummy"
             android:title="用紙選択" />
-    </PreferenceCategory>
-    <PreferenceCategory android:title="表示関連の設定(＊はイメージと共通)" >
+    </src.comitton.config.ButtonPreferenceCategory>
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="displayrelated_category"
+        android:title="表示関連の設定(＊はイメージと共通)"
+        android:layout="@layout/custom_preference_category">
         <ListPreference
             android:defaultValue="0"
             android:dialogTitle="挿絵のサイズ"
@@ -101,8 +107,21 @@
             android:negativeButtonText="@null"
             android:summary="dummy"
             android:title="時刻と充電表示＊" />
-    </PreferenceCategory>
-    <PreferenceCategory android:title="操作関連の設定(＊はイメージと共通)" >
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="Reduced"
+            android:summary="表示の頻度を下げて消費電力を抑える場合はチェックを入れる"
+            android:title="間引き表示を行う＊" />
+    </src.comitton.config.ButtonPreferenceCategory>
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="operationrelated_category"
+        android:title="操作関連の設定(＊はイメージと共通)"
+        android:layout="@layout/custom_preference_category">
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ReturnListView"
+            android:summary="ホームボタンで画面を閉じたりスタンバイ状態から復帰するときにビューアが固まる場合にチェックを入れる"
+            android:title="画面が裏に入った場合にリスト一覧へ戻る＊" />
         <CheckBoxPreference
             android:defaultValue="true"
             android:key="ConfirmBack"
@@ -179,8 +198,46 @@
             android:key="ChgPageKey"
             android:summary="チェックにより右キーが前ページの移動になります"
             android:title="左右キー操作の入替え＊" />
-    </PreferenceCategory>
-    <PreferenceCategory android:title="フォント設定" >
+        <PreferenceScreen
+            android:key="CornerEndSet"
+            android:title="四隅と端をタップエリアにして動作を割り当て"
+            android:summary="タップ操作の割り当てを設定する" >
+            <intent
+                android:targetClass="src.comitton.config.SetCornerEndTextViewerActivity"
+                android:targetPackage="@string/application_id" />
+        </PreferenceScreen>
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="SoftChgPage"
+            android:summary="ページめくりでページ端に達した時にリスト表示の内容で前後のファイルへページ移動する場合にチェックを入れる"
+            android:title="ページ端で開くファイル名をソート＊" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="DisablePageButton"
+            android:summary="先頭/末尾ボタンを無効にする場合にチェックを入れる"
+            android:title="画面下の先頭/末尾ボタンを無効にする＊" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="DisableTextInfo"
+            android:summary="上下のヘッダー/フッターを表示しない場合にチェックを入れる"
+            android:title="ヘッダー/フッターを表示しない" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="CornerTouchLimitEnable"
+            android:summary="タッチの範囲を画面の端から制限する場合はチェックを入れる"
+            android:title="タッチの範囲を画面の端から制限する＊" />
+        <src.comitton.config.seekbar.CornerTouchHLimitSeekbar
+            android:dialogMessage="タッチの範囲を画面の左右の端から無効にする割合"
+            android:dialogTitle="画面の左右の端から無効にする割合をパーセントで設定する"
+            android:key="CornerTouchHLimit"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:title="タッチの範囲を画面の左右の端から無効にする割合＊" />
+    </src.comitton.config.ButtonPreferenceCategory>
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="fontsetting_category"
+        android:title="フォント設定"
+        android:layout="@layout/custom_preference_category">
         <ListPreference
             android:defaultValue=""
             android:dialogTitle="フォント選択 ([sdcard]/comittona/font/から選択)"
@@ -243,7 +300,7 @@
             android:negativeButtonText="@null"
             android:summary="dummy"
             android:title="上下の余白サイズ" />
-    </PreferenceCategory>
+    </src.comitton.config.ButtonPreferenceCategory>
     <PreferenceCategory android:title="ヘルプ" >
         <PreferenceScreen
             android:key="TextHelp"

@@ -1,6 +1,7 @@
 # ComittoNxX-CCMver
 
 このリポジトリは [ComittoNxX](https://github.com/ComittoNxA/ComittoNxX)（Unlicense）のフォークで、
+[comittonxxa2/ComittoNxX](https://github.com/comittonxxa2/ComittoNxX) の 2.4.10.CW（f97dca5、Unlicense）の内容を取り込んでおり、
 [ComiColorMate](https://github.com/zufall-upon/ComiColorMate) の AI着色と動き（軽量アニメ）を加えた Android 版
 「ComittoNxX-CCMver」のソースです。This is a fork of ComittoNxX with ComiColorMate's AI coloring and motion added.
 
@@ -10,20 +11,21 @@
 - 各部分のライセンス: `app/src/main/assets/ccm_licenses.txt`（アプリのメニュー「AIモデルのライセンス」と同じ）
   - ComittoNxX 由来の部分: Unlicense（下の元の README のとおり）
   - ComiColorMate の追加部分（`ccm-core`、`ccm-motion` など）: MIT
+  - jcifs と 7-Zip-JBinding-4Android は LGPL-2.1 の別ライブラリ（改造せず、配布元のものを依存として使う）
 - 使い方: [docs/CCM-GUIDE.md](docs/CCM-GUIDE.md)
 - 署名鍵とパスワードはこのリポジトリに含めていません（`signingConfigs/release.gradle` は外のファイルを読むだけです）。
-- 公開しているのは v0.4.1fix2 時点のソースです。
+- 公開しているのは v0.6.0 時点のソースです。
 
 以下は元の ComittoNxX の README です。
 
 ---
 
-# ComittoNxX
+# ComittoNxX修正版
 
 <img src="app/src/main/res/drawable-hdpi/comittonxx.png" width="100" align="right" alt="logo">
 
 ComittoNxX はオープンソースの画像ビュワーです.  
-対応バージョンは Android5.0 以上 15 までです.
+対応バージョンは Android7.0 以上 17 までです.
 
 - 対応する電子書籍ファイルの形式：  
   PDF、EPUB、TEXT、青空文庫
@@ -72,12 +74,11 @@ ComittoNxX はオープンソースの画像ビュワーです.
 - アプリ内ヘルプの内容が古いです.  
 - Android 10 でファイルのダウンロードができません.  
 - イメージビュワー閲覧中にピンチイン・ピンチアウトでイメージを拡大中に画像の表示位置が乱れます.  
-- イメージビュワー閲覧中にルーペ表示の拡大率が元画像サイズの〇倍のときに画像の表示位置が乱れます.
-- イメージビュワーの無限スクロールができなくなっています.  
+- イメージビュワー閲覧中にルーペ表示の拡大率が元画像サイズの〇倍のときに画像の表示位置が乱れます.  
 
 ## ダウンロード
 
-[Releases](https://github.com/ComittoNxA/ComittoNxX/releases) よりご利用ください.
+[Releases](https://github.com/comittonxxa2/ComittoNxX/releases/latest) よりご利用ください.
 
 #### [NxD](https://github.com/Kdroidwin/cnxd/tree/cnxd) からの修正点
 

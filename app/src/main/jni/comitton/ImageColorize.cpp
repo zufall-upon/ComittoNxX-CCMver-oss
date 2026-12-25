@@ -2,7 +2,6 @@
 // ImageColorizeCached: 画面サイズに拡大縮小済みのページ（表示中は白黒のまま）を、キャッシュスレッドから
 //   その場で着色する。表示用バッファは差し替えないので、着色中も白黒のページはそのまま表示できる。
 //   gCancel[index]（ページ送り等で立つ）を見て途中で止まり、止まった場合はページに触らない。
-// ImageColorize: 拡大縮小パイプライン内の着色ステージ（旧方式。今は Java から使っていない）。
 // libccm_core.so が無い場合は何もしない（元の画像のまま）。
 #include <malloc.h>
 #include <string.h>
@@ -18,8 +17,6 @@
 
 #include "Image.h"
 
-extern LONG			**gLinesPtr[];
-extern LONG			**gSclLinesPtr[];
 extern int			gCancel[];
 extern IMAGEDATA	*gImageData[];
 extern BUFFMNG		*gBuffMng[];
@@ -122,7 +119,7 @@ int ImageColorizeCached(int index, int page, int half)
 	int buffindex = -1;
 	int buffpos = 0;
 	for (int yy = 0 ; yy < h ; yy ++) {
-		if (buffindex < 0 || BLOCKSIZE - buffpos < linesize) {
+		if (buffindex < 0 || GetBlockSize() - buffpos < linesize) {
 			for (buffindex ++ ; buffindex < gBuffNum[index] ; buffindex ++) {
 				if (gBuffMng[index][buffindex].Page == page && gBuffMng[index][buffindex].Type == 1 && gBuffMng[index][buffindex].Half == half) {
 					break;
@@ -207,7 +204,7 @@ static LONG **CollectSclLines(int index, int page, int half, int w, int h)
 	int buffindex = -1;
 	int buffpos = 0;
 	for (int yy = 0 ; yy < h ; yy ++) {
-		if (buffindex < 0 || BLOCKSIZE - buffpos < linesize) {
+		if (buffindex < 0 || GetBlockSize() - buffpos < linesize) {
 			for (buffindex ++ ; buffindex < gBuffNum[index] ; buffindex ++) {
 				if (gBuffMng[index][buffindex].Page == page && gBuffMng[index][buffindex].Type == 1 && gBuffMng[index][buffindex].Half == half) {
 					break;
@@ -348,54 +345,4 @@ void ImageColorizeRunCancel(int index)
 	if (gCcmCancel != nullptr && gCcmCancel(index + CCM_RUN_TAG_BASE)) {
 		CcmLog(3, "native: 裏の着色に中断を通知 index=%d", index);
 	}
-}
-
-// 着色
-// 戻り値: 0=成功, 負=エラー（ImageGray と同じ扱い）
-int ImageColorize(int index, int Page, int Half, int Count, int OrgWidth, int OrgHeight)
-{
-	pthread_once(&gCcmOnce, CcmLoad);
-
-	int linesize = OrgWidth + HOKAN_DOTS;
-
-	//  サイズ変更画像待避用領域確保
-	if (ScaleMemAlloc(index, linesize, OrgHeight) < 0) {
-		return -6;
-	}
-	// データの格納先ポインタリストを更新
-	if (RefreshSclLinesPtr(index, Page, Half, Count, OrgHeight, linesize) < 0) {
-		return -7;
-	}
-
-	// 連続したRGBAバッファへ詰め替える（LONG は R が最下位バイト = メモリ上 R,G,B,A）
-	size_t stride = (size_t)OrgWidth * 4;
-	LONG *work = (LONG*)malloc(stride * OrgHeight);
-	if (work == nullptr) {
-		return -6;
-	}
-	for (int yy = 0 ; yy < OrgHeight ; yy ++) {
-		LONG *orgbuff = gLinesPtr[index][yy + HOKAN_DOTS / 2];
-		memcpy(&work[(size_t)yy * OrgWidth], &orgbuff[HOKAN_DOTS / 2], stride);
-	}
-
-	if (gCcmColorize != nullptr && !gCancel[index]) {
-		int r = gCcmColorize((unsigned char*)work, OrgWidth, OrgHeight, (int)stride);
-		LOGD("ImageColorize: page=%d %dx%d result=%d", Page, OrgWidth, OrgHeight, r);
-	}
-
-	for (int yy = 0 ; yy < OrgHeight ; yy ++) {
-		if (gCancel[index]) {
-			free(work);
-			return ERROR_CODE_USER_CANCELED;
-		}
-		LONG *buffptr = gSclLinesPtr[index][yy];
-		memcpy(buffptr, &work[(size_t)yy * OrgWidth], stride);
-		// 補完用の余裕
-		buffptr[-2] = buffptr[0];
-		buffptr[-1] = buffptr[0];
-		buffptr[OrgWidth + 0] = buffptr[OrgWidth - 1];
-		buffptr[OrgWidth + 1] = buffptr[OrgWidth - 1];
-	}
-	free(work);
-	return 0;
 }

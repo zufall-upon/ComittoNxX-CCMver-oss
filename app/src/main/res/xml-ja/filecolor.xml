@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" >
-    <PreferenceCategory android:title="プリセット色" >
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="preset_category"
+        android:title="プリセット色"
+        android:layout="@layout/custom_preference_category">
         <ListPreference
             android:defaultValue="1"
             android:dialogTitle="プリセットの選択"
@@ -14,21 +17,23 @@
             android:summary="現在選択中のプリセットの配色をカスタム設定の各項目に反映します"
             android:title="プリセットの反映" >
         </PreferenceScreen>
-    </PreferenceCategory>
+    </src.comitton.config.ButtonPreferenceCategory>
     <PreferenceCategory android:title="カスタム設定" >
         <src.comitton.config.color.ColorTxtSetting
             android:dialogMessage="色を設定してください。"
-            android:dialogTitle="サーバ選択のテキスト色"
+            android:dialogTitle="サーバー選択のテキスト色"
             android:key="TxtRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
-            android:title="サーバ選択のテキスト色" />
+            android:widgetLayout="@layout/indicatortxtrgb"
+            android:title="サーバー選択のテキスト色" />
         <src.comitton.config.color.ColorDirSetting
             android:dialogMessage="色を設定してください。"
             android:dialogTitle="ディレクトリの色"
             android:key="DirRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatordirrgb"
             android:title="ディレクトリの色" />
         <src.comitton.config.color.ColorBefSetting
             android:dialogMessage="色を設定してください。"
@@ -36,6 +41,7 @@
             android:key="BefRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatorbefrgb"
             android:title="未読ファイルの色" />
         <src.comitton.config.color.ColorNowSetting
             android:dialogMessage="色を設定してください。"
@@ -43,6 +49,7 @@
             android:key="NowRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatornowrgb"
             android:title="読みかけファイルの色" />
         <src.comitton.config.color.ColorAftSetting
             android:dialogMessage="色を設定してください。"
@@ -50,13 +57,23 @@
             android:key="AftRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatoraftrgb"
             android:title="既読ファイルの色" />
+        <src.comitton.config.color.ColorRrbSetting
+            android:dialogMessage="色を設定してください。"
+            android:dialogTitle="読書率の背景色"
+            android:key="RrbRGB"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:widgetLayout="@layout/indicatorrrbrgb"
+            android:title="読書率の背景色" />
         <src.comitton.config.color.ColorImgSetting
             android:dialogMessage="色を設定してください。"
             android:dialogTitle="イメージファイルの色"
             android:key="ImgRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatorimgrgb"
             android:title="イメージファイルの色" />
         <src.comitton.config.color.ColorInfSetting
             android:dialogMessage="色を設定してください。"
@@ -64,6 +81,7 @@
             android:key="InfRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatorinfrgb"
             android:title="ファイル情報の色" />
         <src.comitton.config.color.ColorMrkSetting
             android:dialogMessage="色を設定してください。"
@@ -71,6 +89,7 @@
             android:key="MrkRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatormrkrgb"
             android:title="マーカーの色" />
         <src.comitton.config.color.ColorBakSetting
             android:dialogMessage="色を設定してください。"
@@ -78,6 +97,7 @@
             android:key="BakRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatorbakrgb"
             android:title="リストの背景色" />
         <src.comitton.config.color.ColorCurSetting
             android:dialogMessage="色を設定してください。"
@@ -85,6 +105,7 @@
             android:key="CurRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatorcurrgb"
             android:title="選択時の色" />
         <src.comitton.config.color.ColorTitSetting
             android:dialogMessage="色を設定してください。"
@@ -92,6 +113,7 @@
             android:key="TitRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatortitrgb"
             android:title="タイトルのテキスト色" />
         <src.comitton.config.color.ColorTibSetting
             android:dialogMessage="色を設定してください。"
@@ -99,6 +121,7 @@
             android:key="TibRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatortibrgb"
             android:title="タイトルの背景色" />
         <src.comitton.config.color.ColorTldSetting
             android:dialogMessage="色を設定してください。"
@@ -106,6 +129,7 @@
             android:key="TldRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatortldrgb"
             android:title="ツールバーの描画色" />
         <src.comitton.config.color.ColorTlbSetting
             android:dialogMessage="色を設定してください。"
@@ -113,8 +137,65 @@
             android:key="TlbRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatortlbrgb"
             android:title="ツールバーのボタン色" />
-    </PreferenceCategory>
+        <src.comitton.config.color.ColorBsfSetting
+            android:dialogMessage="色を設定してください。"
+            android:dialogTitle="本棚のテキスト色"
+            android:key="BsfRGB"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:widgetLayout="@layout/indicatorbsfrgb"
+            android:title="本棚のテキスト色" />
+        <src.comitton.config.color.ColorBseSetting
+            android:dialogMessage="色を設定してください。"
+            android:dialogTitle="本棚のテキストの縁取りの色"
+            android:key="BseRGB"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:widgetLayout="@layout/indicatorbsergb"
+            android:title="本棚のテキストの縁取りの色" />
+        <src.comitton.config.color.ColorFifSetting
+            android:dialogMessage="色を設定してください。"
+            android:dialogTitle="フローティングアイコンの色"
+            android:key="FifRGB"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:widgetLayout="@layout/indicatorfifrgb"
+            android:title="フローティングアイコンの色" />
+        <src.comitton.config.color.ColorFibSetting
+            android:dialogMessage="色を設定してください。"
+            android:dialogTitle="フローティングアイコンの背景色"
+            android:key="FibRGB"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:widgetLayout="@layout/indicatorfibrgb"
+            android:title="フローティングアイコンの背景色" />
+        <src.comitton.config.color.ColorEvtSetting
+            android:dialogMessage="色を設定してください。"
+            android:dialogTitle="WebベースのEPUBファイルの文字色"
+            android:key="EvtRGB"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:widgetLayout="@layout/indicatorevtrgb"
+            android:title="WebベースのEPUBファイルの文字色" />
+        <src.comitton.config.color.ColorEvbSetting
+            android:dialogMessage="色を設定してください。"
+            android:dialogTitle="WebベースのEPUBファイルの背景色"
+            android:key="EvbRGB"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:widgetLayout="@layout/indicatorevbrgb"
+            android:title="WebベースのEPUBファイルの背景色" />
+        <src.comitton.config.color.ColorTabSetting
+            android:dialogMessage="色を設定してください。"
+            android:dialogTitle="タブのテキストの色"
+            android:key="TabRGB"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:widgetLayout="@layout/indicatortabrgb"
+            android:title="タブのテキストの色" />
+   </PreferenceCategory>
     <PreferenceCategory android:title="ヘルプ" >
         <PreferenceScreen
             android:key="FClrHelp"

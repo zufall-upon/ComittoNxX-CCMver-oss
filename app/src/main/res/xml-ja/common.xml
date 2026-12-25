@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
-    <PreferenceCategory android:title="共通設定" >
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="common_category"
+        android:title="共通設定"
+        android:layout="@layout/custom_preference_category">
         <CheckBoxPreference
             android:defaultValue="true"
             android:key="CheckRelease"
@@ -20,9 +23,53 @@
             android:key="RotateBtn"
             android:summary="dummy"
             android:title="画面を回転するボタン" />
-    </PreferenceCategory>
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ForceHideNavigationBar"
+            android:summary="強制的にナビゲーションバーを非表示にする(再起動で反映)"
+            android:title="すべての画面でナビゲーションバーを表示しない" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ForceHideStatusBar"
+            android:summary="強制的にステータスバーを非表示にする(再起動で反映)"
+            android:title="すべての画面でステータスバーを表示しない" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="DisplayViewRotate"
+            android:summary="逆方向の回転に対応させる場合にチェックを入れる(再起動で反映)"
+            android:title="表示方向の設定で新方式を使う" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ReverseRotate"
+            android:summary="ハードウェアキーで表示方向を切り替える時に上下を逆さにする場合にチェックを入れる(再起動で反映)"
+            android:title="表示方向の切り替え時に向きを逆にする" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="FalseDisplayViewRotate"
+            android:summary="ビューアからの設定呼び出しで表示方向を呼び出し元の画面に固定する場合にチェックを入れる(再起動で反映)"
+            android:title="ビューアからの設定呼び出しで元の画面に固定" />
+        <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="表示方向(ビューア以外全て)"
+            android:entries="@array/rotateall_name_list"
+            android:entryValues="@array/rotateall_value_list"
+            android:key="ViewRotaAll"
+            android:summary="dummy"
+            android:title="表示方向(ビューア以外全て)" />
+        <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="起動時のテーマ選択(再起動で反映)"
+            android:entries="@array/theme_name_list"
+            android:entryValues="@array/theme_value_list"
+            android:key="SelectTheme"
+            android:summary="dummy"
+            android:title="起動時のテーマ選択(再起動で反映)" />
+    </src.comitton.config.ButtonPreferenceCategory>
 
-    <PreferenceCategory android:title="文字コード" >
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="charactercode_category"
+        android:title="文字コード"
+        android:layout="@layout/custom_preference_category">
         <CheckBoxPreference
             android:defaultValue="true"
             android:key="CharDetect"
@@ -36,9 +83,12 @@
         android:key="Charset"
         android:summary="dummy"
         android:title="文字コード指定" />
-    </PreferenceCategory>
+    </src.comitton.config.ButtonPreferenceCategory>
 
-    <PreferenceCategory android:title="ソートの設定" >
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="soft_category"
+        android:title="ソートの設定"
+        android:layout="@layout/custom_preference_category">
         <CheckBoxPreference
             android:defaultValue="true"
             android:key="SortByIgnoreWidth"
@@ -74,9 +124,12 @@
             android:key="SortByFileType"
             android:summary="ディレクトリよりファイルを優先します。\nイメージビュワーとサムネイルのみ有効です。"
             android:title="ファイルを優先する" />
-    </PreferenceCategory>
+    </src.comitton.config.ButtonPreferenceCategory>
 
-    <PreferenceCategory android:title="ソートの優先ワード" >
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="sortword_category"
+        android:title="ソートの優先ワード"
+        android:layout="@layout/custom_preference_category">
         <Preference
             android:summary="優先ワードをソート順序が最小の文字として扱います。" />
         <EditTextPreference
@@ -130,7 +183,7 @@
             android:title="優先ワード10"
             app:useSimpleSummaryProvider="true"
             android:dialogTitle="優先ワード10" />
-    </PreferenceCategory>
+    </src.comitton.config.ButtonPreferenceCategory>
 
     <PreferenceCategory android:title="ヘルプ" >
         <PreferenceScreen

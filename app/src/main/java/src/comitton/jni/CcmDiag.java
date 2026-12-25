@@ -324,7 +324,14 @@ public final class CcmDiag {
 		boolean dg = what.startsWith("dg:");
 		if (what.startsWith("v6:")) return "自分のV6の答え合わせ（端末で変換したGPU版、FP16 / FP16+FP32計算）";
 		if (what.startsWith("acc:")) return "着色の答え合わせ（GPUの細かさ FP16 / FP16+FP32計算 / FP32、各2回読み込み）";
-		if (what.startsWith("pmc:")) return "人物640前半（本番のGPU用モデル、保存したプログラムあり・2回読み込み） / LiteRT GPU";
+		if (what.startsWith("pmc:")) {
+			// 人物640は前半だけが GPU 用モデル。表情などはそのモデルの名前を出す
+			what = what.substring(4);
+			for (String[] m : MODELS) {
+				if (m[0].equals(what)) what = m[1];
+			}
+			return what + ("人物640".equals(what) ? "前半" : "") + "（本番のGPU用モデル、保存したプログラムあり・2回読み込み） / LiteRT GPU";
+		}
 		if (what.startsWith("pm:")) {
 			what = what.substring(3);
 			for (String[] m : MODELS) {

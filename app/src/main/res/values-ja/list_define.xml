@@ -7,6 +7,7 @@
         <item>双一次補間(二段階)</item>
         <item>双三次補間</item>
         <item>双三次補間(二段階)</item>
+        <item>Lanczos3</item>
     </string-array>
     <string-array name="algomode_value_list">
         <item>0</item>
@@ -14,6 +15,7 @@
         <item>2</item>
         <item>3</item>
         <item>4</item>
+        <item>5</item>
     </string-array>
     <string-array name="backmode_name_list">
         <item>ComittoNの終了</item>
@@ -29,23 +31,63 @@
         <item>回転あり</item>
         <item>縦固定</item>
         <item>横固定</item>
+        <item>回転あり(縦上下反転)</item>
+        <item>回転あり(横上下反転)</item>
+        <item>回転あり(縦横上下反転)</item>
+        <item>縦固定(上下反転)</item>
+        <item>横固定(上下反転)</item>
     </string-array>
     <string-array name="file_rotavalue_list">
         <item>0</item>
         <item>1</item>
         <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
     </string-array>
     <string-array name="rotate_name_list">
         <item>回転あり</item>
         <item>縦固定</item>
         <item>横固定</item>
         <item>縦固定(90°回転)</item>
+        <item>回転あり(縦上下反転)</item>
+        <item>回転あり(横上下反転)</item>
+        <item>回転あり(縦横上下反転)</item>
+        <item>縦固定(上下反転)</item>
+        <item>横固定(上下反転)</item>
     </string-array>
     <string-array name="rotate_value_list">
         <item>0</item>
         <item>1</item>
         <item>2</item>
         <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+    </string-array>
+    <string-array name="rotateall_name_list">
+        <item>回転あり</item>
+        <item>縦固定</item>
+        <item>横固定</item>
+        <item>回転あり(縦上下反転)</item>
+        <item>回転あり(横上下反転)</item>
+        <item>回転あり(縦横上下反転)</item>
+        <item>縦固定(上下反転)</item>
+        <item>横固定(上下反転)</item>
+    </string-array>
+    <string-array name="rotateall_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
     </string-array>
     <string-array name="zipsort_name_list">
         <item>ソートなし</item>
@@ -55,6 +97,8 @@
         <item>新しい順(ディレクトリ分離)</item>
         <item>古い順(ディレクトリ混在)</item>
         <item>古い順(ディレクトリ分離)</item>
+        <item>シャッフル(ディレクトリ混在)</item>
+        <item>シャッフル(ディレクトリ分離)</item>
     </string-array>
     <string-array name="zipsort_value_list">
         <item>0</item>
@@ -64,6 +108,8 @@
         <item>4</item>
         <item>5</item>
         <item>6</item>
+        <item>7</item>
+        <item>8</item>
     </string-array>
     <string-array name="thumsize_name_list">
         <item>最小</item>
@@ -235,9 +281,7 @@
         <item>3</item>
     </string-array>
     <string-array name="zoomsize_name_list">
-        <item>元画像サイズ</item>
-        <item>元画像サイズの2.0倍</item>
-        <item>元画像サイズの3.0倍</item>
+        <item>表示サイズ</item>
         <item>表示サイズの1.5倍</item>
         <item>表示サイズの2.0倍</item>
         <item>表示サイズの2.5倍</item>
@@ -245,8 +289,6 @@
     </string-array>
     <string-array name="zoomsize_value_list">
         <item>0</item>
-        <item>1</item>
-        <item>2</item>
         <item>3</item>
         <item>4</item>
         <item>5</item>
@@ -308,6 +350,7 @@
         <item>特上</item>
         <item>最強</item>
         <item>縦横比無視</item>
+        <item>カスタム設定</item>
     </string-array>
     <string-array name="mgncut_value_list">
         <item>0</item>
@@ -317,6 +360,7 @@
         <item>4</item>
         <item>5</item>
         <item>6</item>
+        <item>7</item>
     </string-array>
     <string-array name="mgncut_color_name_list">
         <item>白と黒</item>
@@ -325,6 +369,28 @@
     <string-array name="mgncut_color_value_list">
         <item>0</item>
         <item>1</item>
+    </string-array>
+    <string-array name="display_position_name_list">
+        <item>中心</item>
+        <item>上</item>
+        <item>下</item>
+        <item>左</item>
+        <item>右</item>
+        <item>左上</item>
+        <item>右上</item>
+        <item>左下</item>
+        <item>右下</item>
+    </string-array>
+    <string-array name="display_position_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
     </string-array>
     <string-array name="txscale_name_list">
         <item>元のサイズで表示</item>
@@ -544,7 +610,7 @@
         <item>表示しない</item>
         <item>表示する</item>
         <item>ローカルのみ表示</item>
-        <item>サーバのみ表示</item>
+        <item>サーバーのみ表示</item>
     </string-array>
     <string-array name="filemenu_value_list">
         <item>0</item>
@@ -609,6 +675,350 @@
         <item>0</item>
         <item>1</item>
         <item>2</item>
+    </string-array>
+    <string-array name="memcachestart_name_list">
+        <item>システム設定</item>
+        <item>90%以下</item>
+        <item>80%以下</item>
+        <item>70%以下</item>
+        <item>60%以下</item>
+        <item>50%以下</item>
+        <item>40%以下</item>
+        <item>30%以下</item>
+        <item>20%以下</item>
+        <item>10%以下</item>
+    </string-array>
+    <string-array name="memcachestart_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+    </string-array>
+    <string-array name="startserver_name_list">
+        <item>なし</item>
+        <item>ローカル</item>
+        <item>サーバー設定1</item>
+        <item>サーバー設定2</item>
+        <item>サーバー設定3</item>
+        <item>サーバー設定4</item>
+        <item>サーバー設定5</item>
+        <item>サーバー設定6</item>
+        <item>サーバー設定7</item>
+        <item>サーバー設定8</item>
+        <item>サーバー設定9</item>
+        <item>サーバー設定10</item>
+    </string-array>
+    <string-array name="startserver_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+        <item>10</item>
+        <item>11</item>
+    </string-array>
+    <string-array name="hardwarekey_name_list">
+        <item>システム設定</item>
+        <item>戻る</item>
+        <item>次ページ</item>
+        <item>前ページ</item>
+        <item>次ページへずらす</item>
+        <item>前ページへずらす</item>
+        <item>次ページへスクロール</item>
+        <item>前ページへスクロール</item>
+        <item>回転</item>
+        <item>プルダウンメニュー表示</item>
+    </string-array>
+    <string-array name="hardwarekey_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+    </string-array>
+    <string-array name="margincustominit_name_list">
+        <item>上書き無し</item>
+        <item>弱で上書き</item>
+        <item>中で上書き</item>
+        <item>強で上書き</item>
+        <item>特上で上書き</item>
+        <item>最強で上書き</item>
+    </string-array>
+    <string-array name="margincustominit_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+    </string-array>
+    <string-array name="sortfile_name_list">
+        <item>ソート表示の設定に従う</item>
+        <item>ファイル名(昇順)</item>
+        <item>ファイル名(降順)</item>
+        <item>新しい順</item>
+        <item>古い順</item>
+        <item>シャッフル</item>
+        <item>読書中の割合が多い順</item>
+        <item>読書中の割合が少ない順</item>
+    </string-array>
+    <string-array name="sortfile_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+    </string-array>
+    <string-array name="sorttop_name_list">
+        <item>指定なし</item>
+        <item>ディレクトリ</item>
+        <item>圧縮ファイル</item>
+        <item>画像ファイル</item>
+        <item>PDFファイル</item>
+        <item>EPUBファイル</item>
+        <item>テキストファイル</item>
+        <item>その他のファイル</item>
+    </string-array>
+    <string-array name="sorttop_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+    </string-array>
+    <string-array name="readtextsetting_name_list">
+        <item>通常表示</item>
+        <item>表示しない</item>
+        <item>日付サイズの後へ表示</item>
+    </string-array>
+    <string-array name="readtextsetting_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="scrollmode_name_list">
+        <item>横スクロール</item>
+        <item>縦スクロール</item>
+    </string-array>
+    <string-array name="scrollmode_value_list">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
+    <string-array name="buffsize_name_list">
+        <item>システム設定</item>
+        <item>システム設定の2倍</item>
+        <item>システム設定の4倍</item>
+        <item>システム設定の8倍</item>
+        <item>システム設定の16倍</item>
+    </string-array>
+    <string-array name="buffsize_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+    </string-array>
+    <string-array name="readstylesetting_name_list">
+        <item>ドーナツチャート</item>
+        <item>進捗バー</item>
+    </string-array>
+    <string-array name="readstylesetting_value_list">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
+    <string-array name="readprogressbarpos_name_list">
+        <item>ドーナツチャートと同じ座標</item>
+        <item>上側</item>
+        <item>下側</item>
+    </string-array>
+    <string-array name="readprogressbarpos_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="pulldowntap_name_list">
+        <item>中央上</item>
+        <item>左上</item>
+        <item>右上</item>
+    </string-array>
+    <string-array name="pulldowntap_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="readprogressbarwidth_name_list">
+        <item>サムネイル画像に合わせる</item>
+        <item>サムネイル表示エリアに合わせる</item>
+    </string-array>
+    <string-array name="readprogressbarwidth_value_list">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
+    <string-array name="epubinitview_name_list">
+        <item>単ページ表示</item>
+        <item>見開き表示(左右)</item>
+        <item>見開き表示(上下)</item>
+        <item>見開き表示(上下左右)</item>
+    </string-array>
+    <string-array name="epubinitview_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+    <string-array name="thumbgridv_name_list">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+    </string-array>
+    <string-array name="thumbgridv_value_list">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+    </string-array>
+    <string-array name="thumbgridh_name_list">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+        <item>10</item>
+        <item>11</item>
+        <item>12</item>
+        <item>13</item>
+        <item>14</item>
+        <item>15</item>
+        <item>16</item>
+    </string-array>
+    <string-array name="thumbgridh_value_list">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+        <item>10</item>
+        <item>11</item>
+        <item>12</item>
+        <item>13</item>
+        <item>14</item>
+        <item>15</item>
+        <item>16</item>
+    </string-array>
+    <string-array name="theme_name_list">
+        <item>ライトモード</item>
+        <item>ダークモード</item>
+        <item>システム設定に従う</item>
+    </string-array>
+    <string-array name="theme_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="themepreset_name_list">
+        <item>システム設定</item>
+        <item>テーマ1</item>
+        <item>テーマ2</item>
+        <item>テーマ3</item>
+        <item>テーマ4</item>
+        <item>テーマ5</item>
+        <item>テーマ6</item>
+        <item>テーマ7</item>
+        <item>テーマ8</item>
+    </string-array>
+    <string-array name="themepreset_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+    </string-array>
+    <string-array name="selectsmblib_name_list">
+        <item>自動(SMBJ→JCIFS-NG)</item>
+        <item>JCIFS-NGのみ</item>
+        <item>SMBJのみ</item>
+    </string-array>
+    <string-array name="selectsmblib_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="tabstyle_name_list">
+        <item>Webブラウザスタイル</item>
+        <item>＋×ボタン配置スタイル</item>
+    </string-array>
+    <string-array name="tabstyle_value_list">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
+    <string-array name="tablayout_name_list">
+        <item>画面上側</item>
+        <item>画面下側</item>
+    </string-array>
+    <string-array name="tablayout_value_list">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
+    <string-array name="webserverauth_name_list">
+        <item>無し</item>
+        <item>Basic認証</item>
+        <item>Digest認証</item>
+    </string-array>
+    <string-array name="webserverauth_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="imagedownloadformat_name_list">
+        <item>JPEG</item>
+        <item>PNG</item>
+    </string-array>
+    <string-array name="imagedownloadformat_value_list">
+        <item>0</item>
+        <item>1</item>
     </string-array>
 
 </resources>

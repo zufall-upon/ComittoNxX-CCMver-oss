@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" >
-    <PreferenceCategory android:title="File List Settings" >
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="fileselectioscreen_category"
+        android:title="File List Settings"
+        android:layout="@layout/custom_preference_category">
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="FileListCacheOff"
+            android:summary="Check this box if the file list cache is corrupted and access fails."
+            android:title="Do not refer to file list cache" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="FileListFastReadOff"
+            android:summary="Check this box if the read status is not reflected unless the update button is pressed."
+            android:title="Do not use time reduction when returning to the list view" />
         <ListPreference
             android:defaultValue="0"
             android:dialogTitle="Screen Orientation"
@@ -25,11 +38,24 @@
             android:key="BackMode"
             android:summary="dummy"
             android:title="Back Key Mode" />
+        <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="Server list number at startup"
+            android:entries="@array/startserver_name_list"
+            android:entryValues="@array/startserver_value_list"
+            android:key="StartServer"
+            android:summary="dummy"
+            android:title="Server list number at startup" />
         <CheckBoxPreference
             android:defaultValue="true"
             android:key="ResumeOpen"
             android:summary="Open the file that was last opened automatically when the application starts."
             android:title="Open the last file on startup" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ResumeOpenNoMessage"
+            android:summary="Do not display a confirmation dialog when opening a previously viewed file at startup"
+            android:title="Automatically open previously viewed files" />
         <CheckBoxPreference
             android:defaultValue="false"
             android:key="TapExpand"
@@ -145,6 +171,41 @@
             android:negativeButtonText="@null"
             android:summary="dummy"
             android:title="List Thumbnail Size" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ThumbnailGrid"
+            android:summary="Check this box to specify the number of columns in the thumbnail grid.\n*If increasing the number of columns in the thumbnail grid causes thumbnail display updates to fail, try reducing the thumbnail size."
+            android:title="Specify the number of columns for the thumbnail grid." />
+        <ListPreference
+            android:defaultValue="3"
+            android:dialogTitle="Number of columns (vertical) in the thumbnail grid"
+            android:entries="@array/thumbgridv_name_list"
+            android:entryValues="@array/thumbgridv_value_list"
+            android:key="ThumbnailGridVertical"
+            android:summary="dummy"
+            android:title="Number of columns (vertical) in the thumbnail grid" />
+        <ListPreference
+            android:defaultValue="6"
+            android:dialogTitle=""
+            android:entries="@array/thumbgridh_name_list"
+            android:entryValues="@array/thumbgridh_value_list"
+            android:key="ThumbnailGridHorizontal"
+            android:summary="dummy"
+            android:title="Number of columns (horizontal) in the thumbnail grid" />
+        <src.comitton.config.seekbar.TileThumbRatioSeekbar
+            android:dialogMessage="Set the zoom level for tile view thumbnails."
+            android:dialogTitle="Thumbnail zoom level in tile view"
+            android:key="TileThumbRatioSeek"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:title="Thumbnail zoom level in tile view" />
+        <src.comitton.config.seekbar.ListThumbRatioSeekbar
+            android:dialogMessage="Set the zoom level for thumbnails in list view."
+            android:dialogTitle="Thumbnail zoom level in list view"
+            android:key="ListThumbRatioSeek"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:title="Thumbnail zoom level in list view" />
         <ListPreference
             android:defaultValue="3"
             android:dialogTitle="Thumbnail Cache"
@@ -200,7 +261,250 @@
             android:key="ThumbMargin"
             android:summary="dummy"
             android:title="Margin cut from thumbnails" />
-    </PreferenceCategory>
+        <CheckBoxPreference
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:defaultValue="false"
+            android:key="KeepSortShuffle"
+            android:summary="When shuffling sorting, the shuffled content is kept until the list is updated or the sort mode is changed."
+            android:title="Keep shuffled sorting" />
+        <CheckBoxPreference
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:defaultValue="false"
+            android:key="KeepFilelistCursor"
+            android:summary="Check this box if you do not want to scroll the viewer after it is displayed.(effective after restarting.)"
+            android:title="Keep original position when returning to list view" />
+        <CheckBoxPreference
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:defaultValue="false"
+            android:key="UpdateReadingRate"
+            android:summary="Check this box to update the reading rate when returning to the list view (the list will be reloaded and the display will be updated)."
+            android:title="The reading rate is updated when returning to the list view." />
+        <CheckBoxPreference
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:defaultValue="false"
+            android:key="DisableListIcon"
+            android:summary="Check this box if you do not want to display the reading rate donut chart."
+            android:title="Do not display reading rate donut chart" />
+        <PreferenceScreen
+            android:key="SetSortFile"
+            android:title="Sort display settings by file"
+            android:summary="Sort display settings by file" >
+            <intent
+                android:targetClass="src.comitton.config.SetSortActivity"
+                android:targetPackage="@string/application_id" />
+        </PreferenceScreen>
+        <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="Text display of reading rate in list view"
+            android:entries="@array/readtextsetting_name_list"
+            android:entryValues="@array/readtextsetting_value_list"
+            android:key="ReadTextSetting"
+            android:summary="dummy"
+            android:title="Text display of reading rate in list view" />
+        <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="Choice of reading rate donut chart/progress bar"
+            android:entries="@array/readstylesetting_name_list"
+            android:entryValues="@array/readstylesetting_value_list"
+            android:key="ReadStyleSetting"
+            android:summary="dummy"
+            android:title="Choice of reading rate donut chart/progress bar" />
+        <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="Coordinates of the reading rate progress bar"
+            android:entries="@array/readprogressbarpos_name_list"
+            android:entryValues="@array/readprogressbarpos_value_list"
+            android:key="ReadProgressbarPosition"
+            android:summary="dummy"
+            android:title="Coordinates of the reading rate progress bar" />
+        <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="Setting the width of the progress bar for reading rate"
+            android:entries="@array/readprogressbarwidth_name_list"
+            android:entryValues="@array/readprogressbarwidth_value_list"
+            android:key="ReadProgressbarWidth"
+            android:summary="dummy"
+            android:title="Setting the width of the progress bar for reading rate" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ProgressBarMode"
+            android:summary="Check this box if you want to use the reference value instead of a percentage."
+            android:title="The rightmost value of the progress bar is the actual value." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ExpandTextEnable"
+            android:summary="If you select a text page in the image viewer, an error will occur, so check it at your own risk."
+            android:title="Enable text in file extraction" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="MarkerFilterOn"
+            android:summary="Enable the filter check in marker settings by default."
+            android:title="Check the filter in the marker settings." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="MarkerDirOn"
+            android:summary="Enable checking the directory in marker settings by default."
+            android:title="Check the directory for marker settings." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="MarkerFileOnlyOn"
+            android:summary="Enable the 'Files only' checkbox in the marker settings by default."
+            android:title="Check only the marker setting file" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="MarkerFolderOnlyOn"
+            android:summary="Enable the 'Folders only' checkbox in the marker settings by default."
+            android:title="Check only the marker setting folder" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ArchiveCheckManualMode"
+            android:summary="The identification time for compressed files will be shortened by fixing the identification process using a magic number instead of automatic detection."
+            android:title="Referencing a magic number for identifying compressed files" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="SkipGetThumbnail"
+            android:summary="If retrieving thumbnails takes a long time due to errors, checking this box will shorten the retrieval time (to re-retrieve thumbnails, right-click the file and select &quot;Delete Thumbnail Cache&quot;)."
+            android:title="Skip the process if thumbnail retrieval fails." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="SkipZipLib"
+            android:summary="Do not use the ZIP compressed file extraction library (Checking this box may fix issues if the first image in the file cannot be read or thumbnail images cannot be retrieved) (Note: ZIP files in 64-bit/LZMA/Bzip2 format will not be able to be opened)"
+            android:title="Load ZIP files using the old method." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="SetUnRarLib"
+            android:summary="Use the RAR compressed file decompression library (checking this box may fix issues if the first image in the file cannot be read or thumbnail images cannot be retrieved)"
+            android:title="Reading RAR files using the old method" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="AozoraZipFile"
+            android:summary="Check this box to identify ZIP files containing Aozora Bunko texts (displayed using a web-based EPUB viewer)."
+            android:title="Load ZIP files from Aozora Bunko." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ListExtension"
+            android:summary="Check the box to hide file extensions in the list view."
+            android:title="Do not display file extensions in the list view." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="PdfExpand"
+            android:summary="Check this option to speed up page turning by extracting PDF files other than local files to a temporary file before opening them."
+            android:title="Extract to a temporary file before opening the pdf file" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="SkipUpdateFileList"
+            android:summary="Check this box to skip updating the file list screen when opening a viewer from history or bookmarks.\n* The file list screen will be updated if it differs from the latest file list."
+            android:title="Skip updating the file list screen." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="AozoraTextFile"
+            android:summary="Check this box to identify Aozora Bunko text files (for display using a web-based EPUB viewer)."
+            android:title="Load a text file from Aozora Bunko." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="OpenImageHtmlFile"
+            android:summary="Check this box to open images linked in HTML using the image viewer."
+            android:title="Open the image linked in the HTML in an image viewer." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="OpenImageTextFile"
+            android:summary="Check this box to open images linked in Text using the image viewer."
+            android:title="Open the image linked in the Text in an image viewer." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="BackgroundDownloadImageFile"
+            android:summary="Check this box to retrieve linked images in the background when the page preloads, rather than downloading them all at once."
+            android:title="Fetch the linked image in the background." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="TabMode"
+            android:summary="Check this box to enable tabbed display on the file selection screen."
+            android:title="Enable tab display on the file selection screen." />
+        <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="Tab display style selection"
+            android:entries="@array/tabstyle_name_list"
+            android:entryValues="@array/tabstyle_value_list"
+            android:key="TabSytle"
+            android:summary="dummy"
+            android:title="Tab display style selection" />
+        <src.comitton.config.seekbar.TabSeekbar
+            android:dialogMessage="Set tab size"
+            android:dialogTitle="Tab size"
+            android:key="TabSeek"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:title="Tab size" />
+        <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="Toggle tab placement between top and bottom"
+            android:entries="@array/tablayout_name_list"
+            android:entryValues="@array/tablayout_value_list"
+            android:key="TabLayout"
+            android:summary="dummy"
+            android:title="Toggle tab placement between top and bottom" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="TabRestore"
+            android:summary="Check this box to restore the tab state upon restart."
+            android:title="Restore tab state" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="CancelFileListDialog"
+            android:summary="Check this box if you want to use the back key to cancel the display of the file list loading dialog."
+            android:title="Canceling a dialog box by pressing the back key" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="SkipSortFilelist"
+            android:summary="Check this box to reduce access time by using a sorted file list.\n*If sorting fails, uncheck this box."
+            android:title="File sorting process is omitted." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ResolvePageKey"
+            android:summary="First, it attempts an exact match, and if no match is found, it falls back to the key of the nearest record on the same server with a matching filename (ignoring archive extensions).\nIt can consistently maintain the read position and read/unread status even after switching between ZIP or RAR file extensions or moving directories.\nIf no fallback is found, the exact key is returned."
+            android:title="Solve the problem of which key should be used to retrieve the read position." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="LoadWithFallback"
+            android:summary="If no exact match is found, the system will fall back to the most recent set of records (e.g., multiple bookmarks) on the same server with matching filenames (ignoring archive extensions).\nBookmarks and history can be retained even after files have different extensions (ZIP or RAR) or after directory changes."
+            android:title="Collect and return all records associated with the original file of the bookmark." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="MemLimitEnable"
+            android:summary="Check this box to limit the number of pages retrieved when preloading images linked from HTML and text files."
+            android:title="Limit the number of pages from which images linked in HTML and text are retrieved." />
+        <src.comitton.config.seekbar.LimitDownloadImageSeekbar
+            android:dialogMessage="Set a size limit for the number of pages to retrieve, including the number of pages before and after the specified number."
+            android:dialogTitle="The limit on the number of pages to retrieve images from HTML and text links."
+            android:key="MemLimit"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:title="The limit on the number of pages to retrieve images from HTML and text links." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="SearchSettingIcon"
+            android:summary="Check this box to search for settings items in Word."
+            android:title="Show settings search icon" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="SetArchivePassword"
+            android:summary="Check this box to enable password entry.\nWhen using a password-protected ZIP file, uncheck the 'Read ZIP files using the old method' option.\nWhen dealing with password-protected RAR files, uncheck the 'Read RAR files using the old method' option."
+            android:title="Make password-protected compressed files openable by entering the password." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="SaveArchivePassword"
+            android:summary="Check this box to enable password saving."
+            android:title="Save the password for a compressed file that you've entered once, so you don't have to enter it again next time." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ArchivePasswordIcon"
+            android:summary="Check this box to enable the display of a padlock icon and the option to clear the password by long-pressing."
+            android:title="Enable the display of a padlock icon for password-protected compressed files, and allow the password to be cleared by long-pressing." />
+    </src.comitton.config.ButtonPreferenceCategory>
     <PreferenceCategory android:title="Help" >
         <PreferenceScreen
             android:key="FileHelp"

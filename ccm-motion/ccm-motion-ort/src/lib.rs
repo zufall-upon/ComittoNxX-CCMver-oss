@@ -99,6 +99,9 @@ pub struct RtDetr {
     net: Net,
     size: usize,
     pub threshold: f32,
+    /// Look once more when someone was found but not surely (`read_page`). Off here: this model
+    /// runs on the CPU, where the second run would double the wait on a phone.
+    pub second_look: bool,
     name: &'static str,
 }
 
@@ -109,19 +112,11 @@ impl RtDetr {
     pub fn open_on(library: &str, model: &Path, size: usize, threads: i32, lean: bool, device: Device) -> Result<Self, String> {
         let net = Net::open(library, model, threads, lean, device, false, &[(c"N", 1)])?;
         let name = if model.to_string_lossy().contains("int8") { "rtdetr-int8" } else { "rtdetr" };
-        Ok(Self { net, size, threshold: 0.35, name })
+        Ok(Self { net, size, threshold: 0.35, second_look: false, name })
     }
-}
-placement!(RtDetr);
 
-impl PeopleDetector for RtDetr {
-    fn name(&self) -> &str {
-        self.name
-    }
-    fn finds_layout(&self) -> bool {
-        true
-    }
-    fn detect(&mut self, page: &Luma) -> Result<Detections, String> {
+    /// One run of the model on `page` as it is.
+    pub fn look(&mut self, page: &Luma) -> Result<Detections, String> {
         const Q: usize = 300;
         let images = rtdetr::input(page, self.size);
         let sizes = rtdetr::target_size(page).to_vec();
@@ -142,6 +137,32 @@ impl PeopleDetector for RtDetr {
         })?;
         Ok(rtdetr::decode(&labels, &boxes, &scores, self.threshold))
     }
+}
+placement!(RtDetr);
+
+impl PeopleDetector for RtDetr {
+    fn name(&self) -> &str {
+        self.name
+    }
+    fn finds_layout(&self) -> bool {
+        true
+    }
+    fn detect(&mut self, page: &Luma) -> Result<Detections, String> {
+        read_page(page, self.second_look, |p| self.look(p))
+    }
+}
+
+/// Reads a page as the Windows app does: one taller than wide beside itself (`rtdetr::doubled`)
+/// and, with `second_look`, once more in halves when someone was found but not surely. That
+/// second run costs as much as the first.
+fn read_page(page: &Luma, second_look: bool, mut look: impl FnMut(&Luma) -> Result<Detections, String>) -> Result<Detections, String> {
+    let Some((pair, width)) = rtdetr::doubled(page) else { return look(page) };
+    let mut found = rtdetr::single(look(&pair)?, width);
+    if second_look && rtdetr::unsure(&found) {
+        let (parts, below) = rtdetr::halves(page);
+        rtdetr::surer(&mut found, &look(&parts)?, width, below);
+    }
+    Ok(found)
 }
 
 /// SmilingWolf wd-swinv2-tagger-v3 (Apache-2.0): dynamic INT8 on the CPU,
@@ -508,6 +529,8 @@ pub struct RtDetrSplit {
     dec: Net,
     size: usize,
     pub threshold: f32,
+    /// As `RtDetr::second_look`. On here: the GPU takes the heavy half of the run.
+    pub second_look: bool,
     name: String,
 }
 
@@ -523,7 +546,7 @@ impl RtDetrSplit {
     pub fn open(library: &str, decoder: &Path, enc: Box<dyn Encoder>, threads: i32, lean: bool) -> Result<Self, String> {
         let dec = Net::open(library, decoder, threads, lean, Device::Cpu, false, &[])?;
         let name = format!("rtdetr-{}", enc.label());
-        Ok(Self { enc, dec, size: 640, threshold: 0.35, name })
+        Ok(Self { enc, dec, size: 640, threshold: 0.35, second_look: true, name })
     }
 }
 impl Placement for RtDetrSplit {
@@ -554,23 +577,18 @@ pub fn split_postprocess(logits: &[f32], boxes: &[f32], w: f32, h: f32) -> (Vec<
     (l, b, s)
 }
 
-impl PeopleDetector for RtDetrSplit {
-    fn name(&self) -> &str {
-        &self.name
-    }
-    fn finds_layout(&self) -> bool {
-        true
-    }
-    fn detect(&mut self, page: &Luma) -> Result<Detections, String> {
+/// NHWC input (1, size, size, 3) of the split model: the very pixels `rtdetr::input` gives the
+/// whole one, so the GPU and the CPU read the same page (the GPU trial compares their answers).
+fn split_input(page: &Luma, size: usize) -> Vec<f32> {
+    rtdetr::input(page, size)[..size * size].iter().flat_map(|&v| [v; 3]).collect()
+}
+
+impl RtDetrSplit {
+    /// One run of the model on `page` as it is.
+    pub fn look(&mut self, page: &Luma) -> Result<Detections, String> {
         const Q: usize = 300;
         let s = self.size;
-        let plane = page.resize(s, s);
-        let mut nhwc = Vec::with_capacity(3 * s * s);
-        for &v in &plane.px {
-            let f = v as f32 / 255.;
-            nhwc.extend_from_slice(&[f, f, f]);
-        }
-        let feats = self.enc.run(&nhwc)?;
+        let feats = self.enc.run(&split_input(page, s))?;
         // Each map by its size (80², 40², 20² × 384 for 640).
         let mut maps: Vec<Vec<f32>> = Vec::new();
         let sizes: Vec<usize> = SPLIT_FEATURES.iter().map(|&(_, side)| SPLIT_CHANNELS * side * side * s / 640 * s / 640).collect();
@@ -609,6 +627,18 @@ impl PeopleDetector for RtDetrSplit {
         })?;
         let (l, b, sc) = split_postprocess(&logits, &boxes, page.w as f32, page.h as f32);
         Ok(rtdetr::decode(&l, &b, &sc, self.threshold))
+    }
+}
+
+impl PeopleDetector for RtDetrSplit {
+    fn name(&self) -> &str {
+        &self.name
+    }
+    fn finds_layout(&self) -> bool {
+        true
+    }
+    fn detect(&mut self, page: &Luma) -> Result<Detections, String> {
+        read_page(page, self.second_look, |p| self.look(p))
     }
 }
 
@@ -660,8 +690,8 @@ mod split_tests {
         let mut f = RtDetr::open(&lib, &dir.join("rt640-fp32.onnx"), 640, 4, true).unwrap();
         s.threshold = 0.2;
         f.threshold = 0.2;
-        let a = f.detect(&page).unwrap();
-        let b = s.detect(&page).unwrap();
+        let a = f.look(&page).unwrap();
+        let b = s.look(&page).unwrap();
         let n = |d: &Detections| (d.bodies.len(), d.faces.len(), d.frames.len(), d.text.len());
         eprintln!("full {:?} split {:?}", n(&a), n(&b));
         assert_eq!(n(&a), n(&b));
@@ -713,5 +743,47 @@ mod split_tests {
         let n = |l: &Letters| (l.text.len(), l.sound.len(), l.bubble.len());
         eprintln!("full {:?} split {:?}", n(&a), n(&b));
         assert_eq!(n(&a), n(&b));
+    }
+}
+
+#[cfg(test)]
+mod read_page_tests {
+    use super::*;
+
+    #[test]
+    fn the_split_model_sees_the_pixels_of_the_whole_one() {
+        // Lines one pixel wide, four pixels apart, shrunk to a quarter: picking pixels loses them.
+        let page = Luma { w: 64, h: 64, px: (0..64 * 64).map(|i| if i % 64 % 4 == 0 { 0 } else { 255 }).collect() };
+        let (split, whole) = (split_input(&page, 16), rtdetr::input(&page, 16));
+        assert_eq!(split.len(), whole.len());
+        for (i, rgb) in split.chunks_exact(3).enumerate() {
+            assert_eq!(rgb, [whole[i], whole[256 + i], whole[512 + i]], "pixel {i}");
+        }
+        assert!(split.iter().all(|&v| v < 0.9), "the lines are still there");
+    }
+
+    /// Runs `read_page` with one body scored `score` on each copy; the sizes the model saw.
+    fn sizes(page: Luma, second_look: bool, score: f32) -> (Vec<(usize, usize)>, Detections) {
+        let mut seen = Vec::new();
+        let found = read_page(&page, second_look, |p| {
+            seen.push((p.w, p.h));
+            let half = p.w as f32 / 2.;
+            let bodies = vec![(score, [1., 1., half - 1., p.h as f32 - 1.]), (score, [half + 1., 1., p.w as f32 - 1., p.h as f32 - 1.])];
+            Ok(Detections { bodies, ..Default::default() })
+        });
+        (seen, found.unwrap())
+    }
+
+    #[test]
+    fn the_second_look_is_only_for_people_who_are_not_sure() {
+        let tall = || Luma { w: 20, h: 30, px: vec![0; 600] };
+        let (seen, found) = sizes(tall(), true, 0.9);
+        assert_eq!(seen, [(40, 30)], "beside itself, once");
+        assert_eq!(found.bodies.len(), 1, "both copies are one person");
+        assert!(found.bodies[0].1[2] <= 20., "in the page's own pixels");
+        assert_eq!(sizes(tall(), true, 0.3).0, [(40, 30), (40, 17)]);
+        assert_eq!(sizes(tall(), false, 0.3).0, [(40, 30)], "not on the CPU");
+        let (seen, found) = sizes(Luma { w: 30, h: 20, px: vec![0; 600] }, true, 0.3);
+        assert_eq!((seen, found.bodies.len()), (vec![(30, 20)], 2), "a wide page as it is");
     }
 }

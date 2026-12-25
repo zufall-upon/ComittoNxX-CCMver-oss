@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" >
-    <PreferenceCategory android:title="Initial Settings" >
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="startup_category"
+        android:title="Initial Settings"
+        android:layout="@layout/custom_preference_category">
         <ListPreference
             android:defaultValue="5"
             android:dialogTitle="Initial Scale Mode"
@@ -41,14 +44,33 @@
             android:key="MarginCutColor"
             android:summary="dummy"
             android:title="Color to remove margin" />
+        <PreferenceScreen
+            android:key="SetMarginCutActivity"
+            android:title="Advanced settings for remove the margin"
+            android:summary="Set parameters for remove the margin." >
+            <intent
+                android:targetClass="src.comitton.config.SetMarginCutActivity"
+                android:targetPackage="@string/application_id" />
+        </PreferenceScreen>
+        <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="Display position on screen"
+            android:entries="@array/display_position_name_list"
+            android:entryValues="@array/display_position_value_list"
+            android:key="DisplayPosition"
+            android:summary="dummy"
+            android:title="Display position on screen" />
 <!--
         <CheckBoxPreference
             android:defaultValue="false"
             android:key="Sharpen"
             android:title="Sharpen image" />
 -->
-    </PreferenceCategory>
-    <PreferenceCategory android:title="Display Settings" >
+    </src.comitton.config.ButtonPreferenceCategory>
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="displayrelated_category"
+        android:title="Display Settings"
+        android:layout="@layout/custom_preference_category">
         <CheckBoxPreference
             android:defaultValue="true"
             android:key="Notice"
@@ -75,6 +97,11 @@
             android:key="FileSort"
             android:summary="dummy"
             android:title="Show Image Order" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ImageSort"
+            android:summary="Check this box to match the sorting of image files to the sorting of the file list (if unchecked, it will follow the sorting of files within the archive)."
+            android:title="Sorting image files" />
         <ListPreference
             android:defaultValue="0"
             android:dialogTitle="Turning the Page Direction"
@@ -93,6 +120,11 @@
             android:key="FitDual"
             android:summary="Adjust the height of the dual view"
             android:title="Adjust Height" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ZoomOff"
+            android:summary="Check this box if you want to stop the loupe display."
+            android:title="Stop Loupe display" />
         <ListPreference
             android:defaultValue="4"
             android:dialogTitle="Magnification of the Loupe"
@@ -144,8 +176,46 @@
             android:negativeButtonText="@null"
             android:summary="dummy"
             android:title="Time and Buttery(*)" />
-    </PreferenceCategory>
-    <PreferenceCategory android:title="Operation Settings" >
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="FloatingIconEnable"
+            android:summary="Uncheck if you want to disable the floating icon(Used when the pull-down menu and floating icon overlap by mistake)."
+            android:title="Enable floating icon" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="AnimationEnable"
+            android:summary="Check this box if you want to display WebP/Gif animations."
+            android:title="Enable WebP/Gif animations" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="AnimationScan"
+            android:summary="Check this box if you want to scan in advance to see if WebP/Gif animation is possible."
+            android:title="Enable scanning of WebP/Gif files" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ArchiveAnimationEnable"
+            android:summary="Check this box if you want to display WebP/GIF animations in the archive."
+            android:title="Enable WebP/GIF animations in the library." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="AnimationForce"
+            android:summary="Check this box to display WebP/GIF animations regardless of the screen mode (the display switches to a dedicated screen while the animation is playing)."
+            android:title="Force WebP/GIF animation" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="Reduced"
+            android:summary="Check this box to reduce power consumption by reducing the display frequency."
+            android:title="Display thinned images(*)" />
+    </src.comitton.config.ButtonPreferenceCategory>
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="operationrelated_category"
+        android:title="Operation Settings"
+        android:layout="@layout/custom_preference_category">
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ReturnListView"
+            android:summary="Check this box if the viewer freezes when closing the screen with the home button or returning from standby mode."
+            android:title="Return to list view when the screen is turned to the back＊" />
         <CheckBoxPreference
             android:defaultValue="false"
             android:key="ConfirmBack"
@@ -237,6 +307,19 @@
             android:key="ViewNextPage"
             android:summary="When scrolling to the next page is enabled, the next page will be displayed the next page when there is free display area to the side even if the scroll amount is 0."
             android:title="Display next pages" />
+        <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="Scrolling to select vertical or horizontal page movement"
+            android:entries="@array/scrollmode_name_list"
+            android:entryValues="@array/scrollmode_value_list"
+            android:key="ScrollMode"
+            android:summary="dummy"
+            android:title="Scrolling to select vertical or horizontal page movement" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="InertiaScroll"
+            android:summary="Check this box if you want to add a lingering effect to scrolling operations (this enables the scrolling-related parameters in the common display advanced settings)."
+            android:title="Inertial scroll" />
         <CheckBoxPreference
             android:defaultValue="true"
             android:key="NextPageFilter"
@@ -255,7 +338,94 @@
             android:key="ChgPageKey"
             android:summary="When checked, Key to cover direction(if left cover then left key) will move to the previous page."
             android:title="Swap the LR key operation(*)" />
-    </PreferenceCategory>
+        <PreferenceScreen
+            android:key="CornerEndSet"
+            android:title="Assign actions to the corners or edges as tap areas,"
+            android:summary="Assigning touch operations" >
+            <intent
+                android:targetClass="src.comitton.config.SetCornerEndImageViewerActivity"
+                android:targetPackage="@string/application_id" />
+        </PreferenceScreen>
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="SoftChgPage"
+            android:summary="Check this box if you want to move to the previous or next file in the list view when you reach the end of the page by turning the page."
+            android:title="Sort open file names at the edge of the page(*)" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="BackgroundPause"
+            android:summary="Check this box if the viewer crashes when you operate it during background preloading."
+            android:title="Pause pre-loading when interacting with the viewer
+
+" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="DisablePageButton"
+            android:summary="Check to disable the top/bottom button"
+            android:title="Disable top/bottom buttons(*)" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="EnableContentsFile"
+            android:summary="Check to enable the table of contents text file"
+            android:title="Enable table of contents files in compressed files" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ChgPageNext"
+            android:summary="Check this box if you want the page turning direction and cover orientation to be the same.\nIf the left cover is selected, selecting the next page will move you to the previous page."
+            android:title="Synchronize cover orientation and page turning." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="MakeZoomSameAsPinch"
+            android:summary="Check this box to make the processing for zoom in/out/reset operations the same as for changing the zoom level using pinch gestures."
+            android:title="Make zoom and pinch-in/out gestures the same." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="AdjustZoomSameAsPinch"
+            android:summary="Check this box to use the press-and-hold magnifier function immediately after zooming in, zooming out, or resetting the zoom."
+            android:title="Adjust zoom operation to match pinch-in and pinch-out gestures." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="CornerTouchLimitEnable"
+            android:summary="Check this box to restrict the touch area from the edges of the screen."
+            android:title="Restrict the touch area from the edges of the screen(*)" />
+        <src.comitton.config.seekbar.CornerTouchHLimitSeekbar
+            android:dialogMessage="The percentage of the screen—measured from the left and right edges—within which touch input is disabled."
+            android:dialogTitle="Set the percentage of the screen to be disabled from the left and right edges."
+            android:key="CornerTouchHLimit"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:title="The percentage of the screen—measured from the left and right edges—within which touch input is disabled(*)" />
+        <Preference
+            android:key="pref_dir_selector"
+            android:title="Selecting a folder to save images to"
+            android:summary="The initial folder has not been selected." />
+        <EditTextPreference
+            android:key="ImageDownloadFilename"
+            android:defaultValue="downloaded_image"
+            android:title="The file name used when saving an image (if the file name is duplicated, it will be renamed)."
+            android:summary="downloaded_image"
+            android:dialogTitle="Enter the file name for saving the image (the file extension will be added automatically)." />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ImageDownloadDateTime"
+            android:summary="Check this box to add the date and time to the filename."
+            android:title="Add the date and time to the file name when saving images." />
+        <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="File format when saving images"
+            android:entries="@array/imagedownloadformat_name_list"
+            android:entryValues="@array/imagedownloadformat_value_list"
+            android:key="ImageDownloadFormat"
+            android:summary="dummy"
+            android:title="File format when saving images" />
+        <src.comitton.config.seekbar.ImageDialogStartSeekbar
+            android:dialogMessage="Grace period (seconds)"
+            android:dialogTitle="The grace period before the page-loading dialog appears"
+            android:key="ImageDialogStartTime"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:title="The grace period before the page-loading dialog appears" />
+    </src.comitton.config.ButtonPreferenceCategory>
     <PreferenceCategory android:title="Help" >
         <PreferenceScreen
             android:key="ImageHelp"

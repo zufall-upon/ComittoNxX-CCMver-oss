@@ -4,7 +4,9 @@ import java.io.UnsupportedEncodingException;
 import java.nio.charset.Charset;
 import java.text.Normalizer;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.text.SimpleDateFormat;
 import java.net.URLEncoder;
 import java.security.MessageDigest;
@@ -32,7 +34,9 @@ import androidx.annotation.StringRes;
 import androidx.core.app.ActivityCompat;
 
 import jp.dip.muracoro.comittonx.BuildConfig;
+import jp.dip.muracoro.comittonx.R;
 import src.comitton.fileaccess.FileAccess;
+import src.comitton.fileview.FileSelectActivity;
 import src.comitton.fileview.data.FileData;
 
 import org.mozilla.universalchardet.UniversalDetector;
@@ -45,8 +49,8 @@ public class DEF {
 
 	public static final Semaphore sSemaphoe = new Semaphore(1);
 
+	// ComiColorMate: 新しい版の確認は CCMver のリリースを見る（CcmUpdate）。下の2つは元のアプリの情報の表示だけに使う
 	public static final String DOWNLOAD_URL = "https://github.com/ComittoNxA/ComittoNxX";
-	public static final String API_RECENT_RELEASE = "https://api.github.com/repos/ComittoNxA/ComittoNxX/releases/latest";
 	public static final String APP_DOWNLOADS = "https://api.github.com/repos/ComittoNxA/ComittonxX/releases";
 	public static final int MESSAGE_FILE_DELETE = 1000;
 	public static final int MESSAGE_RECORD_DELETE = 1001;
@@ -65,6 +69,14 @@ public class DEF {
 	public static final int MESSAGE_FILE_RENAME = 1015;
 	public static final int MESSAGE_MOVE_PATH_EROOR = 1016;
 	public static final int MESSAGE_RESETLOCAL = 1017;
+	public static final int MESSAGE_WEBSHAREICON = 1018;
+	public static final int MESSAGE_SETTINGSEARCHICON = 1019;
+
+	public static final int MESSAGE_IMAGE = 1;
+	public static final int MESSAGE_TEXT = 2;
+	public static final int MESSAGE_EXPAND = 3;
+	public static final int MESSAGE_IMAGE_START = 4;
+	public static final int MESSAGE_IMAGE_END = 5;
 
 	public static final int ERROR_CODE_MALLOC_FAILURE = -1001;
 	public static final int ERROR_CODE_CACHE_COUNT_LIMIT_EXCEEDED = -1002;
@@ -103,6 +115,13 @@ public class DEF {
 	public static final int HMSG_APP_DOWNLOADS = 23;
 	public static final int HMSG_SET_LISTVIEW_INDEX = 24;
 	public static final int HMSG_FILE_STATUS = 25;
+	public static final int HMSG_PROGRESS_IMAGE = 26;
+	public static final int HMSG_PROGRESS_TEXT = 27;
+	public static final int HMSG_PROGRESS_EXPAND = 28;
+	public static final int HMSG_PROGRESS_CANCEL = 29;
+	public static final int HMSG_PROGRESS_IMAGE_START = 30;
+	public static final int HMSG_PROGRESS_IMAGE_END = 31;
+	public static final int HMSG_PROGRESS_FILE_ERROR = 32;
 
 	public static final int HMSG_EVENT_READTIMER = 200;
 	public static final int HMSG_EVENT_EFFECT = 201;
@@ -118,6 +137,22 @@ public class DEF {
 	public static final int HMSG_EVENT_EFFECT_NEXT = 211;
 	public static final int HMSG_EVENT_SCROLL_NEXT = 212;
 	public static final int HMSG_EVENT_LOADING_NEXT = 213;
+	public static final int HMSG_EVENT_LONG_TAP = 214;
+	public static final int HMSG_EVENT_FLOATINGICON = 215;
+	public static final int HMSG_EVENT_FLOATINGICON_RESET = 216;
+	public static final int HMSG_EVENT_FLOATINGICON_CURSOR = 217;
+	public static final int HMSG_EVENT_FLOATINGICON_BACKUPRESTORE = 218;
+	public static final int HMSG_EVENT_TOOLBAR = 219;
+	public static final int HMSG_EVENT_TOUCH_ZOOM_OFF = 220;
+	public static final int HMSG_EVENT_BACKGROUND_CACHE = 221;
+	public static final int HMSG_EVENT_SEARCHWORD = 222;
+	public static final int HMSG_EVENT_SEARCHNEXT = 223;
+	public static final int HMSG_EVENT_SEARCHCLEAR = 224;
+	public static final int HMSG_EVENT_ZOOMLEVELUPDATE = 225;
+	public static final int HMSG_EVENT_ZOOMLEVELDECISION = 226;
+	public static final int HMSG_EVENT_ZOOMLEVELUNDO = 227;
+	public static final int HMSG_EVENT_ZOOMVIEWOFF = 228;
+	public static final int HMSG_EVENT_RELOAD = 229;
 
 	public static final int INTERVAL_DEFAULT = 50;	// Milliseconds
 	public static final int INTERVAL_EFFECT = 1;	// Milliseconds
@@ -129,6 +164,9 @@ public class DEF {
 	public static final int INTERVAL_PAGE = 1;
 	public static final int INTERVAL_ATTENUATE = 10;
 	public static final int INTERVAL_MOMENTIUM = 10;
+	public static final int INTERVAL_FLOATINGICON = 500;	// Milliseconds
+	public static final int INTERVAL_BACKGROUND_CACHE = 500;	// Milliseconds
+	public static final int INTERVAL_ZOOMVIEWOFF = 500;
 
 	public static final int MENU_HELP = Menu.FIRST + 0;
 	public static final int MENU_SETTING = Menu.FIRST + 1;
@@ -184,20 +222,58 @@ public class DEF {
 	public static final int MENU_SEL_DIR_TREE = Menu.FIRST + 51;
 	public static final int MENU_EDIT_TOOLBAR = Menu.FIRST + 52;
 	public static final int MENU_DOWLOAD_COUNT = Menu.FIRST + 53;
-	public static final int MENU_COLORIZE = Menu.FIRST + 54;	// ComiColorMate AI着色
-	public static final int MENU_COLORIZE_SETTINGS = Menu.FIRST + 55;	// ComiColorMate AI着色の設定（速さ）
-	public static final int MENU_MOTION_SETTINGS = Menu.FIRST + 56;	// ComiColorMate 動きの設定
-	public static final int MENU_SAVE_GIF = Menu.FIRST + 57;	// ComiColorMate GIFに保存
-	public static final int MENU_MOTION = Menu.FIRST + 58;	// ComiColorMate 動きのオン・オフ（着色とは別）
-	public static final int MENU_CCM_LOG = Menu.FIRST + 59;	// ComiColorMate AI着色・動きのログ
-	public static final int MENU_CCM_REDO_PAGE = Menu.FIRST + 60;	// ComiColorMate このページを解析し直す
-	public static final int MENU_CCM_CLEAR_BOOK = Menu.FIRST + 61;	// ComiColorMate この作品の保存を消す
-	public static final int MENU_CCM_GPU_DIAG = Menu.FIRST + 62;	// ComiColorMate GPU診断
-	public static final int MENU_CCM_MODELS = Menu.FIRST + 63;	// ComiColorMate v0.4.1 AIモデルのダウンロード
-	public static final int MENU_CCM_USER_MODEL = Menu.FIRST + 64;	// ComiColorMate v0.4.1 着色モデルの選択（自分のモデル）
-	public static final int MENU_CCM_AI = Menu.FIRST + 65;	// ComiColorMate v0.4.1 ファイル一覧の「AI着色・動き」
-	public static final int MENU_BOOKMARK = Menu.FIRST + 1000;
-	public static final int MENU_CHAPTER = Menu.FIRST + 2000;
+	public static final int MENU_SETPROFILE = Menu.FIRST + 54;
+	public static final int MENU_DELPROFILE = Menu.FIRST + 55;
+	public static final int MENU_PROFILE1 = Menu.FIRST + 56;
+	public static final int MENU_PROFILE2 = Menu.FIRST + 57;
+	public static final int MENU_PROFILE3 = Menu.FIRST + 58;
+	public static final int MENU_PROFILE4 = Menu.FIRST + 59;
+	public static final int MENU_PROFILE5 = Menu.FIRST + 60;
+	public static final int MENU_DISPLAY_POSITION = Menu.FIRST + 61;
+	public static final int MENU_CONTRAST = Menu.FIRST + 62;
+	public static final int MENU_HUE = Menu.FIRST + 63;
+	public static final int MENU_SATURATION = Menu.FIRST + 64;
+	public static final int MENU_TAP_PATTERN = Menu.FIRST + 65;
+	public static final int MENU_TAP_CLICK = Menu.FIRST + 66;
+	public static final int MENU_TAP_SETTING = Menu.FIRST + 67;
+	public static final int MENU_CUSTOMKEY_SETTING = Menu.FIRST + 68;
+	public static final int MENU_COLORING = Menu.FIRST + 69;
+	public static final int MENU_PROFILE6 = Menu.FIRST + 70;
+	public static final int MENU_PROFILE7 = Menu.FIRST + 71;
+	public static final int MENU_PROFILE8 = Menu.FIRST + 72;
+	public static final int MENU_PROFILE9 = Menu.FIRST + 73;
+	public static final int MENU_PROFILE10 = Menu.FIRST + 74;
+	public static final int MENU_FLOATINGICON_SETTING = Menu.FIRST + 75;
+	public static final int MENU_DISPLAY_ANIMEPAUSE = Menu.FIRST + 76;
+	public static final int MENU_CONTENTS = Menu.FIRST + 77;
+	public static final int MENU_WEBIMGCONF = Menu.FIRST + 78;
+	public static final int MENU_KELVIN = Menu.FIRST + 79;
+	public static final int MENU_SEARCHJUMPTEST = Menu.FIRST + 80;
+	public static final int MENU_ZOOMLEVEL_SETTING = Menu.FIRST + 81;
+	public static final int MENU_HORIZONTIALWRITING = Menu.FIRST + 82;
+	public static final int MENU_EXT_FILTER = Menu.FIRST + 83;
+	public static final int MENU_RELOAD = Menu.FIRST + 84;
+	public static final int MENU_DOWNLOADIMAGE = Menu.FIRST + 85;
+	// ComiColorMate: 本家の番号と重ならない 900 番台
+	public static final int MENU_COLORIZE = Menu.FIRST + 901;	// ComiColorMate AI着色
+	public static final int MENU_COLORIZE_SETTINGS = Menu.FIRST + 902;	// ComiColorMate AI着色の設定（速さ）
+	public static final int MENU_MOTION_SETTINGS = Menu.FIRST + 903;	// ComiColorMate 動きの設定
+	public static final int MENU_SAVE_GIF = Menu.FIRST + 904;	// ComiColorMate GIFに保存
+	public static final int MENU_MOTION = Menu.FIRST + 905;	// ComiColorMate 動きのオン・オフ（着色とは別）
+	public static final int MENU_CCM_LOG = Menu.FIRST + 906;	// ComiColorMate AI着色・動きのログ
+	public static final int MENU_CCM_REDO_PAGE = Menu.FIRST + 907;	// ComiColorMate このページを解析し直す
+	public static final int MENU_CCM_CLEAR_BOOK = Menu.FIRST + 908;	// ComiColorMate この作品の保存を消す
+	public static final int MENU_CCM_GPU_DIAG = Menu.FIRST + 909;	// ComiColorMate GPU診断
+	public static final int MENU_CCM_MODELS = Menu.FIRST + 910;	// ComiColorMate v0.4.1 AIモデルのダウンロード
+	public static final int MENU_CCM_USER_MODEL = Menu.FIRST + 911;	// ComiColorMate v0.4.1 着色モデルの選択（自分のモデル）
+	public static final int MENU_CCM_AI = Menu.FIRST + 912;	// ComiColorMate v0.4.1 ファイル一覧の「AI着色・動き」
+	public static final int MENU_CCM_PICK_COLORS = Menu.FIRST + 913;	// ComiColorMate このページをこの作品の色の基準にする
+	public static final int MENU_CCM_UNPICK_COLORS = Menu.FIRST + 914;	// ComiColorMate 選んだ色の基準をやめる
+	public static final int MENU_CCM_UPDATE = Menu.FIRST + 915;	// ComiColorMate 新しい版を確かめる
+	// ブックマークおよび目次でページ番号の上限に達してしまうため増やしてみた
+	public static final int MENU_BOOKMARK = Menu.FIRST + 100000;
+	public static final int MENU_CHAPTER = Menu.FIRST + 200000;
+	public static final int MENU_HTMLTAG = Menu.FIRST + 300000;
 	public static final int MENU_DIR_TREE = MENU_CHAPTER;
 
 	public static final int MENU_CMARGIN = Menu.FIRST + 101;
@@ -207,6 +283,9 @@ public class DEF {
 	public static final int MENU_LICENSE = Menu.FIRST + 105;
 
 	public static final String KEY_PAGE_SELECT_TOOLBAR = "PageSelectToolbar";
+	public static final String KEY_PAGE_SELECT_TOOLBAR_INDEX = "PageSelectToolbarIndex";
+	public static final String KEY_FLOATINGICON_TOOLBAR = "FloatingIconToolbar";
+	public static final String KEY_FLOATINGICON_TOOLBAR_INDEX = "FloatingIconToolbarIndex";
 	public static final int TOOLBAR_LEFTMOST = 1001;
 	public static final int TOOLBAR_LEFT100 = 1002;
 	public static final int TOOLBAR_LEFT10 = 1003;
@@ -238,13 +317,138 @@ public class DEF {
 	public static final int TOOLBAR_MENU = 1028;
 	public static final int TOOLBAR_CONFIG = 1029;
 	public static final int TOOLBAR_EDIT_TOOLBAR = 1030;
-	public static final int TOOLBAR_DISMISS = 1031;
-	public static final int TOOLBAR_CCM_COLOR = 1032;		// ComiColorMate: AI着色・動きのオン/オフ
-	public static final int TOOLBAR_CCM_SETTINGS = 1033;	// ComiColorMate: 長押しでAI着色・動きの設定・GIF保存
+	public static final int TOOLBAR_PROFILE1 = 1031;
+	public static final int TOOLBAR_PROFILE2 = 1032;
+	public static final int TOOLBAR_PROFILE3 = 1033;
+	public static final int TOOLBAR_PROFILE4 = 1034;
+	public static final int TOOLBAR_PROFILE5 = 1035;
+	public static final int TOOLBAR_PROFILE6 = 1036;
+	public static final int TOOLBAR_PROFILE7 = 1037;
+	public static final int TOOLBAR_PROFILE8 = 1038;
+	public static final int TOOLBAR_PROFILE9 = 1039;
+	public static final int TOOLBAR_PROFILE10 = 1040;
+	public static final int TOOLBAR_LEFTSCROLL = 1041;
+	public static final int TOOLBAR_RIGHTSCROLL = 1042;
+	public static final int TOOLBAR_GLASSPLUS = 1043;
+	public static final int TOOLBAR_GLASSMINUS = 1044;
+	public static final int TOOLBAR_ZOOMRESET = 1045;
+	public static final int TOOLBAR_PLAYPAUSE = 1046;
+	public static final int TOOLBAR_NAVIBACK = 1047;
+	public static final int TOOLBAR_RELOAD = 1048;
+	public static final int TOOLBAR_SHIFT_LEFT = 1049;
+	public static final int TOOLBAR_SHIFT_RIGHT = 1050;
+	public static final int TOOLBAR_DOWNLOADIMAGE = 1051;
+	public static final int TOOLBAR_DISMISS = 1100;
+	public static final int TOOLBAR_CCM_COLOR = 1060;		// ComiColorMate: AI着色・動きのオン/オフ
+	public static final int TOOLBAR_CCM_SETTINGS = 1061;	// ComiColorMate: 長押しでAI着色・動きの設定・GIF保存
+
+	public static final int TOOLBAR_EVENT_LEFTMOST = 0;
+	public static final int TOOLBAR_EVENT_LEFT100 = 1;
+	public static final int TOOLBAR_EVENT_LEFT10 = 2;
+	public static final int TOOLBAR_EVENT_LEFT1 = 3;
+	public static final int TOOLBAR_EVENT_RIGHT1 = 4;
+	public static final int TOOLBAR_EVENT_RIGHT10 = 5;
+	public static final int TOOLBAR_EVENT_RIGHT100 = 6;
+	public static final int TOOLBAR_EVENT_RIGHTMOST = 7;
+	public static final int TOOLBAR_EVENT_PAGE_RESET = 8;
+	public static final int TOOLBAR_EVENT_BOOK_LEFT = 9;
+	public static final int TOOLBAR_EVENT_BOOK_RIGHT = 10;
+	public static final int TOOLBAR_EVENT_BOOKMARK_LEFT = 11;
+	public static final int TOOLBAR_EVENT_BOOKMARK_RIGHT = 12;
+	public static final int TOOLBAR_EVENT_THUMB_SLIDER = 13;
+	public static final int TOOLBAR_EVENT_DIR_TREE = 14;
+	public static final int TOOLBAR_EVENT_TOC = 15;
+	public static final int TOOLBAR_EVENT_FAVORITE = 16;
+	public static final int TOOLBAR_EVENT_ADD_FAVORITE = 17;
+	public static final int TOOLBAR_EVENT_SEARCH = 18;
+	public static final int TOOLBAR_EVENT_SHARE = 19;
+	public static final int TOOLBAR_EVENT_ROTATE = 20;
+	public static final int TOOLBAR_EVENT_ROTATE_IMAGE = 21;
+	public static final int TOOLBAR_EVENT_SELECT_THUMB = 22;
+	public static final int TOOLBAR_EVENT_TRIM_THUMB = 23;
+	public static final int TOOLBAR_EVENT_CONTROL = 24;
+	public static final int TOOLBAR_EVENT_MENU = 25;
+	public static final int TOOLBAR_EVENT_CONFIG = 26;
+	public static final int TOOLBAR_EVENT_EDIT_TOOLBAR = 27;
+	public static final int TOOLBAR_EVENT_PROFILE1 = 28;
+	public static final int TOOLBAR_EVENT_PROFILE2 = 29;
+	public static final int TOOLBAR_EVENT_PROFILE3 = 30;
+	public static final int TOOLBAR_EVENT_PROFILE4 = 31;
+	public static final int TOOLBAR_EVENT_PROFILE5 = 32;
+	public static final int TOOLBAR_EVENT_PROFILE6 = 33;
+	public static final int TOOLBAR_EVENT_PROFILE7 = 34;
+	public static final int TOOLBAR_EVENT_PROFILE8 = 35;
+	public static final int TOOLBAR_EVENT_PROFILE9 = 36;
+	public static final int TOOLBAR_EVENT_PROFILE10 = 37;
+	public static final int TOOLBAR_EVENT_LEFTSCROLL = 38;
+	public static final int TOOLBAR_EVENT_RIGHTSCROLL = 39;
+	public static final int TOOLBAR_EVENT_GLASSPLUS = 40;
+	public static final int TOOLBAR_EVENT_GLASSMINUS = 41;
+	public static final int TOOLBAR_EVENT_ZOOMRESET = 42;
+	public static final int TOOLBAR_EVENT_PLAYPAUSE = 43;
+	public static final int TOOLBAR_EVENT_NAVIBACK = 44;
+	public static final int TOOLBAR_EVENT_RELOAD = 45;
+	public static final int TOOLBAR_EVENT_SHIFT_LEFT = 46;
+	public static final int TOOLBAR_EVENT_SHIFT_RIGHT = 47;
+	public static final int TOOLBAR_EVENT_DOWNLOADIMAGE = 48;
+	public static final int TOOLBAR_EVENT_CCM_COLOR = 49;	// ComiColorMate（本家の番号をずらさないよう末尾）
+	public static final int TOOLBAR_EVENT_CCM_SETTINGS = 50;	// ComiColorMate: AI着色ボタンの長押し
 
 	public static final int SHARE_SINGLE = 2001;
 	public static final int SHARE_LR = 2002;
 
+	public static final int FLOATING_LEFTMOST = 1001;
+	public static final int FLOATING_LEFT100 = 1002;
+	public static final int FLOATING_LEFT10 = 1003;
+	public static final int FLOATING_LEFT1 = 1004;
+	public static final int FLOATING_RIGHT1 = 1005;
+	public static final int FLOATING_RIGHT10 = 1006;
+	public static final int FLOATING_RIGHT100 = 1007;
+	public static final int FLOATING_RIGHTMOST = 1008;
+	public static final int FLOATING_PAGE_RESET = 1009;
+	public static final int FLOATING_BOOK_LEFT = 1010;
+	public static final int FLOATING_BOOK_RIGHT = 1011;
+	public static final int FLOATING_BOOKMARK_LEFT = 1012;
+	public static final int FLOATING_BOOKMARK_RIGHT = 1013;
+	public static final int FLOATING_THUMB_SLIDER = 1014;
+	public static final int FLOATING_DIR_TREE = 1015;
+	public static final int FLOATING_TOC = 1016;
+	public static final int FLOATING_FAVORITE = 1017;
+	public static final int FLOATING_ADD_FAVORITE = 1018;
+	public static final int FLOATING_SEARCH = 1019;
+	public static final int FLOATING_SHARE = 1020;
+	public static final int FLOATING_SHARE_LEFT_PAGE = 1021;
+	public static final int FLOATING_SHARE_RIGHT_PAGE = 1022;
+	public static final int FLOATING_ROTATE = 1023;
+	public static final int FLOATING_ROTATE_IMAGE = 1024;
+	public static final int FLOATING_SELECT_THUMB = 1025;
+	public static final int FLOATING_TRIM_THUMB = 1026;
+	public static final int FLOATING_CONTROL = 1027;
+	public static final int FLOATING_MENU = 1028;
+	public static final int FLOATING_CONFIG = 1029;
+	public static final int FLOATING_EDIT_FLOATING = 1030;
+	public static final int FLOATING_PROFILE1 = 1031;
+	public static final int FLOATING_PROFILE2 = 1032;
+	public static final int FLOATING_PROFILE3 = 1033;
+	public static final int FLOATING_PROFILE4 = 1034;
+	public static final int FLOATING_PROFILE5 = 1035;
+	public static final int FLOATING_PROFILE6 = 1036;
+	public static final int FLOATING_PROFILE7 = 1037;
+	public static final int FLOATING_PROFILE8 = 1038;
+	public static final int FLOATING_PROFILE9 = 1039;
+	public static final int FLOATING_PROFILE10 = 1040;
+	public static final int FLOATING_SLIDER = 1041;
+	public static final int FLOATING_LEFTSCROLL = 1042;
+	public static final int FLOATING_RIGHTSCROLL = 1043;
+	public static final int FLOATING_GLASSPLUS = 1044;
+	public static final int FLOATING_GLASSMINUS = 1045;
+	public static final int FLOATING_ZOOMRESET = 1046;
+	public static final int FLOATING_PLAYPAUSE = 1047;
+	public static final int FLOATING_NAVIBACK = 1048;
+	public static final int FLOATING_RELOAD = 1049;
+	public static final int FLOATING_SHIFT_LEFT = 1050;
+	public static final int FLOATING_SHIFT_RIGHT = 1051;
+	public static final int FLOATING_DOWNLOADIMAGE = 1052;
 
 	public static final int READ_REQUEST_CODE = 42;
 	public static final int WRITE_REQUEST_CODE = 43;
@@ -261,6 +465,7 @@ public class DEF {
 	public static final int REQUEST_LICENSE = 109;
 	public static final int REQUEST_EPUB = 110;
 	public static final int REQUEST_CROP = 111;
+	public static final int REQUEST_WEB = 112;
 	public static final int APP_STORAGE_ACCESS_REQUEST_CODE = 501;
 	public static final int REQUEST_CODE_ACTION_OPEN_DOCUMENT = 502;
 	public static final int REQUEST_CODE_ACTION_OPEN_DOCUMENT_TREE = 503;
@@ -271,6 +476,10 @@ public class DEF {
 	public static final int ACCESS_TYPE_SMB = 0;
 	public static final int ACCESS_TYPE_SAF = 1;
 	public static final int ACCESS_TYPE_PICKER = 2;
+	public static final int ACCESS_TYPE_WEBDAV = 3;
+	public static final int ACCESS_TYPE_FTP = 4;
+	public static final int ACCESS_TYPE_FTPS = 5;
+	public static final int ACCESS_TYPE_SFTP = 6;
 
 	public static final int VIEWPT_RIGHTTOP = 0;
 	public static final int VIEWPT_LEFTTOP = 1;
@@ -292,9 +501,12 @@ public class DEF {
 	public static final int TOOLBAR_THUMBNAIL = 2;
 	public static final int TOOLBAR_MARKER = 3;
 	//	public static final int TOOLBAR_SERVER = 4;
-	public static final int TOOLBAR_ADDDIR = 4;
-	public static final int TOOLBAR_EXIT = 5;
-	public static final int TOOLBAR_CCM = 6;
+	public static final int TOOLBAR_UPDATE_READPOSITION = 4;
+	public static final int TOOLBAR_WEB_SHARING = 5;
+	public static final int TOOLBAR_SEARCHSETTING = 6;
+	public static final int TOOLBAR_ADDDIR = 7;
+	public static final int TOOLBAR_EXIT = 8;
+	public static final int TOOLBAR_CCM = 9;
 
 	// ページめくり表示方向
 	public static final int PAGEWAY_RIGHT = 0; // 右から左
@@ -328,6 +540,16 @@ public class DEF {
 	public static final int ZIPSORT_NEWSEP = 4; // 新しい順(ディレクトリ分離)
 	public static final int ZIPSORT_OLDMGR = 5; // 古い順(ディレクトリ混在)
 	public static final int ZIPSORT_OLDSEP = 6; // 古い順(ディレクトリ分離)
+	public static final int ZIPSORT_SHUFFLEMGR = 7; // シャッフル(ディレクトリ混在)
+	public static final int ZIPSORT_SHUFFLESEP = 8; // シャッフル(ディレクトリ分離)
+	public static final int SPECIFICSORT_NONE = 0;
+	public static final int SPECIFICSORT_FILEACSEND = 1;
+	public static final int SPECIFICSORT_FILEDESSEND = 2;
+	public static final int SPECIFICSORT_NEWDATE = 3;
+	public static final int SPECIFICSORT_OLDDATE = 4;
+	public static final int SPECIFICSORT_SHUFFLE = 5;
+	public static final int SPECIFICSORT_READINGHIGH = 6;
+	public static final int SPECIFICSORT_READINGLOW = 7;
 
 	// ファイル拡張子
 	public static final String EXTENSION_SETTING = ".set";
@@ -374,15 +596,24 @@ public class DEF {
 	public static final String KEY_BEFCOLOR = "BefColor";
 	public static final String KEY_NOWCOLOR = "NowColor";
 	public static final String KEY_AFTCOLOR = "AftColor";
+	public static final String KEY_RRBCOLOR = "RrbColor";
 	public static final String KEY_IMGCOLOR = "ImgColor";
 	public static final String KEY_INFCOLOR = "InfColor";
 	public static final String KEY_BAKCOLOR = "BakColor";
+	public static final String KEY_BSFCOLOR = "BsfColor";
+	public static final String KEY_BSECOLOR = "BseColor";
+	public static final String KEY_FIFCOLOR = "FifColor";
+	public static final String KEY_FIBCOLOR = "FibColor";
+	public static final String KEY_EVTCOLOR = "EvtColor";
+	public static final String KEY_EVBCOLOR = "EvbColor";
+	public static final String KEY_TABCOLOR = "TabColor";
 
 	public static final String KEY_TXTRGB = "TxtRGB";
 	public static final String KEY_DIRRGB = "DirRGB";
 	public static final String KEY_BEFRGB = "BefRGB";
 	public static final String KEY_NOWRGB = "NowRGB";
 	public static final String KEY_AFTRGB = "AftRGB";
+	public static final String KEY_RRBRGB = "RrbRGB";
 	public static final String KEY_IMGRGB = "ImgRGB";
 	public static final String KEY_INFRGB = "InfRGB";
 	public static final String KEY_MRKRGB = "MrkRGB";
@@ -392,6 +623,13 @@ public class DEF {
 	public static final String KEY_TIBRGB = "TibRGB";
 	public static final String KEY_TLDRGB = "TldRGB";
 	public static final String KEY_TLBRGB = "TlbRGB";
+	public static final String KEY_BSFRGB = "BsfRGB";
+	public static final String KEY_BSERGB = "BseRGB";
+	public static final String KEY_FIFRGB = "FifRGB";
+	public static final String KEY_FIBRGB = "FibRGB";
+	public static final String KEY_EVTRGB = "EvtRGB";
+	public static final String KEY_EVBRGB = "EvbRGB";
+	public static final String KEY_TABRGB = "TabRGB";
 
 	// public static final String KEY_TITLECLR = "TitleColor";
 	// public static final String KEY_TOOLBCLR = "ToolbarColor";
@@ -409,10 +647,13 @@ public class DEF {
 
 	public static final String KEY_VIEWROTA = "ViewRota";
 	public static final String KEY_FILESORT = "FileSort";
+	public static final String KEY_IMAGESORT = "ImageSort";
 	public static final String KEY_VIEWPT = "ViewPt";
 	public static final String KEY_INISCALE = "IniScale";
 
 	public static final String KEY_CLICKAREA = "ClickAreaSp";
+	public static final String KEY_STATUSAREA = "StatusAreaSp";
+	public static final String KEY_NAVIGATIONAREA = "NavigationAreaSp";
 	public static final String KEY_PAGERANGE = "PageRangeSp";
 	public static final String KEY_TAPRANGE = "TapRangeSp";
 	public static final String KEY_VOLSCRL = "VolScrlSp";
@@ -427,9 +668,12 @@ public class DEF {
 	public static final String KEY_ZOOMTYPE = "ZoomType";
 	public static final String KEY_SCRLRNGW = "ScrlRngW";
 	public static final String KEY_SCRLRNGH = "ScrlRngH";
+	public static final String KEY_SCRLDIAG = "ScrlDiag";
 
 	public static final String KEY_CHAR_DETECT = "CharDetect";
 	public static final String KEY_CHARSET = "Charset";
+	public static final String KEY_VIEWROTAALL = "ViewRotaAll";
+	public static final String KEY_SELECTTHEME = "SelectTheme";
 	public static final String KEY_SORT_BY_IGNORE_WIDTH = "SortByIgnoreWidth";
 	public static final String KEY_SORT_BY_IGNORE_CASE = "SortByIgnoreCase";
 	public static final String KEY_SORT_BY_SYMBOL = "SortBySymbol";
@@ -455,8 +699,26 @@ public class DEF {
 	public static final String KEY_BOTTOMFILE = "BottomFile";
 	public static final String KEY_PINCHENABLE = "PinchEnable";
 	public static final String KEY_OLDMENU = "OldMenu";
+	public static final String KEY_SCROLLMODE = "ScrollMode";
+	public static final String KEY_INERTIASCROLL = "InertiaScroll";
+	public static final String KEY_REDUCED = "Reduced";
 
 	public static final String KEY_HIDDENFILE = "HiddenFile";
+
+	public static final String KEY_FORCENAVIGATIONBAR = "ForceHideNavigationBar";
+	public static final String KEY_FORCESTATUSBAR = "ForceHideStatusBar";
+	public static final String KEY_ENCRYPTION = "encryption";
+	public static final String KEY_IGNOREREADINFO = "IgnoreReadInfo";
+	public static final String KEY_FORCETRADDISPLAYOLDVIEWROTATE = "ForceTradOldViewRotate";
+	public static final String KEY_DISPLAYVIEWROTATE = "DisplayViewRotate";
+	public static final String KEY_FALSEDISPLAYVIEWROTATE = "FalseDisplayViewRotate";
+	public static final String KEY_READTEXTSETTING = "ReadTextSetting";
+	public static final String KEY_REVERSEROTARE = "ReverseRotate";
+	public static final String KEY_READSTYLESETTING = "ReadStyleSetting";
+	public static final String KEY_READPROGRESSBARPOSITION = "ReadProgressbarPosition";
+	public static final String KEY_PROGRESSBARMODE = "ProgressBarMode";
+	public static final String KEY_READPROGRESSBARWIDTH = "ReadProgressbarWidth";
+	public static final String KEY_SKIPSORTFILELIST = "SkipSortFilelist";
 
 	public static final String KEY_NOISESCRL = "NoiseScrlSp";
 	public static final String KEY_NOISEUNDER = "NoiseUnder";
@@ -476,6 +738,7 @@ public class DEF {
 	public static final String KEY_HALFHEIGHT = "HalfHeight";
 	public static final String KEY_SCALEBMP = "ScaleBmp";
 	public static final String KEY_BACKMODE = "BackMode";
+	public static final String KEY_STARTSERVER = "StartServer";
 	public static final String KEY_VOLKEY = "VolKey";
 	public static final String KEY_SCRLWAY = "ScrlWay";
 	public static final String KEY_THUMBNAIL = "Thumbnail";
@@ -489,6 +752,7 @@ public class DEF {
 	public static final String KEY_ACCESSLAMP = "AccessLamp";
 	public static final String KEY_MARGINCUT = "MarginCut";
 	public static final String KEY_MARGINCUTCOLOR = "MarginCutColor";
+	public static final String KEY_DISPLAYPOSITION = "DisplayPosition";
 	public static final String KEY_TAPEXPAND = "TapExpand";
 	public static final String KEY_TAPPATTERN = "TapPattern";
 	public static final String KEY_PAGENUMBER = "PageNumber";
@@ -496,8 +760,23 @@ public class DEF {
 	public static final String KEY_TAPRATE = "TapRate";
 	public static final String KEY_OLDPAGESEL = "OldPageSel";
 	public static final String KEY_RESUMEOPEN = "ResumeOpen";
+	public static final String KEY_RESUMEOPENNOMESSAGE = "ResumeOpenNoMessage";
+	public static final String KEY_RETURNKLISTVIEW = "ReturnListView";
 	public static final String KEY_CONFIRMBACK = "ConfirmBack";
 	public static final String KEY_CLEARTOP = "ClearTop";
+	public static final String KEY_KEEPSORTSHUFFLE = "KeepSortShuffle";
+	public static final String KEY_KEEPFILELISTCURSOR = "KeepFilelistCursor";
+	public static final String KEY_UPDATEREADINGRATE = "UpdateReadingRate";
+	public static final String KEY_DISABLELISTICON = "DisableListIcon";
+	public static final String KEY_SORTDIRTOP = "SoftDirTop";
+	public static final String KEY_SORTFILETOP = "SoftFileTop";
+	public static final String KEY_SORTDIRFILE = "SoftDirFile";
+	public static final String KEY_SORTIMAGEFILE = "SoftImageFile";
+	public static final String KEY_SORTTEXTFILE = "SoftTextFile";
+	public static final String KEY_SORTCOMPFILE = "SoftCompFile";
+	public static final String KEY_SORTPDFFILE = "SoftPdfFile";
+	public static final String KEY_SORTEPUBFILE = "SoftEpubFile";
+	public static final String KEY_SORTOTHERFILE = "SoftOtherFile";
 	public static final String KEY_HISTNUM = "RLSave3";
 	public static final String KEY_EXTENSION = "Extension";
 	public static final String KEY_SPLIT_FILENAME = "SplitFilename";
@@ -509,11 +788,21 @@ public class DEF {
 	public static final String KEY_BRIGHT = "Bright";
 	public static final String KEY_GAMMA = "Gamma";
 	public static final String KEY_BKLIGHT = "BkLight";
+	public static final String KEY_CONTRAST = "Contrast";
+	public static final String KEY_HUE = "Hue";
+	public static final String KEY_SATURATION = "Saturation";
+	public static final String KEY_KELVIN = "Kelvin";
+	public static final String KEY_CHECKRGBLEVEL = "CheckRgbLevel";
+	public static final String KEY_REDLEVEL = "RedLevel";
+	public static final String KEY_GREENLEVEL = "GreenLevel";
+	public static final String KEY_BLUELEVEL = "BlueLevel";
 	public static final String KEY_MOIRE = "Moire";
 	public static final String KEY_GRAY = "Gray";
+	public static final String KEY_COLORING = "Coloring";
 	public static final String KEY_INVERT = "Invert";
 	public static final String KEY_TOPSINGLE = "TopSingle";
 	public static final String KEY_MAXTHREAD = "MaxThread";
+	public static final String KEY_BUFFSIZE = "Buffsize";
 	public static final String KEY_THUMBNAILTAP = "ThumbnailTap";
 	public static final String KEY_MENULONGTAP = "MenuLongTap";
 	public static final String KEY_LOUPESIZE = "LoupeSize";
@@ -521,15 +810,53 @@ public class DEF {
 	public static final String KEY_VIEWNEXT = "ViewNextPage";
 	public static final String KEY_NEXTFILTER = "NextPageFilter";
 	public static final String KEY_CHGPAGEKEY = "ChgPageKey";
+	public static final String KEY_SORTCHGPAGE = "SoftChgPage";
+	public static final String KEY_FILELISTCACHEOFF = "FileListCacheOff";
+	public static final String KEY_FILELISTFASTREADOFF = "FileListFastReadOff";
+	public static final String KEY_EVERYTHINGBOOKMARKSYNCSET =  "EverythingBookmarkSyncSet";
+	public static final String KEY_BACKGROUNDPAUSE = "BackgroundPause";
+	public static final String KEY_ANIMATIONENABLE = "AnimationEnable";
+	public static final String KEY_ANIMATIONSCAN = "AnimationScan";
+	public static final String KEY_ARCHIVEANIMATIONENABLE = "ArchiveAnimationEnable";
+	public static final String KEY_ANIMATIONFORCE = "AnimationForce";
+	public static final String KEY_DISABLEPAGEBUTTON = "DisablePageButton";
+	public static final String KEY_ENABLECONTENTSFILE = "EnableContentsFile";
+	public static final String KEY_MAKEZOOMSAMEASPINCH = "MakeZoomSameAsPinch";
+	public static final String KEY_ADJUSTZOOMSAMEASPINCH = "AdjustZoomSameAsPinch";
+	public static final String KEY_SKIPUPDATEFILELIST = "SkipUpdateFileList";
+	public static final String KEY_WEBVIEWFILTER = "WebviewFilter";
+	public static final String KEY_WEBVIEWUSEREGENT = "WebviewUserAgent";
+	public static final String KEY_WEBVIEWPULLDOWNMENU = "WebviewPulldownMenu";
+	public static final String KEY_WEBVIEWPULLDOWNTAPPOSITION = "WebviewPulldownTapPosition";
+	public static final String KEY_WEBVIEWBRIGHT = "WebviewBright";
+	public static final String KEY_WEBVIEWGAMMA = "WebviewGamma";
+	public static final String KEY_WEBVIEWCONTRAST = "WebviewContrast";
+	public static final String KEY_WEBVIEWHUE = "WebviewHue";
+	public static final String KEY_WEBVIEWSATURATION = "WebviewSaturation";
+	public static final String KEY_WEBVIEWGRAY = "WebviewGray";
+	public static final String KEY_WEBVIEWCOLORING = "WebviewColoring";
+	public static final String KEY_WEBVIEWINVERT = "WebviewInvert";
+	public static final String KEY_WEBVIEWSHARPEN = "WebviewSharpen";
+	public static final String KEY_WEBVIEWKELVIN = "WebviewKelvin";
+	public static final String KEY_WEBVIEWCHECKRGBLEVEL = "WebviewCheckRgbLevel";
+	public static final String KEY_WEBVIEWREDLEVEL = "WebviewRedLevel";
+	public static final String KEY_WEBVIEWGREENLEVEL = "WebviewGreenLevel";
+	public static final String KEY_WEBVIEWBLUELEVEL = "WebviewBlueLevel";
 
 	public static final String KEY_SHOWTOOLBAR = "ShowToolbar";
 	public static final String KEY_SHOWSELECTOR = "ShowSelector";
 	public static final String KEY_TOOLBARNAME = "ToolbarName";
 	public static final String KEY_TOOLBARSEEK = "ToolbarSeek";
+	public static final String KEY_TABSEEK = "TabSeek";
 	public static final String KEY_LISTTHUMBSEEK = "ListThumbSeek";
 	public static final String KEY_THUMBSEEK = "ThumbSeek";
 	public static final String KEY_THUMBSIZEW = "ThumbSizeW";
 	public static final String KEY_THUMBSIZEH = "ThumbSizeH";
+	public static final String KEY_TILETHUMBRATIO = "TileThumbRatioSeek";
+	public static final String KEY_LISTTHUMBRATIO = "ListThumbRatioSeek";
+	public static final String KEY_THUMBGRID = "ThumbnailGrid";
+	public static final String KEY_THUMBGRIDH = "ThumbnailGridHorizontal";
+	public static final String KEY_THUMBGRIDV = "ThumbnailGridVertical";
 
 	public static final String KEY_PNUMDISP = "PnumDisp";
 	public static final String KEY_PNUMFORMAT = "PnumFormat";
@@ -550,6 +877,7 @@ public class DEF {
 	public static final String KEY_QUALITY = "Quality";
 	public static final String KEY_PAGEWAY = "PageWay";
 	public static final String KEY_FITDUAL = "FitDual";
+	public static final String KEY_ZOOMOFF = "ZoomOff";
 	public static final String KEY_CMARGIN = "CMargin";
 	public static final String KEY_CSHADOW = "CShadow";
 	public static final String KEY_NOEXPAND = "NoExpand";
@@ -560,6 +888,89 @@ public class DEF {
 	public static final String KEY_FLICKPAGE = "FlickPage";
 	public static final String KEY_FLICKEDGE = "FlickEdge";
 	public static final String KEY_TOPMENU = "TopMenu";
+	public static final String KEY_TAP_PATTERN_MENU = "tapPatternMenu";
+	public static final String KEY_TAP_SETUP_MENU = "tapSettingMenu";
+	public static final String KEY_CHGPAGENEXT = "ChgPageNext";
+	public static final String KEY_SEARCHSETTINGICON =  "SearchSettingIcon";
+	public static final String KEY_EXPORT_FORMAT =  "ExportFormat";
+
+	public static final String KEY_MarginAspectMask = "MarginAspectMask";
+	public static final String KEY_MarginForceIgnoreAspect = "MarginForceIgnoreAspect";
+	public static final String KEY_MargingBlackMask = "MargingBlackMask";
+	public static final String KEY_MarginCustomInit = "MarginCustomInit";
+
+	public static final String KEY_MarginLevel = "MarginLevel";
+	public static final String KEY_MarginSpace = "MarginSpace";
+	public static final String KEY_MarginStart = "MarginStart";
+	public static final String KEY_MarginRange = "MarginRange";
+	public static final String KEY_MarginLimit = "MarginLimit";
+
+	public static final String KEY_THUMBNAILTOPSPACE = "ThumbnailTopSpace";
+	public static final String KEY_THUMBNAILBOTTOMSPACE = "ThumbnailBottomSpace";
+	public static final String KEY_FILENAMEBOTTOMSPACE = "FilenameBottomSpace";
+
+	public static final String KEY_BOOKSHELFBRIGHTLEVEL = "BookShelfBrightLevel";
+	public static final String KEY_BOOKSHELFEDGELEVEL = "BookShelfEdgeLevel";
+	public static final String KEY_BOOKSHELFCOLOREXTON = "BookShelfColorExtOn";
+	public static final String KEY_BOOKSHELFAFTERCURCLEON = "BookShelfAfterCircleOn";
+	public static final String KEY_BOOKSHELFTEXTSPLITON = "BookShelfTextSplitOn";
+	public static final String KEY_EXPANDTEXTENABLE = "ExpandTextEnable";
+
+	public static final String KEY_EXTERNALFILTERDATA = "ExternalFilterData";
+
+	public static final String KEY_CORNERENDIENABLE = "CornerEndIEnable";
+	public static final String KEY_CORNERENDIWIDTHLEVEL = "CornerEndIWidthLevel";
+	public static final String KEY_CORNERENDIHEIGHTLEVEL = "CornerEndIHeightLevel";
+	public static final String KEY_CORNEREND_I_TAP_01 = "CornerEndITap01";
+	public static final String KEY_CORNEREND_I_TAP_02 = "CornerEndITap02";
+	public static final String KEY_CORNEREND_I_TAP_03 = "CornerEndITap03";
+	public static final String KEY_CORNEREND_I_TAP_04 = "CornerEndITap04";
+	public static final String KEY_CORNEREND_I_TAP_05 = "CornerEndITap05";
+	public static final String KEY_CORNEREND_I_TAP_06 = "CornerEndITap06";
+	public static final String KEY_CORNEREND_I_TAP_07 = "CornerEndITap07";
+	public static final String KEY_CORNEREND_I_TAP_08 = "CornerEndITap08";
+	public static final String KEY_CORNEREND_I_TAP_09 = "CornerEndITap09";
+	public static final String KEY_CORNEREND_I_TAP_10 = "CornerEndITap10";
+	public static final String KEY_CORNEREND_I_TAP_11 = "CornerEndITap11";
+	public static final String KEY_CORNEREND_I_TAP_12 = "CornerEndITap12";
+	public static final String KEY_CORNEREND_I_TAP_13 = "CornerEndITap13";
+	public static final String KEY_CORNEREND_I_TAP_14 = "CornerEndITap14";
+
+	public static final String KEY_CORNERENDTENABLE = "CornerEndTEnable";
+	public static final String KEY_CORNERENDTWIDTHLEVEL = "CornerEndTWidthLevel";
+	public static final String KEY_CORNERENDTHEIGHTLEVEL = "CornerEndTHeightLevel";
+	public static final String KEY_CORNEREND_T_TAP_01 = "CornerEndTTap01";
+	public static final String KEY_CORNEREND_T_TAP_02 = "CornerEndTTap02";
+	public static final String KEY_CORNEREND_T_TAP_03 = "CornerEndTTap03";
+	public static final String KEY_CORNEREND_T_TAP_04 = "CornerEndTTap04";
+	public static final String KEY_CORNEREND_T_TAP_05 = "CornerEndTTap05";
+	public static final String KEY_CORNEREND_T_TAP_06 = "CornerEndTTap06";
+	public static final String KEY_CORNEREND_T_TAP_07 = "CornerEndTTap07";
+	public static final String KEY_CORNEREND_T_TAP_08 = "CornerEndTTap08";
+	public static final String KEY_CORNEREND_T_TAP_09 = "CornerEndTTap09";
+	public static final String KEY_CORNEREND_T_TAP_10 = "CornerEndTTap10";
+	public static final String KEY_CORNEREND_T_TAP_11 = "CornerEndTTap11";
+	public static final String KEY_CORNEREND_T_TAP_12 = "CornerEndTTap12";
+	public static final String KEY_CORNEREND_T_TAP_13 = "CornerEndTTap13";
+	public static final String KEY_CORNEREND_T_TAP_14 = "CornerEndTTap14";
+
+	public static final String KEY_CORNERENDEENABLE = "CornerEndEEnable";
+	public static final String KEY_CORNERENDEWIDTHLEVEL = "CornerEndEWidthLevel";
+	public static final String KEY_CORNERENDEHEIGHTLEVEL = "CornerEndEHeightLevel";
+	public static final String KEY_CORNEREND_E_TAP_01 = "CornerEndETap01";
+	public static final String KEY_CORNEREND_E_TAP_02 = "CornerEndETap02";
+	public static final String KEY_CORNEREND_E_TAP_03 = "CornerEndETap03";
+	public static final String KEY_CORNEREND_E_TAP_04 = "CornerEndETap04";
+	public static final String KEY_CORNEREND_E_TAP_05 = "CornerEndETap05";
+	public static final String KEY_CORNEREND_E_TAP_06 = "CornerEndETap06";
+	public static final String KEY_CORNEREND_E_TAP_07 = "CornerEndETap07";
+	public static final String KEY_CORNEREND_E_TAP_08 = "CornerEndETap08";
+	public static final String KEY_CORNEREND_E_TAP_09 = "CornerEndETap09";
+	public static final String KEY_CORNEREND_E_TAP_10 = "CornerEndETap10";
+	public static final String KEY_CORNEREND_E_TAP_11 = "CornerEndETap11";
+	public static final String KEY_CORNEREND_E_TAP_12 = "CornerEndETap12";
+	public static final String KEY_CORNEREND_E_TAP_13 = "CornerEndETap13";
+	public static final String KEY_CORNEREND_E_TAP_14 = "CornerEndETap14";
 
 	// スケーリング設定
 	public static final String KEY_ALGOMODE = "AlgoMode";
@@ -567,6 +978,9 @@ public class DEF {
 	public static final String KEY_MEMSIZE = "MemSize";
 	public static final String KEY_MEMNEXT = "MemNext";
 	public static final String KEY_MEMPREV = "MemPrev";
+	public static final String KEY_MEMLIMIT = "MemLimit";
+	public static final String KEY_MEMLIMITENABLE = "MemLimitEnable";
+	public static final String KEY_MEMCACHESTARTTHRESHOLD = "MemCacheStartThreshold";
 
 	public static final String KEY_PinchScale = "PinchScale";
 	public static final String KEY_PinchScaleText = "PinchScaleText";
@@ -577,10 +991,799 @@ public class DEF {
 	public static final String KEY_CHECK_RELEASE = "CheckRelease";
 	public static final String KEY_TIME_CHECK_RELEASE = "TimeCheckRelease";
 
+	public static final String KEY_CUSTOM_URL_SCHEME_KEY = "CustomUrlSchemeAuthenticationKey";
+	public static final String KEY_SMB_MODE = "ComittoNMode";
+	public static final String KEY_SMBRETRYMODE = "SmbRetryMode";
+	public static final String KEY_MARKERFILTERON = "MarkerFilterOn";
+	public static final String KEY_MARKERDIRON = "MarkerDirOn";
+	public static final String KEY_MARKERFILEONLYON = "MarkerFileOnlyOn";
+	public static final String KEY_MARKERFOLDERONLYON = "MarkerFolderOnlyOn";
+	public static final String KEY_ARCHIVECHECKMANUALMODE = "ArchiveCheckManualMode";
+	public static final String KEY_SKIPGETTHUMBNAIL = "SkipGetThumbnail";
+	public static final String KEY_SKIPZIPLIB = "SkipZipLib";
+	public static final String KEY_SETUNRARLIB = "SetUnRarLib";
+	public static final String KEY_AOZORAZIPFILE = "AozoraZipFile";
+	public static final String KEY_AOZORATEXTFILE = "AozoraTextFile";
+	public static final String KEY_LISTEXTENSION = "ListExtension";
+	public static final String KEY_PDFEXPAND = "PdfExpand";
+	public static final String KEY_SELECTSMBLIB = "SelectSmbLib";
+	public static final String KEY_SMBCALLBACKMODE = "SMBCallbackMode";
+	public static final String KEY_OPENIMAGEHTMLFILE = "OpenImageHtmlFile";
+	public static final String KEY_OPENIMAGETEXTFILE = "OpenImageTextFile";
+	public static final String KEY_BACKGROUNDDOWNLOADIMAGEFILE = "BackgroundDownloadImageFile";
+	public static final String KEY_TABMODE = "TabMode";
+	public static final String KEY_TABSTYLE = "TabSytle";
+	public static final String KEY_TABLAYOUT = "TabLayout";
+
+	public static final String KEY_TABTITLES = "TabTitles";
+	public static final String KEY_TABURIS = "TabUris";
+	public static final String KEY_TABPATHS = "TabPaths";
+	public static final String KEY_TABSERVERS = "TabServers";
+	public static final String KEY_TABCURRENTPOSITION = "TabCurrentPosition";
+	public static final String KEY_TABCOUNTER = "TabCounter";
+	public static final String KEY_TABRESTORE = "TabRestore";
+
+	public static final String KEY_CANCELFILELISTDIALOG = "CancelFileListDialog";
+	public static final String KEY_RESOLVEPAGEKEY = "ResolvePageKey";
+	public static final String KEY_LOADWITHFALLBACK = "LoadWithFallback";
+
+	public static final String KEY_EVERYTHING_HOST = "EverythingHost";
+	public static final String KEY_EVERYTHING_PORT = "EverythingPort";
+	public static final String KEY_EVERYTHING_USER = "EverythingUser";
+	public static final String KEY_EVERYTHING_PASS = "EverythingPass";
+	public static final String KEY_EVERYTHING_REPLACE_FROM = "EverythingReplaceFrom";
+	public static final String KEY_EVERYTHING_REPLACE_TO = "EverythingReplaceTo";
+	public static final String KEY_EVERYTHING_ENABLE = "EverythingEnable";
+
+	public static final String DEFAULT_EVERYTHING_HOST = "192.168.1.1";
+	public static final String DEFAULT_EVERYTHING_PORT = "8080";
+	public static final String DEFAULT_EVERYTHING_USER = "";
+	public static final String DEFAULT_EVERYTHING_PASS = "";
+	public static final String DEFAULT_EVERYTHING_REPLACE_FROM = "";
+	public static final String DEFAULT_EVERYTHING_REPLACE_TO = "";
+
+	public static final int HMSG_EVERYTHING_RESULT = 33;
+
+	public static final String KEY_BOOKMARKSYNC_HOST = "BookmarkSyncHost";
+	public static final String KEY_BOOKMARKSYNC_PORT = "BookmarkSyncPort";
+	public static final String KEY_BOOKMARKSYNC_USER = "BookmarkSyncUser";
+	public static final String KEY_BOOKMARKSYNC_PASS = "BookmarkSyncPass";
+	public static final String KEY_DOWNLOADSOURCECODE = "download_source_code";
+	public static final String KEY_BOOKMARKSYNC_ENABLE = "BookmarkSyncEnable";
+	public static final String KEY_READPOSITIONSYNC_ENABLE = "ReadPositionSyncEnable";
+	public static final String KEY_HISTORYSYNC_ENABLE = "HistorySyncEnable";
+	public static final String KEY_LIBRARYSYNC_ENABLE = "LibrarySyncEnable";
+
+	public static final String DEFAULT_BOOKMARKSYNC_HOST = "192.168.1.1";
+	public static final String DEFAULT_BOOKMARKSYNC_PORT = "8081";
+	public static final String DEFAULT_BOOKMARKSYNC_USER = "";
+	public static final String DEFAULT_BOOKMARKSYNC_PASS = "";
+
+	public static final String SERVER_SAMPLE_CODE = "server.py";
+
+	public static final String KEY_WEBSERVER_PORT = "WebServerPort";
+	public static final String KEY_WEBSERVER_DIRECTORY = "WebServerDirectory";
+	public static final String KEY_WEBSERVER_START = "WebServerStart";
+	public static final String KEY_WEBSERVER_BULKDOWNLOAD = "BulkDownload";
+	public static final String KEY_WEBSERVER_POPUPIMAGE = "PopupImage";
+	public static final String KEY_WEBSERVER_ICON = "WebServerIcon";
+	public static final String KEY_WEBSERVER_TLS =  "WebServerTls";
+	public static final String KEY_WEBSERVER_AUTH =  "WebServerAuth";
+	public static final String KEY_WEBSERVER_USER =  "WebServerUser";
+	public static final String KEY_WEBSERVER_PASSWORD =  "WebServerPass";
+	public static final String KEY_WEBSERVER_READONLY =  "WebServerReadonly";
+
+	public static final String DEFAULT_WEBSERVER_PORT = "8080";
+	public static final String DEFAULT_WEBSERVER_BULKDOWNLOAD = "archive";
+	public static final String DEFAULT_WEBSERVER_USER = "";
+	public static final String DEFAULT_WEBSERVER_PASS = "";
+
+	public static final int WEBSERVER_AUTH_NONE = 0;
+	public static final int WEBSERVER_AUTH_BASIC = 1;
+	public static final int WEBSERVER_AUTH_DIGEST = 2;
+
+	public static final String KEY_IMAGEDOWNLOADFILENAME = "ImageDownloadFilename";
+	public static final String KEY_IMAGEDOWNLOADFORMAT = "ImageDownloadFormat";
+	public static final String KEY_IMAGEDOWNLOADDATETIME = "ImageDownloadDateTime";
+	public static final String KEY_IMAGEDOWNLOAD_DIRECTORY = "ImageDownloadDirectory";
+
+	public static final String DEFAULT_IMAGEDOWNLOADFILENAME = "downloaded_image";
+
+	public static final int HMSG_BOOKMARKSYNC_RESULT = 34;
+	public static final int HMSG_READPOSITION_PULL_RESULT = 35;
+	public static final int HMSG_HISTORYSYNC_RESULT = 36;
+	// 書庫管理タブ(EverythingX /list)の非同期取得結果
+	public static final int HMSG_LIBRARY_RESULT = 37;
+	// 書庫管理タブ(bookmark-sync-server /library、全件取得)の非同期取得結果
+	public static final int HMSG_LIBRARYSYNC_RESULT = 38;
+	// 書庫管理タブ向けの既読位置更新(ReadPositionSyncClient.pullAllForHost)の結果
+	public static final int HMSG_LIBRARY_READPOSITION_PULL_RESULT = 40;
+
+	public static final String KEY_CORNERTOUCHLIMITENABLE = "CornerTouchLimitEnable";
+	public static final String KEY_CORNERTOUCHHLIMIT = "CornerTouchHLimit";
+
+	public static final String KEY_FLOATINGICONSIZE = "FloatingIconSize";
+	public static final String KEY_FLOATINGICONDIRECTIONMODE = "FloatingIconDirectionMode";
+	public static final String KEY_FLOATINGICONHORIZENTIAL = "FloatingIconHoraizential";
+	public static final String KEY_FLOATINGICONVIRTICAL = "FloatingIconVertical";
+	public static final String KEY_FLOATINGICONTRANSPARENCY = "FloatingIconTransParency";
+	public static final String KEY_FLOATINGICONENABLE = "FloatingIconEnable";
+
+	public static final String KEY_FLOATINGICONBARGRIP = "FloatingIconBarGrip";
+
+	public static final String KEY_FLOATINGICONWRAP = "FloatingIconWrap";
+	public static final String KEY_FLOATINGICONWRAPDIRECTION = "FloatingIconWrapDirection";
+	public static final String KEY_FLOATINGICONTOOLCHIP = "FloatingIconToolChip";
+
+	public static final String KEY_SETARCHIVEPASSWORD = "SetArchivePassword";
+	public static final String KEY_SAVEARCHIVEPASSWORD = "SaveArchivePassword";
+	public static final String KEY_ARCHIVEPASSWORDICON = "ArchivePasswordIcon";
+
+	public static final String KEY_IMAGEDIALOGSTARTTIME = "ImageDialogStartTime";
+
+	// プロファイル設定
+	public static final String KEY_PROFILE_WORD_01 = "Profile1";
+	public static final String KEY_PROFILE_WORD_02 = "Profile2";
+	public static final String KEY_PROFILE_WORD_03 = "Profile3";
+	public static final String KEY_PROFILE_WORD_04 = "Profile4";
+	public static final String KEY_PROFILE_WORD_05 = "Profile5";
+	public static final String KEY_PROFILE_WORD_06 = "Profile6";
+	public static final String KEY_PROFILE_WORD_07 = "Profile7";
+	public static final String KEY_PROFILE_WORD_08 = "Profile8";
+	public static final String KEY_PROFILE_WORD_09 = "Profile9";
+	public static final String KEY_PROFILE_WORD_10 = "Profile10";
+
+	public static final String KEY_PROFILE_GRAY_01 = "ProfileGray1";
+	public static final String KEY_PROFILE_GRAY_02 = "ProfileGray2";
+	public static final String KEY_PROFILE_GRAY_03 = "ProfileGray3";
+	public static final String KEY_PROFILE_GRAY_04 = "ProfileGray4";
+	public static final String KEY_PROFILE_GRAY_05 = "ProfileGray5";
+	public static final String KEY_PROFILE_GRAY_06 = "ProfileGray6";
+	public static final String KEY_PROFILE_GRAY_07 = "ProfileGray7";
+	public static final String KEY_PROFILE_GRAY_08 = "ProfileGray8";
+	public static final String KEY_PROFILE_GRAY_09 = "ProfileGray9";
+	public static final String KEY_PROFILE_GRAY_10 = "ProfileGray10";
+
+	public static final String KEY_PROFILE_INVERT_01 = "ProfileInvert1";
+	public static final String KEY_PROFILE_INVERT_02 = "ProfileInvert2";
+	public static final String KEY_PROFILE_INVERT_03 = "ProfileInvert3";
+	public static final String KEY_PROFILE_INVERT_04 = "ProfileInvert4";
+	public static final String KEY_PROFILE_INVERT_05 = "ProfileInvert5";
+	public static final String KEY_PROFILE_INVERT_06 = "ProfileInvert6";
+	public static final String KEY_PROFILE_INVERT_07 = "ProfileInvert7";
+	public static final String KEY_PROFILE_INVERT_08 = "ProfileInvert8";
+	public static final String KEY_PROFILE_INVERT_09 = "ProfileInvert9";
+	public static final String KEY_PROFILE_INVERT_10 = "ProfileInvert10";
+
+	public static final String KEY_PROFILE_MOIRE_01 = "ProfileMoire1";
+	public static final String KEY_PROFILE_MOIRE_02 = "ProfileMoire2";
+	public static final String KEY_PROFILE_MOIRE_03 = "ProfileMoire3";
+	public static final String KEY_PROFILE_MOIRE_04 = "ProfileMoire4";
+	public static final String KEY_PROFILE_MOIRE_05 = "ProfileMoire5";
+	public static final String KEY_PROFILE_MOIRE_06 = "ProfileMoire6";
+	public static final String KEY_PROFILE_MOIRE_07 = "ProfileMoire7";
+	public static final String KEY_PROFILE_MOIRE_08 = "ProfileMoire8";
+	public static final String KEY_PROFILE_MOIRE_09 = "ProfileMoire9";
+	public static final String KEY_PROFILE_MOIRE_10 = "ProfileMoire10";
+
+	public static final String KEY_PROFILE_SHARPEN_01 = "ProfileSharpen1";
+	public static final String KEY_PROFILE_SHARPEN_02 = "ProfileSharpen2";
+	public static final String KEY_PROFILE_SHARPEN_03 = "ProfileSharpen3";
+	public static final String KEY_PROFILE_SHARPEN_04 = "ProfileSharpen4";
+	public static final String KEY_PROFILE_SHARPEN_05 = "ProfileSharpen5";
+	public static final String KEY_PROFILE_SHARPEN_06 = "ProfileSharpen6";
+	public static final String KEY_PROFILE_SHARPEN_07 = "ProfileSharpen7";
+	public static final String KEY_PROFILE_SHARPEN_08 = "ProfileSharpen8";
+	public static final String KEY_PROFILE_SHARPEN_09 = "ProfileSharpen9";
+	public static final String KEY_PROFILE_SHARPEN_10 = "ProfileSharpen10";
+
+	public static final String KEY_PROFILE_BRIGHT_01 = "ProfileBright1";
+	public static final String KEY_PROFILE_BRIGHT_02 = "ProfileBright2";
+	public static final String KEY_PROFILE_BRIGHT_03 = "ProfileBright3";
+	public static final String KEY_PROFILE_BRIGHT_04 = "ProfileBright4";
+	public static final String KEY_PROFILE_BRIGHT_05 = "ProfileBright5";
+	public static final String KEY_PROFILE_BRIGHT_06 = "ProfileBright6";
+	public static final String KEY_PROFILE_BRIGHT_07 = "ProfileBright7";
+	public static final String KEY_PROFILE_BRIGHT_08 = "ProfileBright8";
+	public static final String KEY_PROFILE_BRIGHT_09 = "ProfileBright9";
+	public static final String KEY_PROFILE_BRIGHT_10 = "ProfileBright10";
+
+	public static final String KEY_PROFILE_GAMMA_01 = "ProfileGamma1";
+	public static final String KEY_PROFILE_GAMMA_02 = "ProfileGamma2";
+	public static final String KEY_PROFILE_GAMMA_03 = "ProfileGamma3";
+	public static final String KEY_PROFILE_GAMMA_04 = "ProfileGamma4";
+	public static final String KEY_PROFILE_GAMMA_05 = "ProfileGamma5";
+	public static final String KEY_PROFILE_GAMMA_06 = "ProfileGamma6";
+	public static final String KEY_PROFILE_GAMMA_07 = "ProfileGamma7";
+	public static final String KEY_PROFILE_GAMMA_08 = "ProfileGamma8";
+	public static final String KEY_PROFILE_GAMMA_09 = "ProfileGamma9";
+	public static final String KEY_PROFILE_GAMMA_10 = "ProfileGamma10";
+
+	public static final String KEY_PROFILE_CONTRAST_01 = "ProfileContrast1";
+	public static final String KEY_PROFILE_CONTRAST_02 = "ProfileContrast2";
+	public static final String KEY_PROFILE_CONTRAST_03 = "ProfileContrast3";
+	public static final String KEY_PROFILE_CONTRAST_04 = "ProfileContrast4";
+	public static final String KEY_PROFILE_CONTRAST_05 = "ProfileContrast5";
+	public static final String KEY_PROFILE_CONTRAST_06 = "ProfileContrast6";
+	public static final String KEY_PROFILE_CONTRAST_07 = "ProfileContrast7";
+	public static final String KEY_PROFILE_CONTRAST_08 = "ProfileContrast8";
+	public static final String KEY_PROFILE_CONTRAST_09 = "ProfileContrast9";
+	public static final String KEY_PROFILE_CONTRAST_10 = "ProfileContrast10";
+
+	public static final String KEY_PROFILE_HUE_01 = "ProfileHue1";
+	public static final String KEY_PROFILE_HUE_02 = "ProfileHue2";
+	public static final String KEY_PROFILE_HUE_03 = "ProfileHue3";
+	public static final String KEY_PROFILE_HUE_04 = "ProfileHue4";
+	public static final String KEY_PROFILE_HUE_05 = "ProfileHue5";
+	public static final String KEY_PROFILE_HUE_06 = "ProfileHue6";
+	public static final String KEY_PROFILE_HUE_07 = "ProfileHue7";
+	public static final String KEY_PROFILE_HUE_08 = "ProfileHue8";
+	public static final String KEY_PROFILE_HUE_09 = "ProfileHue9";
+	public static final String KEY_PROFILE_HUE_10 = "ProfileHue10";
+
+	public static final String KEY_PROFILE_SATURATION_01 = "ProfileSaturation1";
+	public static final String KEY_PROFILE_SATURATION_02 = "ProfileSaturation2";
+	public static final String KEY_PROFILE_SATURATION_03 = "ProfileSaturation3";
+	public static final String KEY_PROFILE_SATURATION_04 = "ProfileSaturation4";
+	public static final String KEY_PROFILE_SATURATION_05 = "ProfileSaturation5";
+	public static final String KEY_PROFILE_SATURATION_06 = "ProfileSaturation6";
+	public static final String KEY_PROFILE_SATURATION_07 = "ProfileSaturation7";
+	public static final String KEY_PROFILE_SATURATION_08 = "ProfileSaturation8";
+	public static final String KEY_PROFILE_SATURATION_09 = "ProfileSaturation9";
+	public static final String KEY_PROFILE_SATURATION_10 = "ProfileSaturation10";
+
+	public static final String KEY_PROFILE_ROTATE_01 = "ProfileRotate1";
+	public static final String KEY_PROFILE_ROTATE_02 = "ProfileRotate2";
+	public static final String KEY_PROFILE_ROTATE_03 = "ProfileRotate3";
+	public static final String KEY_PROFILE_ROTATE_04 = "ProfileRotate4";
+	public static final String KEY_PROFILE_ROTATE_05 = "ProfileRotate5";
+	public static final String KEY_PROFILE_ROTATE_06 = "ProfileRotate6";
+	public static final String KEY_PROFILE_ROTATE_07 = "ProfileRotate7";
+	public static final String KEY_PROFILE_ROTATE_08 = "ProfileRotate8";
+	public static final String KEY_PROFILE_ROTATE_09 = "ProfileRotate9";
+	public static final String KEY_PROFILE_ROTATE_10 = "ProfileRotate10";
+
+	public static final String KEY_PROFILE_REVERSE_01 = "ProfileReverse1";
+	public static final String KEY_PROFILE_REVERSE_02 = "ProfileReverse2";
+	public static final String KEY_PROFILE_REVERSE_03 = "ProfileReverse3";
+	public static final String KEY_PROFILE_REVERSE_04 = "ProfileReverse4";
+	public static final String KEY_PROFILE_REVERSE_05 = "ProfileReverse5";
+	public static final String KEY_PROFILE_REVERSE_06 = "ProfileReverse6";
+	public static final String KEY_PROFILE_REVERSE_07 = "ProfileReverse7";
+	public static final String KEY_PROFILE_REVERSE_08 = "ProfileReverse8";
+	public static final String KEY_PROFILE_REVERSE_09 = "ProfileReverse9";
+	public static final String KEY_PROFILE_REVERSE_10 = "ProfileReverse10";
+
+	public static final String KEY_PROFILE_CHGPAGE_01 = "ProfileChgPage1";
+	public static final String KEY_PROFILE_CHGPAGE_02 = "ProfileChgPage2";
+	public static final String KEY_PROFILE_CHGPAGE_03 = "ProfileChgPage3";
+	public static final String KEY_PROFILE_CHGPAGE_04 = "ProfileChgPage4";
+	public static final String KEY_PROFILE_CHGPAGE_05 = "ProfileChgPage5";
+	public static final String KEY_PROFILE_CHGPAGE_06 = "ProfileChgPage6";
+	public static final String KEY_PROFILE_CHGPAGE_07 = "ProfileChgPage7";
+	public static final String KEY_PROFILE_CHGPAGE_08 = "ProfileChgPage8";
+	public static final String KEY_PROFILE_CHGPAGE_09 = "ProfileChgPage9";
+	public static final String KEY_PROFILE_CHGPAGE_10 = "ProfileChgPage10";
+
+	public static final String KEY_PROFILE_PAGEWAY_01 = "ProfilePageWay1";
+	public static final String KEY_PROFILE_PAGEWAY_02 = "ProfilePageWay2";
+	public static final String KEY_PROFILE_PAGEWAY_03 = "ProfilePageWay3";
+	public static final String KEY_PROFILE_PAGEWAY_04 = "ProfilePageWay4";
+	public static final String KEY_PROFILE_PAGEWAY_05 = "ProfilePageWay5";
+	public static final String KEY_PROFILE_PAGEWAY_06 = "ProfilePageWay6";
+	public static final String KEY_PROFILE_PAGEWAY_07 = "ProfilePageWay7";
+	public static final String KEY_PROFILE_PAGEWAY_08 = "ProfilePageWay8";
+	public static final String KEY_PROFILE_PAGEWAY_09 = "ProfilePageWay9";
+	public static final String KEY_PROFILE_PAGEWAY_10 = "ProfilePageWay10";
+
+	public static final String KEY_PROFILE_SCRLWAY_01 = "ProfileScrlWay1";
+	public static final String KEY_PROFILE_SCRLWAY_02 = "ProfileScrlWay2";
+	public static final String KEY_PROFILE_SCRLWAY_03 = "ProfileScrlWay3";
+	public static final String KEY_PROFILE_SCRLWAY_04 = "ProfileScrlWay4";
+	public static final String KEY_PROFILE_SCRLWAY_05 = "ProfileScrlWay5";
+	public static final String KEY_PROFILE_SCRLWAY_06 = "ProfileScrlWay6";
+	public static final String KEY_PROFILE_SCRLWAY_07 = "ProfileScrlWay7";
+	public static final String KEY_PROFILE_SCRLWAY_08 = "ProfileScrlWay8";
+	public static final String KEY_PROFILE_SCRLWAY_09 = "ProfileScrlWay9";
+	public static final String KEY_PROFILE_SCRLWAY_10 = "ProfileScrlWay10";
+
+	public static final String KEY_PROFILE_TOPSINGLE_01 = "ProfileTopSingle1";
+	public static final String KEY_PROFILE_TOPSINGLE_02 = "ProfileTopSingle2";
+	public static final String KEY_PROFILE_TOPSINGLE_03 = "ProfileTopSingle3";
+	public static final String KEY_PROFILE_TOPSINGLE_04 = "ProfileTopSingle4";
+	public static final String KEY_PROFILE_TOPSINGLE_05 = "ProfileTopSingle5";
+	public static final String KEY_PROFILE_TOPSINGLE_06 = "ProfileTopSingle6";
+	public static final String KEY_PROFILE_TOPSINGLE_07 = "ProfileTopSingle7";
+	public static final String KEY_PROFILE_TOPSINGLE_08 = "ProfileTopSingle8";
+	public static final String KEY_PROFILE_TOPSINGLE_09 = "ProfileTopSingle9";
+	public static final String KEY_PROFILE_TOPSINGLE_10 = "ProfileTopSingle10";
+
+	public static final String KEY_PROFILE_BKLIGHT_01 = "ProfileBkLight1";
+	public static final String KEY_PROFILE_BKLIGHT_02 = "ProfileBkLight2";
+	public static final String KEY_PROFILE_BKLIGHT_03 = "ProfileBkLight3";
+	public static final String KEY_PROFILE_BKLIGHT_04 = "ProfileBkLight4";
+	public static final String KEY_PROFILE_BKLIGHT_05 = "ProfileBkLight5";
+	public static final String KEY_PROFILE_BKLIGHT_06 = "ProfileBkLight6";
+	public static final String KEY_PROFILE_BKLIGHT_07 = "ProfileBkLight7";
+	public static final String KEY_PROFILE_BKLIGHT_08 = "ProfileBkLight8";
+	public static final String KEY_PROFILE_BKLIGHT_09 = "ProfileBkLight9";
+	public static final String KEY_PROFILE_BKLIGHT_10 = "ProfileBkLight10";
+
+	public static final String KEY_PROFILE_ALGOMODE_01 = "ProfileAlgoMode1";
+	public static final String KEY_PROFILE_ALGOMODE_02 = "ProfileAlgoMode2";
+	public static final String KEY_PROFILE_ALGOMODE_03 = "ProfileAlgoMode3";
+	public static final String KEY_PROFILE_ALGOMODE_04 = "ProfileAlgoMode4";
+	public static final String KEY_PROFILE_ALGOMODE_05 = "ProfileAlgoMode5";
+	public static final String KEY_PROFILE_ALGOMODE_06 = "ProfileAlgoMode6";
+	public static final String KEY_PROFILE_ALGOMODE_07 = "ProfileAlgoMode7";
+	public static final String KEY_PROFILE_ALGOMODE_08 = "ProfileAlgoMode8";
+	public static final String KEY_PROFILE_ALGOMODE_09 = "ProfileAlgoMode9";
+	public static final String KEY_PROFILE_ALGOMODE_10 = "ProfileAlgoMode10";
+
+	public static final String KEY_PROFILE_DISPMODE_01 = "ProfileDispMode1";
+	public static final String KEY_PROFILE_DISPMODE_02 = "ProfileDispMode2";
+	public static final String KEY_PROFILE_DISPMODE_03 = "ProfileDispMode3";
+	public static final String KEY_PROFILE_DISPMODE_04 = "ProfileDispMode4";
+	public static final String KEY_PROFILE_DISPMODE_05 = "ProfileDispMode5";
+	public static final String KEY_PROFILE_DISPMODE_06 = "ProfileDispMode6";
+	public static final String KEY_PROFILE_DISPMODE_07 = "ProfileDispMode7";
+	public static final String KEY_PROFILE_DISPMODE_08 = "ProfileDispMode8";
+	public static final String KEY_PROFILE_DISPMODE_09 = "ProfileDispMode9";
+	public static final String KEY_PROFILE_DISPMODE_10 = "ProfileDispMode10";
+
+	public static final String KEY_PROFILE_SCALEMODE_01 = "ProfileScaleMode1";
+	public static final String KEY_PROFILE_SCALEMODE_02 = "ProfileScaleMode2";
+	public static final String KEY_PROFILE_SCALEMODE_03 = "ProfileScaleMode3";
+	public static final String KEY_PROFILE_SCALEMODE_04 = "ProfileScaleMode4";
+	public static final String KEY_PROFILE_SCALEMODE_05 = "ProfileScaleMode5";
+	public static final String KEY_PROFILE_SCALEMODE_06 = "ProfileScaleMode6";
+	public static final String KEY_PROFILE_SCALEMODE_07 = "ProfileScaleMode7";
+	public static final String KEY_PROFILE_SCALEMODE_08 = "ProfileScaleMode8";
+	public static final String KEY_PROFILE_SCALEMODE_09 = "ProfileScaleMode9";
+	public static final String KEY_PROFILE_SCALEMODE_10 = "ProfileScaleMode10";
+
+	public static final String KEY_PROFILE_MGNCUT_01 = "ProfileMgnCut1";
+	public static final String KEY_PROFILE_MGNCUT_02 = "ProfileMgnCut2";
+	public static final String KEY_PROFILE_MGNCUT_03 = "ProfileMgnCut3";
+	public static final String KEY_PROFILE_MGNCUT_04 = "ProfileMgnCut4";
+	public static final String KEY_PROFILE_MGNCUT_05 = "ProfileMgnCut5";
+	public static final String KEY_PROFILE_MGNCUT_06 = "ProfileMgnCut6";
+	public static final String KEY_PROFILE_MGNCUT_07 = "ProfileMgnCut7";
+	public static final String KEY_PROFILE_MGNCUT_08 = "ProfileMgnCut8";
+	public static final String KEY_PROFILE_MGNCUT_09 = "ProfileMgnCut9";
+	public static final String KEY_PROFILE_MGNCUT_10 = "ProfileMgnCut10";
+
+	public static final String KEY_PROFILE_MGNCUTCOLOR_01 = "ProfileMgnCutColor1";
+	public static final String KEY_PROFILE_MGNCUTCOLOR_02 = "ProfileMgnCutColor2";
+	public static final String KEY_PROFILE_MGNCUTCOLOR_03 = "ProfileMgnCutColor3";
+	public static final String KEY_PROFILE_MGNCUTCOLOR_04 = "ProfileMgnCutColor4";
+	public static final String KEY_PROFILE_MGNCUTCOLOR_05 = "ProfileMgnCutColor5";
+	public static final String KEY_PROFILE_MGNCUTCOLOR_06 = "ProfileMgnCutColor6";
+	public static final String KEY_PROFILE_MGNCUTCOLOR_07 = "ProfileMgnCutColor7";
+	public static final String KEY_PROFILE_MGNCUTCOLOR_08 = "ProfileMgnCutColor8";
+	public static final String KEY_PROFILE_MGNCUTCOLOR_09 = "ProfileMgnCutColor9";
+	public static final String KEY_PROFILE_MGNCUTCOLOR_10 = "ProfileMgnCutColor10";
+
+	public static final String KEY_PROFILE_PINCHSCALE_01 = "ProfilePinchScale1";
+	public static final String KEY_PROFILE_PINCHSCALE_02 = "ProfilePinchScale2";
+	public static final String KEY_PROFILE_PINCHSCALE_03 = "ProfilePinchScale3";
+	public static final String KEY_PROFILE_PINCHSCALE_04 = "ProfilePinchScale4";
+	public static final String KEY_PROFILE_PINCHSCALE_05 = "ProfilePinchScale5";
+	public static final String KEY_PROFILE_PINCHSCALE_06 = "ProfilePinchScale6";
+	public static final String KEY_PROFILE_PINCHSCALE_07 = "ProfilePinchScale7";
+	public static final String KEY_PROFILE_PINCHSCALE_08 = "ProfilePinchScale8";
+	public static final String KEY_PROFILE_PINCHSCALE_09 = "ProfilePinchScale9";
+	public static final String KEY_PROFILE_PINCHSCALE_10 = "ProfilePinchScale10";
+	public static final String KEY_PROFILE_DISPLAYPOSITION_01 = "ProfileDisplayPosition1";
+	public static final String KEY_PROFILE_DISPLAYPOSITION_02 = "ProfileDisplayPosition2";
+	public static final String KEY_PROFILE_DISPLAYPOSITION_03 = "ProfileDisplayPosition3";
+	public static final String KEY_PROFILE_DISPLAYPOSITION_04 = "ProfileDisplayPosition4";
+	public static final String KEY_PROFILE_DISPLAYPOSITION_05 = "ProfileDisplayPosition5";
+	public static final String KEY_PROFILE_DISPLAYPOSITION_06 = "ProfileDisplayPosition6";
+	public static final String KEY_PROFILE_DISPLAYPOSITION_07 = "ProfileDisplayPosition7";
+	public static final String KEY_PROFILE_DISPLAYPOSITION_08 = "ProfileDisplayPosition8";
+	public static final String KEY_PROFILE_DISPLAYPOSITION_09 = "ProfileDisplayPosition9";
+	public static final String KEY_PROFILE_DISPLAYPOSITION_10 = "ProfileDisplayPosition10";
+
+	public static final String KEY_PROFILE_COLORING_01 = "ProfileColoring1";
+	public static final String KEY_PROFILE_COLORING_02 = "ProfileColoring2";
+	public static final String KEY_PROFILE_COLORING_03 = "ProfileColoring3";
+	public static final String KEY_PROFILE_COLORING_04 = "ProfileColoring4";
+	public static final String KEY_PROFILE_COLORING_05 = "ProfileColoring5";
+	public static final String KEY_PROFILE_COLORING_06 = "ProfileColoring6";
+	public static final String KEY_PROFILE_COLORING_07 = "ProfileColoring7";
+	public static final String KEY_PROFILE_COLORING_08 = "ProfileColoring8";
+	public static final String KEY_PROFILE_COLORING_09 = "ProfileColoring9";
+	public static final String KEY_PROFILE_COLORING_10 = "ProfileColoring10";
+
+	public static final String KEY_BOOKSHELFPATTERN = "BookShelfPattern";
+	public static final String KEY_BOOKSHELFBMPFILE1 = "BookShelfBmpFile1";
+	public static final String KEY_BOOKSHELFBMPFILE2 = "BookShelfBmpFile2";
+	public static final String KEY_BOOKSHELFBMPFILE3 = "BookShelfBmpFile3";
+	public static final String KEY_BOOKSHELFBMPFILE4 = "BookShelfBmpFile4";
+	public static final String KEY_BOOKSHELFBMPFILE5 = "BookShelfBmpFile5";
+	public static final String KEY_BOOKSHELFBMPFILE6 = "BookShelfBmpFile6";
+	public static final String KEY_BOOKSHELFBMPFILE7 = "BookShelfBmpFile7";
+	public static final String KEY_BOOKSHELFBMPFILE8 = "BookShelfBmpFile8";
+
+	public static final String KEY_PROFILE_SCROLLMODE_01 = "ProfileScrollMode1";
+	public static final String KEY_PROFILE_SCROLLMODE_02 = "ProfileScrollMode2";
+	public static final String KEY_PROFILE_SCROLLMODE_03 = "ProfileScrollMode3";
+	public static final String KEY_PROFILE_SCROLLMODE_04 = "ProfileScrollMode4";
+	public static final String KEY_PROFILE_SCROLLMODE_05 = "ProfileScrollMode5";
+	public static final String KEY_PROFILE_SCROLLMODE_06 = "ProfileScrollMode6";
+	public static final String KEY_PROFILE_SCROLLMODE_07 = "ProfileScrollMode7";
+	public static final String KEY_PROFILE_SCROLLMODE_08 = "ProfileScrollMode8";
+	public static final String KEY_PROFILE_SCROLLMODE_09 = "ProfileScrollMode9";
+	public static final String KEY_PROFILE_SCROLLMODE_10 = "ProfileScrollMode10";
+
+	public static final String KEY_PROFILE_KELVIN_01 = "ProfileKelvin1";
+	public static final String KEY_PROFILE_KELVIN_02 = "ProfileKelvin2";
+	public static final String KEY_PROFILE_KELVIN_03 = "ProfileKelvin3";
+	public static final String KEY_PROFILE_KELVIN_04 = "ProfileKelvin4";
+	public static final String KEY_PROFILE_KELVIN_05 = "ProfileKelvin5";
+	public static final String KEY_PROFILE_KELVIN_06 = "ProfileKelvin6";
+	public static final String KEY_PROFILE_KELVIN_07 = "ProfileKelvin7";
+	public static final String KEY_PROFILE_KELVIN_08 = "ProfileKelvin8";
+	public static final String KEY_PROFILE_KELVIN_09 = "ProfileKelvin9";
+	public static final String KEY_PROFILE_KELVIN_10 = "ProfileKelvin10";
+
+	public static final String KEY_PROFILE_CHKRGBLEVEL_01 = "ProfileCheckRgbLevel1";
+	public static final String KEY_PROFILE_CHKRGBLEVEL_02 = "ProfileCheckRgbLevel2";
+	public static final String KEY_PROFILE_CHKRGBLEVEL_03 = "ProfileCheckRgbLevel3";
+	public static final String KEY_PROFILE_CHKRGBLEVEL_04 = "ProfileCheckRgbLevel4";
+	public static final String KEY_PROFILE_CHKRGBLEVEL_05 = "ProfileCheckRgbLevel5";
+	public static final String KEY_PROFILE_CHKRGBLEVEL_06 = "ProfileCheckRgbLevel6";
+	public static final String KEY_PROFILE_CHKRGBLEVEL_07 = "ProfileCheckRgbLevel7";
+	public static final String KEY_PROFILE_CHKRGBLEVEL_08 = "ProfileCheckRgbLevel8";
+	public static final String KEY_PROFILE_CHKRGBLEVEL_09 = "ProfileCheckRgbLevel9";
+	public static final String KEY_PROFILE_CHKRGBLEVEL_10 = "ProfileCheckRgbLevel10";
+
+	public static final String KEY_PROFILE_REDLEVEL_01 = "ProfileRedLevel1";
+	public static final String KEY_PROFILE_REDLEVEL_02 = "ProfileRedLevel2";
+	public static final String KEY_PROFILE_REDLEVEL_03 = "ProfileRedLevel3";
+	public static final String KEY_PROFILE_REDLEVEL_04 = "ProfileRedLevel4";
+	public static final String KEY_PROFILE_REDLEVEL_05 = "ProfileRedLevel5";
+	public static final String KEY_PROFILE_REDLEVEL_06 = "ProfileRedLevel6";
+	public static final String KEY_PROFILE_REDLEVEL_07 = "ProfileRedLevel7";
+	public static final String KEY_PROFILE_REDLEVEL_08 = "ProfileRedLevel8";
+	public static final String KEY_PROFILE_REDLEVEL_09 = "ProfileRedLevel9";
+	public static final String KEY_PROFILE_REDLEVEL_10 = "ProfileRedLevel10";
+
+	public static final String KEY_PROFILE_GREENLEVEL_01 = "ProfileGreenLevel1";
+	public static final String KEY_PROFILE_GREENLEVEL_02 = "ProfileGreenLevel2";
+	public static final String KEY_PROFILE_GREENLEVEL_03 = "ProfileGreenLevel3";
+	public static final String KEY_PROFILE_GREENLEVEL_04 = "ProfileGreenLevel4";
+	public static final String KEY_PROFILE_GREENLEVEL_05 = "ProfileGreenLevel5";
+	public static final String KEY_PROFILE_GREENLEVEL_06 = "ProfileGreenLevel6";
+	public static final String KEY_PROFILE_GREENLEVEL_07 = "ProfileGreenLevel7";
+	public static final String KEY_PROFILE_GREENLEVEL_08 = "ProfileGreenLevel8";
+	public static final String KEY_PROFILE_GREENLEVEL_09 = "ProfileGreenLevel9";
+	public static final String KEY_PROFILE_GREENLEVEL_10 = "ProfileGreenLevel10";
+
+	public static final String KEY_PROFILE_BLUELEVEL_01 = "ProfileBlueLevel1";
+	public static final String KEY_PROFILE_BLUELEVEL_02 = "ProfileBlueLevel2";
+	public static final String KEY_PROFILE_BLUELEVEL_03 = "ProfileBlueLevel3";
+	public static final String KEY_PROFILE_BLUELEVEL_04 = "ProfileBlueLevel4";
+	public static final String KEY_PROFILE_BLUELEVEL_05 = "ProfileBlueLevel5";
+	public static final String KEY_PROFILE_BLUELEVEL_06 = "ProfileBlueLevel6";
+	public static final String KEY_PROFILE_BLUELEVEL_07 = "ProfileBlueLevel7";
+	public static final String KEY_PROFILE_BLUELEVEL_08 = "ProfileBlueLevel8";
+	public static final String KEY_PROFILE_BLUELEVEL_09 = "ProfileBlueLevel9";
+	public static final String KEY_PROFILE_BLUELEVEL_10 = "ProfileBlueLevel10";
+
+	public static final String KEY_PROFILE_EXTFILTER_01 = "ProfileExtFilter1";
+	public static final String KEY_PROFILE_EXTFILTER_02 = "ProfileExtFilter2";
+	public static final String KEY_PROFILE_EXTFILTER_03 = "ProfileExtFilter3";
+	public static final String KEY_PROFILE_EXTFILTER_04 = "ProfileExtFilter4";
+	public static final String KEY_PROFILE_EXTFILTER_05 = "ProfileExtFilter5";
+	public static final String KEY_PROFILE_EXTFILTER_06 = "ProfileExtFilter6";
+	public static final String KEY_PROFILE_EXTFILTER_07 = "ProfileExtFilter7";
+	public static final String KEY_PROFILE_EXTFILTER_08 = "ProfileExtFilter8";
+	public static final String KEY_PROFILE_EXTFILTER_09 = "ProfileExtFilter9";
+	public static final String KEY_PROFILE_EXTFILTER_10 = "ProfileExtFilter10";
+
+	// テーマの切り替えの保存用
+	public static final String KEY_ENABLE_THEME = "EnableTheme";
+	public static final String KEY_THEME_PRESET = "ThemePreset";
+	public static final String KEY_THEME_OLD_PRESET = "ThemeOldPreset";
+
+	public static final String KEY_THEMES_PRESET = "ThemeSPreset";
+	public static final String KEY_THEME1_PRESET = "Theme1Preset";
+	public static final String KEY_THEME2_PRESET = "Theme2Preset";
+	public static final String KEY_THEME3_PRESET = "Theme3Preset";
+	public static final String KEY_THEME4_PRESET = "Theme4Preset";
+	public static final String KEY_THEME5_PRESET = "Theme5Preset";
+	public static final String KEY_THEME6_PRESET = "Theme6Preset";
+	public static final String KEY_THEME7_PRESET = "Theme7Preset";
+	public static final String KEY_THEME8_PRESET = "Theme8Preset";
+
+	public static final String KEY_THEMES_TXTRGB = "ThemeSTxtRGB";
+	public static final String KEY_THEME1_TXTRGB = "Theme1TxtRGB";
+	public static final String KEY_THEME2_TXTRGB = "Theme2TxtRGB";
+	public static final String KEY_THEME3_TXTRGB = "Theme3TxtRGB";
+	public static final String KEY_THEME4_TXTRGB = "Theme4TxtRGB";
+	public static final String KEY_THEME5_TXTRGB = "Theme5TxtRGB";
+	public static final String KEY_THEME6_TXTRGB = "Theme6TxtRGB";
+	public static final String KEY_THEME7_TXTRGB = "Theme7TxtRGB";
+	public static final String KEY_THEME8_TXTRGB = "Theme8TxtRGB";
+
+	public static final String KEY_THEMES_DIRRGB = "ThemeSDirRGB";
+	public static final String KEY_THEME1_DIRRGB = "Theme1DirRGB";
+	public static final String KEY_THEME2_DIRRGB = "Theme2DirRGB";
+	public static final String KEY_THEME3_DIRRGB = "Theme3DirRGB";
+	public static final String KEY_THEME4_DIRRGB = "Theme4DirRGB";
+	public static final String KEY_THEME5_DIRRGB = "Theme5DirRGB";
+	public static final String KEY_THEME6_DIRRGB = "Theme6DirRGB";
+	public static final String KEY_THEME7_DIRRGB = "Theme7DirRGB";
+	public static final String KEY_THEME8_DIRRGB = "Theme8DirRGB";
+
+	public static final String KEY_THEMES_BEFRGB = "ThemeSBefRGB";
+	public static final String KEY_THEME1_BEFRGB = "Theme1BefRGB";
+	public static final String KEY_THEME2_BEFRGB = "Theme2BefRGB";
+	public static final String KEY_THEME3_BEFRGB = "Theme3BefRGB";
+	public static final String KEY_THEME4_BEFRGB = "Theme4BefRGB";
+	public static final String KEY_THEME5_BEFRGB = "Theme5BefRGB";
+	public static final String KEY_THEME6_BEFRGB = "Theme6BefRGB";
+	public static final String KEY_THEME7_BEFRGB = "Theme7BefRGB";
+	public static final String KEY_THEME8_BEFRGB = "Theme8BefRGB";
+
+	public static final String KEY_THEMES_NOWRGB = "ThemeSNowRGB";
+	public static final String KEY_THEME1_NOWRGB = "Theme1NowRGB";
+	public static final String KEY_THEME2_NOWRGB = "Theme2NowRGB";
+	public static final String KEY_THEME3_NOWRGB = "Theme3NowRGB";
+	public static final String KEY_THEME4_NOWRGB = "Theme4NowRGB";
+	public static final String KEY_THEME5_NOWRGB = "Theme5NowRGB";
+	public static final String KEY_THEME6_NOWRGB = "Theme6NowRGB";
+	public static final String KEY_THEME7_NOWRGB = "Theme7NowRGB";
+	public static final String KEY_THEME8_NOWRGB = "Theme8NowRGB";
+
+	public static final String KEY_THEMES_AFTRGB = "ThemeSAftRGB";
+	public static final String KEY_THEME1_AFTRGB = "Theme1AftRGB";
+	public static final String KEY_THEME2_AFTRGB = "Theme2AftRGB";
+	public static final String KEY_THEME3_AFTRGB = "Theme3AftRGB";
+	public static final String KEY_THEME4_AFTRGB = "Theme4AftRGB";
+	public static final String KEY_THEME5_AFTRGB = "Theme5AftRGB";
+	public static final String KEY_THEME6_AFTRGB = "Theme6AftRGB";
+	public static final String KEY_THEME7_AFTRGB = "Theme7AftRGB";
+	public static final String KEY_THEME8_AFTRGB = "Theme8AftRGB";
+
+	public static final String KEY_THEMES_RRBRGB = "ThemeSRrbRGB";
+	public static final String KEY_THEME1_RRBRGB = "Theme1RrbRGB";
+	public static final String KEY_THEME2_RRBRGB = "Theme2RrbRGB";
+	public static final String KEY_THEME3_RRBRGB = "Theme3RrbRGB";
+	public static final String KEY_THEME4_RRBRGB = "Theme4RrbRGB";
+	public static final String KEY_THEME5_RRBRGB = "Theme5RrbRGB";
+	public static final String KEY_THEME6_RRBRGB = "Theme6RrbRGB";
+	public static final String KEY_THEME7_RRBRGB = "Theme7RrbRGB";
+	public static final String KEY_THEME8_RRBRGB = "Theme8RrbRGB";
+
+	public static final String KEY_THEMES_IMGRGB = "ThemeSImgRGB";
+	public static final String KEY_THEME1_IMGRGB = "Theme1ImgRGB";
+	public static final String KEY_THEME2_IMGRGB = "Theme2ImgRGB";
+	public static final String KEY_THEME3_IMGRGB = "Theme3ImgRGB";
+	public static final String KEY_THEME4_IMGRGB = "Theme4ImgRGB";
+	public static final String KEY_THEME5_IMGRGB = "Theme5ImgRGB";
+	public static final String KEY_THEME6_IMGRGB = "Theme6ImgRGB";
+	public static final String KEY_THEME7_IMGRGB = "Theme7ImgRGB";
+	public static final String KEY_THEME8_IMGRGB = "Theme8ImgRGB";
+
+	public static final String KEY_THEMES_INFRGB = "ThemeSInfRGB";
+	public static final String KEY_THEME1_INFRGB = "Theme1InfRGB";
+	public static final String KEY_THEME2_INFRGB = "Theme2InfRGB";
+	public static final String KEY_THEME3_INFRGB = "Theme3InfRGB";
+	public static final String KEY_THEME4_INFRGB = "Theme4InfRGB";
+	public static final String KEY_THEME5_INFRGB = "Theme5InfRGB";
+	public static final String KEY_THEME6_INFRGB = "Theme6InfRGB";
+	public static final String KEY_THEME7_INFRGB = "Theme7InfRGB";
+	public static final String KEY_THEME8_INFRGB = "Theme8InfRGB";
+
+	public static final String KEY_THEMES_MRKRGB = "ThemeSMrkRGB";
+	public static final String KEY_THEME1_MRKRGB = "Theme1MrkRGB";
+	public static final String KEY_THEME2_MRKRGB = "Theme2MrkRGB";
+	public static final String KEY_THEME3_MRKRGB = "Theme3MrkRGB";
+	public static final String KEY_THEME4_MRKRGB = "Theme4MrkRGB";
+	public static final String KEY_THEME5_MRKRGB = "Theme5MrkRGB";
+	public static final String KEY_THEME6_MRKRGB = "Theme6MrkRGB";
+	public static final String KEY_THEME7_MRKRGB = "Theme7MrkRGB";
+	public static final String KEY_THEME8_MRKRGB = "Theme8MrkRGB";
+
+	public static final String KEY_THEMES_BAKRGB = "ThemeSBakRGB";
+	public static final String KEY_THEME1_BAKRGB = "Theme1BakRGB";
+	public static final String KEY_THEME2_BAKRGB = "Theme2BakRGB";
+	public static final String KEY_THEME3_BAKRGB = "Theme3BakRGB";
+	public static final String KEY_THEME4_BAKRGB = "Theme4BakRGB";
+	public static final String KEY_THEME5_BAKRGB = "Theme5BakRGB";
+	public static final String KEY_THEME6_BAKRGB = "Theme6BakRGB";
+	public static final String KEY_THEME7_BAKRGB = "Theme7BakRGB";
+	public static final String KEY_THEME8_BAKRGB = "Theme8BakRGB";
+
+	public static final String KEY_THEMES_CURRGB = "ThemeSCurRGB";
+	public static final String KEY_THEME1_CURRGB = "Theme1CurRGB";
+	public static final String KEY_THEME2_CURRGB = "Theme2CurRGB";
+	public static final String KEY_THEME3_CURRGB = "Theme3CurRGB";
+	public static final String KEY_THEME4_CURRGB = "Theme4CurRGB";
+	public static final String KEY_THEME5_CURRGB = "Theme5CurRGB";
+	public static final String KEY_THEME6_CURRGB = "Theme6CurRGB";
+	public static final String KEY_THEME7_CURRGB = "Theme7CurRGB";
+	public static final String KEY_THEME8_CURRGB = "Theme8CurRGB";
+
+	public static final String KEY_THEMES_TITRGB = "ThemeSTitRGB";
+	public static final String KEY_THEME1_TITRGB = "Theme1TitRGB";
+	public static final String KEY_THEME2_TITRGB = "Theme2TitRGB";
+	public static final String KEY_THEME3_TITRGB = "Theme3TitRGB";
+	public static final String KEY_THEME4_TITRGB = "Theme4TitRGB";
+	public static final String KEY_THEME5_TITRGB = "Theme5TitRGB";
+	public static final String KEY_THEME6_TITRGB = "Theme6TitRGB";
+	public static final String KEY_THEME7_TITRGB = "Theme7TitRGB";
+	public static final String KEY_THEME8_TITRGB = "Theme8TitRGB";
+
+	public static final String KEY_THEMES_TIBRGB = "ThemeSTibRGB";
+	public static final String KEY_THEME1_TIBRGB = "Theme1TibRGB";
+	public static final String KEY_THEME2_TIBRGB = "Theme2TibRGB";
+	public static final String KEY_THEME3_TIBRGB = "Theme3TibRGB";
+	public static final String KEY_THEME4_TIBRGB = "Theme4TibRGB";
+	public static final String KEY_THEME5_TIBRGB = "Theme5TibRGB";
+	public static final String KEY_THEME6_TIBRGB = "Theme6TibRGB";
+	public static final String KEY_THEME7_TIBRGB = "Theme7TibRGB";
+	public static final String KEY_THEME8_TIBRGB = "Theme8TibRGB";
+
+	public static final String KEY_THEMES_TLDRGB = "ThemeSTldRGB";
+	public static final String KEY_THEME1_TLDRGB = "Theme1TldRGB";
+	public static final String KEY_THEME2_TLDRGB = "Theme2TldRGB";
+	public static final String KEY_THEME3_TLDRGB = "Theme3TldRGB";
+	public static final String KEY_THEME4_TLDRGB = "Theme4TldRGB";
+	public static final String KEY_THEME5_TLDRGB = "Theme5TldRGB";
+	public static final String KEY_THEME6_TLDRGB = "Theme6TldRGB";
+	public static final String KEY_THEME7_TLDRGB = "Theme7TldRGB";
+	public static final String KEY_THEME8_TLDRGB = "Theme8TldRGB";
+
+	public static final String KEY_THEMES_TLBRGB = "ThemeSTlbRGB";
+	public static final String KEY_THEME1_TLBRGB = "Theme1TlbRGB";
+	public static final String KEY_THEME2_TLBRGB = "Theme2TlbRGB";
+	public static final String KEY_THEME3_TLBRGB = "Theme3TlbRGB";
+	public static final String KEY_THEME4_TLBRGB = "Theme4TlbRGB";
+	public static final String KEY_THEME5_TLBRGB = "Theme5TlbRGB";
+	public static final String KEY_THEME6_TLBRGB = "Theme6TlbRGB";
+	public static final String KEY_THEME7_TLBRGB = "Theme7TlbRGB";
+	public static final String KEY_THEME8_TLBRGB = "Theme8TlbRGB";
+
+	public static final String KEY_THEMES_BSFRGB = "ThemeSBsfRGB";
+	public static final String KEY_THEME1_BSFRGB = "Theme1BsfRGB";
+	public static final String KEY_THEME2_BSFRGB = "Theme2BsfRGB";
+	public static final String KEY_THEME3_BSFRGB = "Theme3BsfRGB";
+	public static final String KEY_THEME4_BSFRGB = "Theme4BsfRGB";
+	public static final String KEY_THEME5_BSFRGB = "Theme5BsfRGB";
+	public static final String KEY_THEME6_BSFRGB = "Theme6BsfRGB";
+	public static final String KEY_THEME7_BSFRGB = "Theme7BsfRGB";
+	public static final String KEY_THEME8_BSFRGB = "Theme8BsfRGB";
+
+	public static final String KEY_THEMES_BSERGB = "ThemeSBseRGB";
+	public static final String KEY_THEME1_BSERGB = "Theme1BseRGB";
+	public static final String KEY_THEME2_BSERGB = "Theme2BseRGB";
+	public static final String KEY_THEME3_BSERGB = "Theme3BseRGB";
+	public static final String KEY_THEME4_BSERGB = "Theme4BseRGB";
+	public static final String KEY_THEME5_BSERGB = "Theme5BseRGB";
+	public static final String KEY_THEME6_BSERGB = "Theme6BseRGB";
+	public static final String KEY_THEME7_BSERGB = "Theme7BseRGB";
+	public static final String KEY_THEME8_BSERGB = "Theme8BseRGB";
+
+	public static final String KEY_THEMES_FIFRGB = "ThemeSFifRGB";
+	public static final String KEY_THEME1_FIFRGB = "Theme1FifRGB";
+	public static final String KEY_THEME2_FIFRGB = "Theme2FifRGB";
+	public static final String KEY_THEME3_FIFRGB = "Theme3FifRGB";
+	public static final String KEY_THEME4_FIFRGB = "Theme4FifRGB";
+	public static final String KEY_THEME5_FIFRGB = "Theme5FifRGB";
+	public static final String KEY_THEME6_FIFRGB = "Theme6FifRGB";
+	public static final String KEY_THEME7_FIFRGB = "Theme7FifRGB";
+	public static final String KEY_THEME8_FIFRGB = "Theme8FifRGB";
+
+	public static final String KEY_THEMES_FIBRGB = "ThemeSFibRGB";
+	public static final String KEY_THEME1_FIBRGB = "Theme1FibRGB";
+	public static final String KEY_THEME2_FIBRGB = "Theme2FibRGB";
+	public static final String KEY_THEME3_FIBRGB = "Theme3FibRGB";
+	public static final String KEY_THEME4_FIBRGB = "Theme4FibRGB";
+	public static final String KEY_THEME5_FIBRGB = "Theme5FibRGB";
+	public static final String KEY_THEME6_FIBRGB = "Theme6FibRGB";
+	public static final String KEY_THEME7_FIBRGB = "Theme7FibRGB";
+	public static final String KEY_THEME8_FIBRGB = "Theme8FibRGB";
+
+	public static final String KEY_THEMES_EVTRGB = "ThemeSEvtRGB";
+	public static final String KEY_THEME1_EVTRGB = "Theme1EvtRGB";
+	public static final String KEY_THEME2_EVTRGB = "Theme2EvtRGB";
+	public static final String KEY_THEME3_EVTRGB = "Theme3EvtRGB";
+	public static final String KEY_THEME4_EVTRGB = "Theme4EvtRGB";
+	public static final String KEY_THEME5_EVTRGB = "Theme5EvtRGB";
+	public static final String KEY_THEME6_EVTRGB = "Theme6EvtRGB";
+	public static final String KEY_THEME7_EVTRGB = "Theme7EvtRGB";
+	public static final String KEY_THEME8_EVTRGB = "Theme8EvtRGB";
+
+	public static final String KEY_THEMES_EVBRGB = "ThemeSEvbRGB";
+	public static final String KEY_THEME1_EVBRGB = "Theme1EvbRGB";
+	public static final String KEY_THEME2_EVBRGB = "Theme2EvbRGB";
+	public static final String KEY_THEME3_EVBRGB = "Theme3EvbRGB";
+	public static final String KEY_THEME4_EVBRGB = "Theme4EvbRGB";
+	public static final String KEY_THEME5_EVBRGB = "Theme5EvbRGB";
+	public static final String KEY_THEME6_EVBRGB = "Theme6EvbRGB";
+	public static final String KEY_THEME7_EVBRGB = "Theme7EvbRGB";
+	public static final String KEY_THEME8_EVBRGB = "Theme8EvbRGB";
+
+	public static final String KEY_THEMES_TABRGB = "ThemeSTabRGB";
+	public static final String KEY_THEME1_TABRGB = "Theme1TabRGB";
+	public static final String KEY_THEME2_TABRGB = "Theme2TabRGB";
+	public static final String KEY_THEME3_TABRGB = "Theme3TabRGB";
+	public static final String KEY_THEME4_TABRGB = "Theme4TabRGB";
+	public static final String KEY_THEME5_TABRGB = "Theme5TabRGB";
+	public static final String KEY_THEME6_TABRGB = "Theme6TabRGB";
+	public static final String KEY_THEME7_TABRGB = "Theme7TabRGB";
+	public static final String KEY_THEME8_TABRGB = "Theme8TabRGB";
+
+	public static final String KEY_THEMES_FONTTITLE = "ThemeSFontTitleSp";
+	public static final String KEY_THEME1_FONTTITLE = "Theme1FontTitleSp";
+	public static final String KEY_THEME2_FONTTITLE = "Theme2FontTitleSp";
+	public static final String KEY_THEME3_FONTTITLE = "Theme3FontTitleSp";
+	public static final String KEY_THEME4_FONTTITLE = "Theme4FontTitleSp";
+	public static final String KEY_THEME5_FONTTITLE = "Theme5FontTitleSp";
+	public static final String KEY_THEME6_FONTTITLE = "Theme6FontTitleSp";
+	public static final String KEY_THEME7_FONTTITLE = "Theme7FontTitleSp";
+	public static final String KEY_THEME8_FONTTITLE = "Theme8FontTitleSp";
+
+	public static final String KEY_THEMES_FONTMAIN = "ThemeSFontMainSp";
+	public static final String KEY_THEME1_FONTMAIN = "Theme1FontMainSp";
+	public static final String KEY_THEME2_FONTMAIN = "Theme2FontMainSp";
+	public static final String KEY_THEME3_FONTMAIN = "Theme3FontMainSp";
+	public static final String KEY_THEME4_FONTMAIN = "Theme4FontMainSp";
+	public static final String KEY_THEME5_FONTMAIN = "Theme5FontMainSp";
+	public static final String KEY_THEME6_FONTMAIN = "Theme6FontMainSp";
+	public static final String KEY_THEME7_FONTMAIN = "Theme7FontMainSp";
+	public static final String KEY_THEME8_FONTMAIN = "Theme8FontMainSp";
+
+	public static final String KEY_THEMES_FONTSUB = "ThemeSFontSubSp";
+	public static final String KEY_THEME1_FONTSUB = "Theme1FontSubSp";
+	public static final String KEY_THEME2_FONTSUB = "Theme2FontSubSp";
+	public static final String KEY_THEME3_FONTSUB = "Theme3FontSubSp";
+	public static final String KEY_THEME4_FONTSUB = "Theme4FontSubSp";
+	public static final String KEY_THEME5_FONTSUB = "Theme5FontSubSp";
+	public static final String KEY_THEME6_FONTSUB = "Theme6FontSubSp";
+	public static final String KEY_THEME7_FONTSUB = "Theme7FontSubSp";
+	public static final String KEY_THEME8_FONTSUB = "Theme8FontSubSp";
+
+	public static final String KEY_THEMES_FONTTILE = "ThemeSFontTileSp";
+	public static final String KEY_THEME1_FONTTILE = "Theme1FontTileSp";
+	public static final String KEY_THEME2_FONTTILE = "Theme2FontTileSp";
+	public static final String KEY_THEME3_FONTTILE = "Theme3FontTileSp";
+	public static final String KEY_THEME4_FONTTILE = "Theme4FontTileSp";
+	public static final String KEY_THEME5_FONTTILE = "Theme5FontTileSp";
+	public static final String KEY_THEME6_FONTTILE = "Theme6FontTileSp";
+	public static final String KEY_THEME7_FONTTILE = "Theme7FontTileSp";
+	public static final String KEY_THEME8_FONTTILE = "Theme8FontTileSp";
+
+	public static final String KEY_THEMES_ITEMMRGN = "ThemeSItemMarginSp";
+	public static final String KEY_THEME1_ITEMMRGN = "Theme1ItemMarginSp";
+	public static final String KEY_THEME2_ITEMMRGN = "Theme2ItemMarginSp";
+	public static final String KEY_THEME3_ITEMMRGN = "Theme3ItemMarginSp";
+	public static final String KEY_THEME4_ITEMMRGN = "Theme4ItemMarginSp";
+	public static final String KEY_THEME5_ITEMMRGN = "Theme5ItemMarginSp";
+	public static final String KEY_THEME6_ITEMMRGN = "Theme6ItemMarginSp";
+	public static final String KEY_THEME7_ITEMMRGN = "Theme7ItemMarginSp";
+	public static final String KEY_THEME8_ITEMMRGN = "Theme8ItemMarginSp";
+
+	public static final String KEY_THEMES_TOOLBARSEEK = "ThemeSToolbarSeek";
+	public static final String KEY_THEME1_TOOLBARSEEK = "Theme1ToolbarSeek";
+	public static final String KEY_THEME2_TOOLBARSEEK = "Theme2ToolbarSeek";
+	public static final String KEY_THEME3_TOOLBARSEEK = "Theme3ToolbarSeek";
+	public static final String KEY_THEME4_TOOLBARSEEK = "Theme4ToolbarSeek";
+	public static final String KEY_THEME5_TOOLBARSEEK = "Theme5ToolbarSeek";
+	public static final String KEY_THEME6_TOOLBARSEEK = "Theme6ToolbarSeek";
+	public static final String KEY_THEME7_TOOLBARSEEK = "Theme7ToolbarSeek";
+	public static final String KEY_THEME8_TOOLBARSEEK = "Theme8ToolbarSeek";
+
 	public static final int DEFAULT_INISCHALE = 5; //全体を表示(見開き対応)
 	public static final int DEFAULT_INITVIEW = 1; //見開き表示
 	public static final int DEFAULT_QUALITY = 1; //画質を優先する
 	public static final int DEFAULT_CLICKAREA = 30; //上下の操作エリアサイズ:60sp
+	public static final int DEFAULT_STATUSAREA = 16; //ステータスバーサイズ:32sp
+	public static final int DEFAULT_NAVIGATIONAREA = 16; //上下の操作エリアサイズ:32sp
 	public static final int DEFAULT_PAGERANGE = 5; //ページ選択の感度:1ページ/5sp
 	public static final int DEFAULT_SCROLL = 2;
 	public static final int DEFAULT_ORGWIDTH = 0;
@@ -601,22 +1804,27 @@ public class DEF {
 	public static final int DEFAULT_MEMSIZE = 18; // キャッシュサイズ:200MByte
 	public static final int DEFAULT_MEMNEXT = 16; // キャッシュ前方:32ページ
 	public static final int DEFAULT_MEMPREV = 8; // キャッシュ後方:16ページ
+	public static final int DEFAULT_MEMLIMIT = 16; // キャッシュ前方:32ページ
+	public static final String DEFAULT_MEMCACHE = "0"; // 自動
 	public static final int DEFAULT_NOISESCRL = 1; // 20ドット
 	public static final int DEFAULT_NOISEUNDER = 8; // 800
 	public static final int DEFAULT_NOISEOVER = 15; // 1500
 	public static final int DEFAULT_VOLSCRL = 6; // 32ドット
 	public static final int DEFAULT_SCRLRNGW = 6; // 35% ((6+1)*5)
 	public static final int DEFAULT_SCRLRNGH = 6; // 35% ((6+1)*5)
+	public static final int DEFAULT_SCRLDIAG = 6; // 32ドット
 	public static final int DEFAULT_ITEMMARGIN = 10; // 項目の余白:10sp
 	public static final int DEFAULT_EFFECTTIME = 3; // スクロール時間:250msec
 	public static final int DEFAULT_MOMENTMODE = 8; // スクロール減速:フレーム1/8ずつ減速
 	public static final int DEFAULT_AUTOPLAY = 2; // 1.5sec(0.5 * (5 + 1))
 	public static final boolean DEF_SAVEPAGE = true; // ページ移動時にしおりを保存
 	public static final int DEFAULT_TAPPATTERN = 0; // タッチ位置のパターン:左右分割
+	public static final int DEFAULT_BOOKSHELFPATTERN = 0; // 本棚のパターン
 	public static final int DEFAULT_TAPRATE = 4; // 50% : 50%
 	public static final boolean DEFAULT_CHGPAGE = true; // タップ操作の入替え:YES(縦書き、漫画)
 	public static final boolean DEFAULT_PREVREV = true; // 前ページに戻った時に逆から表示
 	public static final boolean DEFAULT_CHGPAGEKEY = false; // 左右キー操作の入替え
+	public static final boolean DEFAULT_SORTCHGPAGE = false; // ページ移動時にリスト表示に従わない
 
 	public static final boolean DEFAULT_PNUMDISP = false; // ページ番号表示しない
 	public static final int DEFAULT_PNUMFORMAT = 0; // page / total
@@ -635,9 +1843,89 @@ public class DEF {
 	public static final int DEFAULT_THUMBSIZEH = 28; // 320 (28 * 10 + 40)
 	public static final int DEFAULT_LISTTHUMBSIZEH = 20; // 240 (20 * 10 + 40)
 	public static final int DEFAULT_TOOLBAR_SIZE = 2; // 100%
+	public static final int DEFAULT_LISTTHUMBRATIO = 10;
+	public static final int DEFAULT_TILETHUMBRATIO = 19;
+
+	public static final int DEFAULT_MarginLevel_Min = 15; // 色判定時のビットマスク深度(弱設定)
+	public static final int DEFAULT_MarginLevel_Mid = 15; // 色判定時のビットマスク深度(中設定)
+	public static final int DEFAULT_MarginLevel_Ultra = 14; // 色判定時のビットマスク深度(強設定)
+	public static final int DEFAULT_MarginLevel_Strong = 14; // 色判定時のビットマスク深度(特上設定)
+	public static final int DEFAULT_MarginLevel_Overkill = 12; // 色判定時のビットマスク深度(最強設定)
+	public static final int DEFAULT_MarginLevel = 14; // 色判定時のビットマスク深度(デフォルト設定)
+	public static final int MAX_MarginLevel = 15;	// 色判定時のビットマスク深度(最大数)
+	public static final int DEFAULT_MarginStart_Min = 1; // 余白判定を開始するまでの無視区間(弱設定)
+	public static final int DEFAULT_MarginStart_Mid = 2; // 余白判定を開始するまでの無視区間(中設定)
+	public static final int DEFAULT_MarginStart_Ultra = 3; // 余白判定を開始するまでの無視区間(強設定)
+	public static final int DEFAULT_MarginStart_Strong = 5; // 余白判定を開始するまでの無視区間(特上設定)
+	public static final int DEFAULT_MarginStart_Overkill = 10; // 余白判定を開始するまでの無視区間(最強設定)
+	public static final int DEFAULT_MarginStart = 5; // 余白判定を開始するまでの無視区間(デフォルト設定)
+	public static final int MAX_MarginStart = 10;	// 余白判定を開始するまでの無視区間(最大数)
+	public static final int DEFAULT_MarginSpace_Min = 60; // 余白判定された幅のうち画像から削除する割合(弱設定)
+	public static final int DEFAULT_MarginSpace_Mid = 80; // 余白判定された幅のうち画像から削除する割合(中設定)
+	public static final int DEFAULT_MarginSpace_Ultra = 90; // 余白判定された幅のうち画像から削除する割合(強設定)
+	public static final int DEFAULT_MarginSpace_Strong = 95; // 余白判定された幅のうち画像から削除する割合(特上設定)
+	public static final int DEFAULT_MarginSpace_Overkill = 100; // 余白判定された幅のうち画像から削除する割合(最強設定)
+	public static final int DEFAULT_MarginSpace = 95; // 余白判定された幅のうち画像から削除する割合(デフォルト設定)
+	public static final int MAX_MarginSpace = 100;	// 余白判定された幅のうち画像から削除する割合(最大数)
+	public static final int DEFAULT_MarginRange_Min = 25; // 余白判定を行う範囲(弱設定)
+	public static final int DEFAULT_MarginRange_Mid = 30; // 余白判定を行う範囲(中設定)
+	public static final int DEFAULT_MarginRange_Ultra = 45; // 余白判定を行う範囲(強設定)
+	public static final int DEFAULT_MarginRange_Strong = 50; // 余白判定を行う範囲(特上設定)
+	public static final int DEFAULT_MarginRange_Overkill = 100; // 余白判定を行う範囲(最強設定)
+	public static final int DEFAULT_MarginRange = 50; // 余白判定を行う範囲(デフォルト設定)
+	public static final int MAX_MarginRange = 100;	// 余白判定を行う範囲(最大数)
+	public static final int DEFAULT_MarginLimit_Min = 5; // 違う色の出現回数の許容する割合(弱設定)
+	public static final int DEFAULT_MarginLimit_Mid = 6; // 違う色の出現回数の許容する割合(中設定)
+	public static final int DEFAULT_MarginLimit_Ultra = 8; // 違う色の出現回数の許容する割合(強設定)
+	public static final int DEFAULT_MarginLimit_Strong = 20; // 違う色の出現回数の許容する割合(特上設定)
+	public static final int DEFAULT_MarginLimit_Overkill = 50; // 違う色の出現回数の許容する割合(最強設定)
+	public static final int DEFAULT_MarginLimit = 20; // 違う色の出現回数の許容する割合(デフォルト設定)
+	public static final int MAX_MarginLimit = 50;	// 違う色の出現回数の許容する割合(最大数)
+
+	public static final int DEFAULT_FLOATINGICONSIZE = 16;
+	public static final int DEFAULT_FLOATINGICONHORIZENTIAL = 100;
+	public static final int DEFAULT_FLOATINGICONVIRTICAL = 50;
+	public static final int DEFAULT_FLOATINGICONTRANSPARENCY = 50;
+	public static final int DEFAULT_FLOATINGICONDIRECTIONMODE = 0;
+	public static final int DEFAULT_FLOATINGICONWRAPDIRECTION = 0;
+
+	public static final int DEFAULT_WEBVIEWSHARPEN = 0;
+	public static final int MAX_WEBVIEWSHARPEN = 32;
+	public static final int DEFAULT_WEBVIEWBRIGHT = 5;
+	public static final int MAX_WEBVIEWBRIGHT = 10;
+	public static final int DEFAULT_WEBVIEWGAMMA = 5;
+	public static final int MAX_WEBVIEWGAMMA = 10;
+	public static final int DEFAULT_WEBVIEWCONTRAST = 10;
+	public static final int MAX_WEBVIEWCONTRAST = 20;
+	public static final int DEFAULT_WEBVIEWHUE = 20;
+	public static final int MAX_WEBVIEWHUE = 40;
+	public static final int DEFAULT_WEBVIEWSATURATION = 20;
+	public static final int MAX_WEBVIEWSATURATION = 80;
+
+	public static final int DEFAULT_WEBVIEWKELVIN = 35;
+	public static final int MAX_WEBVIEWKELVIN = 70;
+	public static final int DEFAULT_WEBVIEWREDLEVEL = 100;
+	public static final int MAX_WEBVIEWREDLEVEL = 100;
+	public static final int DEFAULT_WEBVIEWGREENLEVEL = 100;
+	public static final int MAX_WEBVIEWGREENLEVEL = 100;
+	public static final int DEFAULT_WEBVIEWBLUELEVEL = 100;
+	public static final int MAX_WEBVIEWBLUELEVEL = 100;
+
+	public static final int DEFAULT_THUMBNAILTOPSPACE = 5;
+	public static final int MAX_THUMBNAILTOPSPACE = 100;
+	public static final int DEFAULT_THUMBNAILBOTTOMSPACE = 5;
+	public static final int MAX_THUMBNAILBOTTOMSPACE = 100;
+	public static final int DEFAULT_FILENAMEBOTTOMSPACE = 5;
+	public static final int MAX_FILENAMEBOTTOMSPACE = 100;
+	public static final int DEFAULT_BOOKSHELFBRIGHTLEVEL = 100;
+	public static final int MAX_BOOKSHELFBRIGHTLEVEL = 100;
+	public static final int DEFAULT_BOOKSHELFEDGELEVEL = 5;
+	public static final int MAX_BOOKSHELFEDGELEVEL = 10;
 
 	public static final int MAX_SCROLL = 9;
 	public static final int MAX_CLICKAREA = 100;
+	public static final int MAX_STATUSAREA = 100;
+	public static final int MAX_NAVIGATIONAREA = 100;
 	public static final int MAX_PAGERANGE = 25;
 	public static final int MAX_ORGWIDTH = 32;
 	public static final int MAX_ORGHEIGHT = 32;
@@ -658,12 +1946,14 @@ public class DEF {
 	public static final int MAX_MEMSIZE = 198; // 2000MByte
 	public static final int MAX_MEMNEXT = 100; // 200ページ
 	public static final int MAX_MEMPREV = 100; // 200ページ
+	public static final int MAX_MEMLIMIT = 100; // 200ページ
 	public static final int MAX_NOISESCRL = 39; // 200ドット
 	public static final int MAX_NOISEUNDER = 50; // 5000
 	public static final int MAX_NOISEOVER = 50; // 5000
 	public static final int MAX_VOLSCRL = 39; // 200ドット
 	public static final int MAX_SCRLRNGW = 19; // 100% ((19+1)*5)
 	public static final int MAX_SCRLRNGH = 19; // 100% ((19+1)*5)
+	public static final int MAX_SCRLDIAG = 39; // 200ドット
 	public static final int MAX_ITEMMARGIN = 30; // 50ドット
 	public static final int MAX_EFFECTTIME = 20; // 1000msec
 	public static final int MAX_MOMENTMODE = 16; // 1000msec
@@ -672,10 +1962,22 @@ public class DEF {
 	public static final int MAX_TOOLBARSEEK = 36; // 60 (36+24)
 	public static final int MAX_THUMBSIZE = 60; // 640 (60 * 10 + 40)
 	public static final int MAX_LISTTHUMBSIZE = 60; // 640 (60 * 10 + 40)
+	public static final int MAX_LISTTHUMBRATIO = 30;
+	public static final int MAX_TILETHUMBRATIO = 19;
 
 	public static final int MAX_PNUMSIZE = 54; // 6 + 24 = 60px
 
 	public static final int MAX_TOOLBAR_SIZE = 6; // 200%
+
+	public static final int MIN_TABSEEK = 16; // 12
+	public static final int MAX_TABSEEK = 44; // 60 (44+16)
+	public static final int DEFAULT_TABSEEK = 16; // 32 (16+16)
+
+	public static final int MAX_CORNERTOUCHHLIMIT = 50;
+	public static final int DEFAULT_CORNERTOUCHHLIMIT = 0;
+
+	public static final int DEFAULT_IMAGEDIALOGSTARTTIME = 3;
+	public static final int MAX_IMAGEDIALOGSTARTTIME = 100;
 
 	// テキストビュワー設定
 	public static final String KEY_TX_INISCALE = "txIniScale";
@@ -695,6 +1997,9 @@ public class DEF {
 	public static final String KEY_EP_VIEWER = "epubViewer";
 	public static final String KEY_EP_ORDER = "epubOrder";
 	public static final String KEY_EP_THUMB = "epubThumb";
+	public static final String KEY_EP_WEBVIEW = "epubWebView";
+	public static final String KEY_EP_INITVIEW = "epubInitView";
+	public static final String KEY_EP_AOZORARUBYOFF = "epubAozoraRubyOff";
 
 	public static final String KEY_TX_MGNRGB = "txMgnRGB";
 	public static final String KEY_TX_CNTRGB = "txCntRGB";
@@ -710,6 +2015,7 @@ public class DEF {
 	public static final String KEY_TX_FONTBODY = "txFontBodySp";
 	public static final String KEY_TX_FONTRUBI = "txFontRubiSp";
 	public static final String KEY_TX_FONTINFO = "txFontInfoSp";
+	public static final String KEY_TX_DISABLETEXTINFO = "DisableTextInfo";
 	public static final String KEY_TX_SPACEW = "txSpaceW";
 	public static final String KEY_TX_SPACEH = "txSpaceH";
 	public static final String KEY_TX_MARGINW = "txMarginW";
@@ -719,6 +2025,27 @@ public class DEF {
 	public static final String KEY_TX_SCRLRNGH = "txScrlRngH";
 
 	public static final String KEY_TX_BKLIGHT = "txBright";
+
+	public static final String KEY_EP_NOTICE = "epNotice";
+	public static final String KEY_EP_NOSLEEP = "epNoSleep";
+	public static final String KEY_EP_FONTTEXT = "epFontTextSp";
+	public static final String KEY_EP_FONTBODY = "epFontBodySp";
+	public static final String KEY_EP_FONTINFO = "epFontInfoSp";
+	public static final String KEY_EP_MARGINW = "epMarginW";
+	public static final String KEY_EP_MARGINH = "epMarginH";
+	public static final String KEY_EP_DISABLETEXTINFO = "epDisableTextInfo";
+	public static final String KEY_EP_TEXTFRAME = "epTextFrame";
+	public static final String KEY_EP_HORIZONTIALWRITING = "epHorizontalWriting";
+	public static final String KEY_EP_TEXTSIZEVALIABLE = "epTextSizeVariable";
+	public static final String KEY_EP_TEXTCOLORFIX = "epTextColorFix";
+	public static final String KEY_EP_TEXTBAKCOLORFIX = "epTextBakColorFix";
+	public static final String KEY_EP_FONTNAME = "epFontName";
+	public static final String KEY_EP_SEARCHDIALOGPOS = "epSearchdialogPos";
+	public static final String KEY_EP_VIEWROTA = "epViewRota";
+	public static final String KEY_EP_NOCACHE ="epNoCache";
+
+	public static final String KEY_EP_TVTRGB = "epTvtRGB";
+	public static final String KEY_EP_TVBRGB = "epTvbRGB";
 
 	public static final int DEFAULT_TX_FONTTOP = 18; // 32(8～64)
 	public static final int DEFAULT_TX_FONTBODY = 14; // 24(8～64)
@@ -742,10 +2069,25 @@ public class DEF {
 	public static final int MAX_TX_SCRLRNGW = 19; // 100% ((19+1)*5)
 	public static final int MAX_TX_SCRLRNGH = 19; // 100% ((19+1)*5)
 
+	public static final int DEFAULT_EP_FONTTEXT = 50; // 32(8～64)
+	public static final int DEFAULT_EP_FONTBODY = 50; // 24(8～64)
+	public static final int DEFAULT_EP_FONTINFO = 10; // 18(8～64)
+	public static final int DEFAULT_EP_MARGINW = 0; // 32(0～100,x2)
+	public static final int DEFAULT_EP_MARGINH = 0; // 32(0～100,x2)
+
+	public static final int MAX_EP_FONTTEXT = 50; // 64ドット
+	public static final int MAX_EP_FONTBODY = 100; // 64ドット
+	public static final int MAX_EP_FONTINFO = 56; // 64ドット
+	public static final int MAX_EP_MARGINW = 50; // 100ドット
+	public static final int MAX_EP_MARGINH = 50; // 100ドット
+
 	public static final int COLOR_TX_TVTRGB = 0xFF000000;
 	public static final int COLOR_TX_TVBRGB = 0xFFFFFFC8;
 	public static final int COLOR_TX_TVGRGB = 0xFFFFFFFF;
 	public static final int COLOR_TX_HITRGB = 0xFFEBC5E2;
+
+	public static final int COLOR_EP_TVTRGB = 0xFF000000;
+	public static final int COLOR_EP_TVBRGB = 0xFFE0E0E0;
 
 	public static final int VOLKEY_NONE = 0;
 	public static final int VOLKEY_DOWNTONEXT = 1;
@@ -783,6 +2125,11 @@ public class DEF {
 	public static final int DISPMODE_TX_HALF = 1;
 	public static final int DISPMODE_TX_SERIAL = 2;
 
+	public static final int DISPMODE_EPUB_NORMAL = 0;
+	public static final int DISPMODE_EPUB_DUAL_HORIZON = 1;
+	public static final int DISPMODE_EPUB_DUAL_VARTICAL = 2;
+	public static final int DISPMODE_EPUB_DUAL_BOTH = 3;
+
 	public static final int LASTOPEN_NONE = 0;
 	public static final int LASTOPEN_TEXT = 1;
 	public static final int LASTOPEN_IMAGE = 2;
@@ -797,6 +2144,1286 @@ public class DEF {
 	public static final int ALIGN_CENTER = 1;
 	public static final int ALIGN_BOTTOM = 2;
 
+	public static final int READTEXTNORMAL = 0;
+	public static final int READTEXTNONE = 1;
+	public static final int READTEXTAFTERDATESIZE = 2;
+
+	public static final int RADIUS = 3;
+	public static final float SIGMA_SPARTIAL = 3.0f;
+	public static final float SIGMA_RANGE = 30.0f;
+
+	public static final int GUIDED_R = 4;
+	public static final float GUIDED_EQS = 0.01f;
+
+	public static final int AD_ITERATIONS = 3;
+	public static final float AD_K = 15.0f;
+	public static final float AD_LAMBDA = 0.15f;
+
+	public static final int NLM_SEARCH_WINDOW = 7;
+	public static final int NLM_PATCH_SIZE = 3;
+	public static final float NLM_H = 15.0f;
+
+	public static final int WAVELET_THRESHOLD = 15;
+
+	public static final float SCURVE_GAIN = 10.0f;
+	public static final float SCURVE_CUTOFF = 0.5f;
+
+	public static final int ADAPTIVE_WINDOW_SIZE = 15;
+	public static final int ADAPTIVE_C = 10;
+
+	public static final String KEY_TAP_I_PATTERN_NUMBER = "TapPatINum";
+	public static final String KEY_TAP_T_PATTERN_NUMBER = "TapPatTNum";
+	public static final String KEY_TAP_E_PATTERN_NUMBER = "TapPatENum";
+
+	public static final String KEY_TAP_PATTERN_01_01 = "TapPat0101";
+	public static final String KEY_TAP_PATTERN_01_02 = "TapPat0102";
+	public static final String KEY_TAP_PATTERN_01_03 = "TapPat0103";
+	public static final String KEY_TAP_PATTERN_01_04 = "TapPat0104";
+
+	public static final String KEY_TAP_PATTERN_02_01 = "TapPat0201";
+	public static final String KEY_TAP_PATTERN_02_02 = "TapPat0202";
+	public static final String KEY_TAP_PATTERN_02_03 = "TapPat0203";
+	public static final String KEY_TAP_PATTERN_02_04 = "TapPat0204";
+	public static final String KEY_TAP_PATTERN_02_05 = "TapPat0205";
+	public static final String KEY_TAP_PATTERN_02_06 = "TapPat0206";
+
+	public static final String KEY_TAP_PATTERN_03_01 = "TapPat0301";
+	public static final String KEY_TAP_PATTERN_03_02 = "TapPat0302";
+	public static final String KEY_TAP_PATTERN_03_03 = "TapPat0303";
+	public static final String KEY_TAP_PATTERN_03_04 = "TapPat0304";
+	public static final String KEY_TAP_PATTERN_03_05 = "TapPat0305";
+	public static final String KEY_TAP_PATTERN_03_06 = "TapPat0306";
+
+	public static final String KEY_TAP_PATTERN_04_01 = "TapPat0401";
+	public static final String KEY_TAP_PATTERN_04_02 = "TapPat0402";
+	public static final String KEY_TAP_PATTERN_04_03 = "TapPat0403";
+	public static final String KEY_TAP_PATTERN_04_04 = "TapPat0404";
+	public static final String KEY_TAP_PATTERN_04_05 = "TapPat0405";
+	public static final String KEY_TAP_PATTERN_04_06 = "TapPat0406";
+	public static final String KEY_TAP_PATTERN_04_07 = "TapPat0407";
+	public static final String KEY_TAP_PATTERN_04_08 = "TapPat0408";
+	public static final String KEY_TAP_PATTERN_04_09 = "TapPat0409";
+
+	public static final String KEY_TAP_PATTERN_05_01 = "TapPat0501";
+	public static final String KEY_TAP_PATTERN_05_02 = "TapPat0502";
+	public static final String KEY_TAP_PATTERN_05_03 = "TapPat0503";
+	public static final String KEY_TAP_PATTERN_05_04 = "TapPat0504";
+	public static final String KEY_TAP_PATTERN_05_05 = "TapPat0505";
+	public static final String KEY_TAP_PATTERN_05_06 = "TapPat0506";
+	public static final String KEY_TAP_PATTERN_05_07 = "TapPat0507";
+	public static final String KEY_TAP_PATTERN_05_08 = "TapPat0508";
+	public static final String KEY_TAP_PATTERN_05_09 = "TapPat0509";
+	public static final String KEY_TAP_PATTERN_05_10 = "TapPat0510";
+	public static final String KEY_TAP_PATTERN_05_11 = "TapPat0511";
+
+	public static final String KEY_TAP_PATTERN_06_01 = "TapPat0601";
+	public static final String KEY_TAP_PATTERN_06_02 = "TapPat0602";
+	public static final String KEY_TAP_PATTERN_06_03 = "TapPat0603";
+	public static final String KEY_TAP_PATTERN_06_04 = "TapPat0604";
+	public static final String KEY_TAP_PATTERN_06_05 = "TapPat0605";
+
+	public static final String KEY_TAP_PATTERN_07_01 = "TapPat0701";
+	public static final String KEY_TAP_PATTERN_07_02 = "TapPat0702";
+	public static final String KEY_TAP_PATTERN_07_03 = "TapPat0703";
+	public static final String KEY_TAP_PATTERN_07_04 = "TapPat0704";
+	public static final String KEY_TAP_PATTERN_07_05 = "TapPat0705";
+	public static final String KEY_TAP_PATTERN_07_06 = "TapPat0706";
+	public static final String KEY_TAP_PATTERN_07_07 = "TapPat0707";
+
+	public static final String KEY_TAP_PATTERN_08_01 = "TapPat0801";
+	public static final String KEY_TAP_PATTERN_08_02 = "TapPat0802";
+	public static final String KEY_TAP_PATTERN_08_03 = "TapPat0803";
+	public static final String KEY_TAP_PATTERN_08_04 = "TapPat0804";
+	public static final String KEY_TAP_PATTERN_08_05 = "TapPat0805";
+
+	public static final String KEY_TAP_PATTERN_09_01 = "TapPat0901";
+	public static final String KEY_TAP_PATTERN_09_02 = "TapPat0902";
+	public static final String KEY_TAP_PATTERN_09_03 = "TapPat0903";
+	public static final String KEY_TAP_PATTERN_09_04 = "TapPat0904";
+	public static final String KEY_TAP_PATTERN_09_05 = "TapPat0905";
+	public static final String KEY_TAP_PATTERN_09_06 = "TapPat0906";
+	public static final String KEY_TAP_PATTERN_09_07 = "TapPat0907";
+
+	public static final String KEY_TAP_PATTERN_T_01_01 = "TapPatt0101";
+	public static final String KEY_TAP_PATTERN_T_01_02 = "TapPatt0102";
+	public static final String KEY_TAP_PATTERN_T_01_03 = "TapPatt0103";
+	public static final String KEY_TAP_PATTERN_T_01_04 = "TapPatt0104";
+
+	public static final String KEY_TAP_PATTERN_T_02_01 = "TapPatt0201";
+	public static final String KEY_TAP_PATTERN_T_02_02 = "TapPatt0202";
+	public static final String KEY_TAP_PATTERN_T_02_03 = "TapPatt0203";
+	public static final String KEY_TAP_PATTERN_T_02_04 = "TapPatt0204";
+	public static final String KEY_TAP_PATTERN_T_02_05 = "TapPatt0205";
+	public static final String KEY_TAP_PATTERN_T_02_06 = "TapPatt0206";
+
+	public static final String KEY_TAP_PATTERN_T_03_01 = "TapPatt0301";
+	public static final String KEY_TAP_PATTERN_T_03_02 = "TapPatt0302";
+	public static final String KEY_TAP_PATTERN_T_03_03 = "TapPatt0303";
+	public static final String KEY_TAP_PATTERN_T_03_04 = "TapPatt0304";
+	public static final String KEY_TAP_PATTERN_T_03_05 = "TapPatt0305";
+	public static final String KEY_TAP_PATTERN_T_03_06 = "TapPatt0306";
+
+	public static final String KEY_TAP_PATTERN_T_04_01 = "TapPatt0401";
+	public static final String KEY_TAP_PATTERN_T_04_02 = "TapPatt0402";
+	public static final String KEY_TAP_PATTERN_T_04_03 = "TapPatt0403";
+	public static final String KEY_TAP_PATTERN_T_04_04 = "TapPatt0404";
+	public static final String KEY_TAP_PATTERN_T_04_05 = "TapPatt0405";
+	public static final String KEY_TAP_PATTERN_T_04_06 = "TapPatt0406";
+	public static final String KEY_TAP_PATTERN_T_04_07 = "TapPatt0407";
+	public static final String KEY_TAP_PATTERN_T_04_08 = "TapPatt0408";
+	public static final String KEY_TAP_PATTERN_T_04_09 = "TapPatt0409";
+
+	public static final String KEY_TAP_PATTERN_T_05_01 = "TapPatt0501";
+	public static final String KEY_TAP_PATTERN_T_05_02 = "TapPatt0502";
+	public static final String KEY_TAP_PATTERN_T_05_03 = "TapPatt0503";
+	public static final String KEY_TAP_PATTERN_T_05_04 = "TapPatt0504";
+	public static final String KEY_TAP_PATTERN_T_05_05 = "TapPatt0505";
+	public static final String KEY_TAP_PATTERN_T_05_06 = "TapPatt0506";
+	public static final String KEY_TAP_PATTERN_T_05_07 = "TapPatt0507";
+	public static final String KEY_TAP_PATTERN_T_05_08 = "TapPatt0508";
+	public static final String KEY_TAP_PATTERN_T_05_09 = "TapPatt0509";
+	public static final String KEY_TAP_PATTERN_T_05_10 = "TapPatt0510";
+	public static final String KEY_TAP_PATTERN_T_05_11 = "TapPatt0511";
+
+	public static final String KEY_TAP_PATTERN_T_06_01 = "TapPatt0601";
+	public static final String KEY_TAP_PATTERN_T_06_02 = "TapPatt0602";
+	public static final String KEY_TAP_PATTERN_T_06_03 = "TapPatt0603";
+	public static final String KEY_TAP_PATTERN_T_06_04 = "TapPatt0604";
+	public static final String KEY_TAP_PATTERN_T_06_05 = "TapPatt0605";
+
+	public static final String KEY_TAP_PATTERN_T_07_01 = "TapPatt0701";
+	public static final String KEY_TAP_PATTERN_T_07_02 = "TapPatt0702";
+	public static final String KEY_TAP_PATTERN_T_07_03 = "TapPatt0703";
+	public static final String KEY_TAP_PATTERN_T_07_04 = "TapPatt0704";
+	public static final String KEY_TAP_PATTERN_T_07_05 = "TapPatt0705";
+	public static final String KEY_TAP_PATTERN_T_07_06 = "TapPatt0706";
+	public static final String KEY_TAP_PATTERN_T_07_07 = "TapPatt0707";
+
+	public static final String KEY_TAP_PATTERN_T_08_01 = "TapPatt0801";
+	public static final String KEY_TAP_PATTERN_T_08_02 = "TapPatt0802";
+	public static final String KEY_TAP_PATTERN_T_08_03 = "TapPatt0803";
+	public static final String KEY_TAP_PATTERN_T_08_04 = "TapPatt0804";
+	public static final String KEY_TAP_PATTERN_T_08_05 = "TapPatt0805";
+
+	public static final String KEY_TAP_PATTERN_T_09_01 = "TapPatt0901";
+	public static final String KEY_TAP_PATTERN_T_09_02 = "TapPatt0902";
+	public static final String KEY_TAP_PATTERN_T_09_03 = "TapPatt0903";
+	public static final String KEY_TAP_PATTERN_T_09_04 = "TapPatt0904";
+	public static final String KEY_TAP_PATTERN_T_09_05 = "TapPatt0905";
+	public static final String KEY_TAP_PATTERN_T_09_06 = "TapPatt0906";
+	public static final String KEY_TAP_PATTERN_T_09_07 = "TapPatt0907";
+
+	public static final String KEY_TAP_PATTERN_E_01_01 = "TapPate0101";
+	public static final String KEY_TAP_PATTERN_E_01_02 = "TapPate0102";
+	public static final String KEY_TAP_PATTERN_E_01_03 = "TapPate0103";
+	public static final String KEY_TAP_PATTERN_E_01_04 = "TapPate0104";
+
+	public static final String KEY_TAP_PATTERN_E_02_01 = "TapPate0201";
+	public static final String KEY_TAP_PATTERN_E_02_02 = "TapPate0202";
+	public static final String KEY_TAP_PATTERN_E_02_03 = "TapPate0203";
+	public static final String KEY_TAP_PATTERN_E_02_04 = "TapPate0204";
+	public static final String KEY_TAP_PATTERN_E_02_05 = "TapPate0205";
+	public static final String KEY_TAP_PATTERN_E_02_06 = "TapPate0206";
+
+	public static final String KEY_TAP_PATTERN_E_03_01 = "TapPate0301";
+	public static final String KEY_TAP_PATTERN_E_03_02 = "TapPate0302";
+	public static final String KEY_TAP_PATTERN_E_03_03 = "TapPate0303";
+	public static final String KEY_TAP_PATTERN_E_03_04 = "TapPate0304";
+	public static final String KEY_TAP_PATTERN_E_03_05 = "TapPate0305";
+	public static final String KEY_TAP_PATTERN_E_03_06 = "TapPate0306";
+
+	public static final String KEY_TAP_PATTERN_E_04_01 = "TapPate0401";
+	public static final String KEY_TAP_PATTERN_E_04_02 = "TapPate0402";
+	public static final String KEY_TAP_PATTERN_E_04_03 = "TapPate0403";
+	public static final String KEY_TAP_PATTERN_E_04_04 = "TapPate0404";
+	public static final String KEY_TAP_PATTERN_E_04_05 = "TapPate0405";
+	public static final String KEY_TAP_PATTERN_E_04_06 = "TapPate0406";
+	public static final String KEY_TAP_PATTERN_E_04_07 = "TapPate0407";
+	public static final String KEY_TAP_PATTERN_E_04_08 = "TapPate0408";
+	public static final String KEY_TAP_PATTERN_E_04_09 = "TapPate0409";
+
+	public static final String KEY_TAP_PATTERN_E_05_01 = "TapPate0501";
+	public static final String KEY_TAP_PATTERN_E_05_02 = "TapPate0502";
+	public static final String KEY_TAP_PATTERN_E_05_03 = "TapPate0503";
+	public static final String KEY_TAP_PATTERN_E_05_04 = "TapPate0504";
+	public static final String KEY_TAP_PATTERN_E_05_05 = "TapPate0505";
+	public static final String KEY_TAP_PATTERN_E_05_06 = "TapPate0506";
+	public static final String KEY_TAP_PATTERN_E_05_07 = "TapPate0507";
+	public static final String KEY_TAP_PATTERN_E_05_08 = "TapPate0508";
+	public static final String KEY_TAP_PATTERN_E_05_09 = "TapPate0509";
+	public static final String KEY_TAP_PATTERN_E_05_10 = "TapPate0510";
+	public static final String KEY_TAP_PATTERN_E_05_11 = "TapPate0511";
+
+	public static final String KEY_TAP_PATTERN_E_06_01 = "TapPate0601";
+	public static final String KEY_TAP_PATTERN_E_06_02 = "TapPate0602";
+	public static final String KEY_TAP_PATTERN_E_06_03 = "TapPate0603";
+	public static final String KEY_TAP_PATTERN_E_06_04 = "TapPate0604";
+	public static final String KEY_TAP_PATTERN_E_06_05 = "TapPate0605";
+
+	public static final String KEY_TAP_PATTERN_E_07_01 = "TapPate0701";
+	public static final String KEY_TAP_PATTERN_E_07_02 = "TapPate0702";
+	public static final String KEY_TAP_PATTERN_E_07_03 = "TapPate0703";
+	public static final String KEY_TAP_PATTERN_E_07_04 = "TapPate0704";
+	public static final String KEY_TAP_PATTERN_E_07_05 = "TapPate0705";
+	public static final String KEY_TAP_PATTERN_E_07_06 = "TapPate0706";
+	public static final String KEY_TAP_PATTERN_E_07_07 = "TapPate0707";
+
+	public static final String KEY_TAP_PATTERN_E_08_01 = "TapPate0801";
+	public static final String KEY_TAP_PATTERN_E_08_02 = "TapPate0802";
+	public static final String KEY_TAP_PATTERN_E_08_03 = "TapPate0803";
+	public static final String KEY_TAP_PATTERN_E_08_04 = "TapPate0804";
+	public static final String KEY_TAP_PATTERN_E_08_05 = "TapPate0805";
+
+	public static final String KEY_TAP_PATTERN_E_09_01 = "TapPate0901";
+	public static final String KEY_TAP_PATTERN_E_09_02 = "TapPate0902";
+	public static final String KEY_TAP_PATTERN_E_09_03 = "TapPate0903";
+	public static final String KEY_TAP_PATTERN_E_09_04 = "TapPate0904";
+	public static final String KEY_TAP_PATTERN_E_09_05 = "TapPate0905";
+	public static final String KEY_TAP_PATTERN_E_09_06 = "TapPate0906";
+	public static final String KEY_TAP_PATTERN_E_09_07 = "TapPate0907";
+
+	public static final int TAP_NONE = 0;
+	public static final int TAP_NOSELECT = 1;
+	public static final int TAP_BACK = 2;					// 戻る
+	public static final int TAP_TOOLBARLEFTMOST = 3;		// 一番左のページ
+	public static final int TAP_TOOLBARLEFT100 = 4;			// 左へ100ページ
+	public static final int TAP_TOOLBARLEFT10 = 5;			// 左へ10ページ
+	public static final int TAP_TOOLBARLEFT1 = 6;			// 左へ1ページ
+	public static final int TAP_TOOLBARRIGHT1 = 7;			// 右へ1ページ
+	public static final int TAP_TOOLBARRIGHT10 = 8;			// 右へ10ページ
+	public static final int TAP_TOOLBARRIGHT100 = 9;		// 右へ100ページ
+	public static final int TAP_TOOLBARRIGHTMOST = 10;		// 一番右のページ
+	public static final int TAP_TOOLBARNEXTSCROLL = 11;		// 次のページへスクロール
+	public static final int TAP_TOOLBARPREVSCROLL = 12;		// 前のページへスクロール
+	public static final int TAP_PINCHSCALEUP = 13;			// ズームアップ
+	public static final int TAP_PINCHSCALEDOWN = 14;			// ズームダウン
+	public static final int TAP_TOOLBARBOOKLEFT = 15;		// 前のファイル(最終ページ)/次のファイル(先頭ページ)
+	public static final int TAP_TOOLBARBOOKRIGHT = 16;		// 次のファイル(先頭ページ)/前のファイル(最終ページ)
+	public static final int TAP_TOOLBARBOOKMARKLEFT = 17;	// 前(次)のファイル(しおり位置)
+	public static final int TAP_TOOLBARBOOKMARKRIGHT = 18;	// 次(前)のファイル(しおり位置)
+	public static final int TAP_TOOLBARTHUMBSLIDER = 19;	// サムネイル/スライダー切り替え
+	public static final int TAP_TOOLBARDIRTREE = 20;		// サブディレクトリ選択
+	public static final int TAP_TOOLBARTOC = 21;			// 見出し選択
+	public static final int TAP_TOOLBARSEARCH = 22;			// 検索文字列設定
+	public static final int TAP_TOOLBARSHARE = 23;			// 共有
+	public static final int TAP_TOOLBARROTATE = 24;			// 画面方向切り替え
+	public static final int TAP_TOOLBARROTATEIMAGE = 25;	// 画像の回転
+	public static final int TAP_TOOLBARSELECTTHUM = 26;		// サムネイルに設定
+	public static final int TAP_TOOLBARTRIMTHUMB = 27;		// 範囲選択してサムネイルに設定
+	public static final int TAP_TOOLBARMENU = 28;			// メニューを開く
+	public static final int TAP_TOOLBARCONFIG = 29;			// 設定画面を開く
+	public static final int TAP_PULLDOWNMENU = 30;	// プルダウンメニューを開く
+
+	public static final int TAP_SCRLWAY00 = 31;	// 横方向→縦方向
+	public static final int TAP_SCRLWAY01 = 32;	// 縦方向→横方向
+	public static final int TAP_TOOLBARDISPLAYPOSITION00 = 33;	// 中心へ移動
+	public static final int TAP_TOOLBARDISPLAYPOSITION01 = 34;	// 上へ移動
+	public static final int TAP_TOOLBARDISPLAYPOSITION02 = 35;	// 下へ移動
+	public static final int TAP_TOOLBARDISPLAYPOSITION03 = 36;	// 左へ移動
+	public static final int TAP_TOOLBARDISPLAYPOSITION04 = 37;	// 右へ移動
+	public static final int TAP_TOOLBARDISPLAYPOSITION05 = 38;	// 左上へ移動
+	public static final int TAP_TOOLBARDISPLAYPOSITION06 = 39;	// 右上へ移動
+	public static final int TAP_TOOLBARDISPLAYPOSITION07 = 40;	// 左下へ移動
+	public static final int TAP_TOOLBARDISPLAYPOSITION08 = 41;	// 右下へ移動
+	public static final int TAP_SELROTA00 = 42;	// 回転無しで表示
+	public static final int TAP_SELROTA01 = 43;	// 90°回転して表示
+	public static final int TAP_SELROTA02 = 44;	// 180°回転して表示
+	public static final int TAP_SELROTA03 = 45;	// 270°回転して表示
+	public static final int TAP_SELSIZE00 = 46;	// 元のサイズで表示
+	public static final int TAP_SELSIZE01 = 47;	// 幅に合わせて表示
+	public static final int TAP_SELSIZE02 = 48;	// 高さに合わせて表示
+	public static final int TAP_SELSIZE03 = 49;	// 全体を表示
+	public static final int TAP_SELSIZE04 = 50;	// 画面全体で表示
+	public static final int TAP_SELSIZE05 = 51;	// 画面全体で表示(見開き対応)
+	public static final int TAP_SELSIZE06 = 52;	// 幅に合わせて表示(見開き対応)
+	public static final int TAP_SELSIZE07 = 53;	// 全体を表示(見開き対応)
+	public static final int TAP_SELVIEW00 = 54;	// そのまま表示
+	public static final int TAP_SELVIEW01 = 55;	// 見開き表示
+	public static final int TAP_SELVIEW02 = 56;	// 単ページ表示
+	public static final int TAP_SELVIEW03 = 57;	// 連続表示
+	public static final int TAP_SELVIEW04 = 58;	// 単ページ／見開き
+	public static final int TAP_PICSIZE00 = 59;	// 元画像サイズ
+	public static final int TAP_PICSIZE01 = 60;	// 元画像サイズの2倍
+	public static final int TAP_PICSIZE02 = 61;	// 元画像サイズの3倍
+	public static final int TAP_PICSIZE03 = 62;	// 元画像サイズの4倍
+	public static final int TAP_PICSIZE04 = 63;	// 画面サイズに拡大
+	public static final int TAP_PICSIZE05 = 64;	// 画面サイズに拡大(余白無視)
+	public static final int TAP_PICSIZE06 = 65;	// 画面サイズに拡大(見開き対応)
+	public static final int TAP_PICSIZE07 = 66;	// 画面サイズに拡大(見開き対応:余白無視)
+	public static final int TAP_ASCMODE00 = 67;	// 縦表示
+	public static final int TAP_ASCMODE01 = 68;	// 横表示(回転)
+	public static final int TAP_ASCMODE02 = 69;	// 縦/横併用
+	public static final int TAP_MGNCUTMENU = 70;	// 余白削除
+	public static final int TAP_MGNCUTCOLORMENU = 71;	// 余白削除の色
+	public static final int TAP_IMGCONFMENU = 72;	// 画像表示設定
+	public static final int TAP_TXTCONFMENU = 73;	// テキスト表示設定
+	public static final int TAP_TGUIDE02 = 74;		// 見開き設定
+	public static final int TAP_TGUIDE03 = 75;		// 画像サイズ
+	public static final int TAP_NOISEMENU = 76;		// 音操作
+	public static final int TAP_PLAYMENU = 77;		// オートプレイ開始
+	public static final int TAP_ADDBOOKMARKMENU = 78;// ブックマーク追加
+	public static final int TAP_SELBOOKMARKMENU = 79;// ブックマーク選択
+	public static final int TAP_SHARPENMENU = 80;	// シャープ化
+	public static final int TAP_MOIREMENU = 81;		// モアレ軽減
+	public static final int TAP_BRIGHTMENU = 82;	// 明るさ補正
+	public static final int TAP_GAMMAMENU = 83;		// ガンマ補正
+	public static final int TAP_CONTRASTMENU = 84;	// コントラスト
+	public static final int TAP_HUEMENU = 85;		// 色相
+	public static final int TAP_SATURATIONMENU = 86;	// 彩度
+	public static final int TAP_BKLIGHTMENU = 87;	// バックライト
+	public static final int TAP_INVERTMENU = 88;	// 白黒反転
+	public static final int TAP_GRAYMENU = 89;		// グレースケール
+	public static final int TAP_COLORINGMENU = 90;	// 自動着色
+	public static final int TAP_ALGORIMENU = 91;	// 画像補間方式
+	public static final int TAP_REVERSEMENU = 92;	// ページ逆順
+	public static final int TAP_CHGOPEMENU = 93;	// 操作入れ替え
+	public static final int TAP_PAGEWAYMENU = 94;	// 表紙方向
+	public static final int TAP_SCRLWAY2MENU = 95;	// スクロール方向入れ替え
+	public static final int TAP_SETTOPMENU = 96;	// 上部メニュー設定
+	public static final int TAP_CMARGIN = 97;		// 中央余白表示
+	public static final int TAP_CSHADOW = 98;		// 中央影表示
+	public static final int TAP_DISPLAYPOSITIONMENU = 99;		// 画面の表示位置
+	public static final int TAP_SETPROFILE = 100;		// プロファイルの登録
+	public static final int TAP_DELPROFILE = 101;		// プロファイルの削除
+	public static final int TAP_PROFILE1 = 102;		// プロファイル1
+	public static final int TAP_PROFILE2 = 103;		// プロファイル2
+	public static final int TAP_PROFILE3 = 104;		// プロファイル3
+	public static final int TAP_PROFILE4 = 105;		// プロファイル4
+	public static final int TAP_PROFILE5 = 106;		// プロファイル5
+	public static final int TAP_EXIT_VIEWER = 107;	// ビューアの終了
+	public static final int TAP_PROFILE6 = 108;		// プロファイル6
+	public static final int TAP_PROFILE7 = 109;		// プロファイル7
+	public static final int TAP_PROFILE8 = 110;		// プロファイル8
+	public static final int TAP_PROFILE9 = 111;		// プロファイル9
+	public static final int TAP_PROFILE10 = 112;		// プロファイル10
+	public static final int TAP_SWSCREENORIENT = 113;	// 表示方向の切り替え
+	public static final int TAP_ANIMEPAUSE = 114;	//アニメーションの一時停止
+	public static final int TAP_SELECTCONTENTSMENU = 115;	// 目次の選択
+	public static final int TAP_KELVINMENU = 116;	// 色温度
+	public static final int TAP_ZOOMRESET = 117;	// ズームリセット
+	public static final int TAP_EXT_FILTER = 118;	// 拡張フィルター
+	public static final int TAP_RELOAD = 119;		// 画像の再読込み
+	public static final int TAP_SHIFT_LEFT = 120;	// 1ページ次にずらす
+	public static final int TAP_SHIFT_RIGHT = 121;	// 1ページ前にずらす
+	public static final int TAP_DOWNLOADIMAGE = 122;	// 画像をダウンロード
+
+	// イメージビューア用のタップ操作の初期値
+	public static final int TAP_PATTERN_I01_DEFAULT_01 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_I01_DEFAULT_02 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_I01_DEFAULT_03 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_I01_DEFAULT_04 = TAP_TOOLBARPREVSCROLL;
+
+	public static final int TAP_PATTERN_I02_DEFAULT_01 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_I02_DEFAULT_02 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_I02_DEFAULT_03 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_I02_DEFAULT_04 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_I02_DEFAULT_05 = TAP_TOOLBARLEFTMOST;
+	public static final int TAP_PATTERN_I02_DEFAULT_06 = TAP_TOOLBARRIGHTMOST;
+
+	public static final int TAP_PATTERN_I03_DEFAULT_01 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_I03_DEFAULT_02 = TAP_PULLDOWNMENU;
+	public static final int TAP_PATTERN_I03_DEFAULT_03 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_I03_DEFAULT_04 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_I03_DEFAULT_05 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_I03_DEFAULT_06 = TAP_TOOLBARPREVSCROLL;
+
+	public static final int TAP_PATTERN_I04_DEFAULT_01 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_I04_DEFAULT_02 = TAP_PULLDOWNMENU;
+	public static final int TAP_PATTERN_I04_DEFAULT_03 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_I04_DEFAULT_04 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_I04_DEFAULT_05 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_I04_DEFAULT_06 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_I04_DEFAULT_07 = TAP_TOOLBARLEFTMOST;
+	public static final int TAP_PATTERN_I04_DEFAULT_08 = TAP_TOOLBARMENU;
+	public static final int TAP_PATTERN_I04_DEFAULT_09 = TAP_TOOLBARRIGHTMOST;
+
+	public static final int TAP_PATTERN_I05_DEFAULT_01 = TAP_TOOLBARLEFT10;
+	public static final int TAP_PATTERN_I05_DEFAULT_02 = TAP_PULLDOWNMENU;
+	public static final int TAP_PATTERN_I05_DEFAULT_03 = TAP_TOOLBARRIGHT10;
+	public static final int TAP_PATTERN_I05_DEFAULT_04 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_I05_DEFAULT_05 = TAP_PINCHSCALEUP;
+	public static final int TAP_PATTERN_I05_DEFAULT_06 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_I05_DEFAULT_07 = TAP_PINCHSCALEDOWN;
+	public static final int TAP_PATTERN_I05_DEFAULT_08 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_I05_DEFAULT_09 = TAP_TOOLBARLEFTMOST;
+	public static final int TAP_PATTERN_I05_DEFAULT_10 = TAP_TOOLBARMENU;
+	public static final int TAP_PATTERN_I05_DEFAULT_11 = TAP_TOOLBARRIGHTMOST;
+
+	public static final int TAP_PATTERN_I06_DEFAULT_01 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_I06_DEFAULT_02 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_I06_DEFAULT_03 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_I06_DEFAULT_04 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_I06_DEFAULT_05 = TAP_TOOLBARLEFT1;
+
+	public static final int TAP_PATTERN_I07_DEFAULT_01 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_I07_DEFAULT_02 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_I07_DEFAULT_03 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_I07_DEFAULT_04 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_I07_DEFAULT_05 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_I07_DEFAULT_06 = TAP_TOOLBARLEFTMOST;
+	public static final int TAP_PATTERN_I07_DEFAULT_07 = TAP_TOOLBARRIGHTMOST;
+
+	public static final int TAP_PATTERN_I08_DEFAULT_01 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_I08_DEFAULT_02 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_I08_DEFAULT_03 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_I08_DEFAULT_04 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_I08_DEFAULT_05 = TAP_TOOLBARLEFT1;
+
+	public static final int TAP_PATTERN_I09_DEFAULT_01 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_I09_DEFAULT_02 = TAP_PULLDOWNMENU;
+	public static final int TAP_PATTERN_I09_DEFAULT_03 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_I09_DEFAULT_04 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_I09_DEFAULT_05 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_I09_DEFAULT_06 = TAP_TOOLBARMENU;
+	public static final int TAP_PATTERN_I09_DEFAULT_07 = TAP_TOOLBARPREVSCROLL;
+
+	// テキストビューア用のタップ操作の初期値
+	public static final int TAP_PATTERN_T01_DEFAULT_01 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_T01_DEFAULT_02 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_T01_DEFAULT_03 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_T01_DEFAULT_04 = TAP_TOOLBARPREVSCROLL;
+
+	public static final int TAP_PATTERN_T02_DEFAULT_01 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_T02_DEFAULT_02 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_T02_DEFAULT_03 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_T02_DEFAULT_04 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_T02_DEFAULT_05 = TAP_TOOLBARLEFTMOST;
+	public static final int TAP_PATTERN_T02_DEFAULT_06 = TAP_TOOLBARRIGHTMOST;
+
+	public static final int TAP_PATTERN_T03_DEFAULT_01 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_T03_DEFAULT_02 = TAP_PULLDOWNMENU;
+	public static final int TAP_PATTERN_T03_DEFAULT_03 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_T03_DEFAULT_04 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_T03_DEFAULT_05 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_T03_DEFAULT_06 = TAP_TOOLBARPREVSCROLL;
+
+	public static final int TAP_PATTERN_T04_DEFAULT_01 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_T04_DEFAULT_02 = TAP_PULLDOWNMENU;
+	public static final int TAP_PATTERN_T04_DEFAULT_03 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_T04_DEFAULT_04 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_T04_DEFAULT_05 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_T04_DEFAULT_06 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_T04_DEFAULT_07 = TAP_TOOLBARLEFTMOST;
+	public static final int TAP_PATTERN_T04_DEFAULT_08 = TAP_TOOLBARMENU;
+	public static final int TAP_PATTERN_T04_DEFAULT_09 = TAP_TOOLBARRIGHTMOST;
+
+	public static final int TAP_PATTERN_T05_DEFAULT_01 = TAP_TOOLBARLEFT10;
+	public static final int TAP_PATTERN_T05_DEFAULT_02 = TAP_PULLDOWNMENU;
+	public static final int TAP_PATTERN_T05_DEFAULT_03 = TAP_TOOLBARRIGHT10;
+	public static final int TAP_PATTERN_T05_DEFAULT_04 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_T05_DEFAULT_05 = TAP_PINCHSCALEUP;
+	public static final int TAP_PATTERN_T05_DEFAULT_06 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_T05_DEFAULT_07 = TAP_PINCHSCALEDOWN;
+	public static final int TAP_PATTERN_T05_DEFAULT_08 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_T05_DEFAULT_09 = TAP_TOOLBARLEFTMOST;
+	public static final int TAP_PATTERN_T05_DEFAULT_10 = TAP_TOOLBARMENU;
+	public static final int TAP_PATTERN_T05_DEFAULT_11 = TAP_TOOLBARRIGHTMOST;
+
+	public static final int TAP_PATTERN_T06_DEFAULT_01 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_T06_DEFAULT_02 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_T06_DEFAULT_03 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_T06_DEFAULT_04 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_T06_DEFAULT_05 = TAP_TOOLBARLEFT1;
+
+	public static final int TAP_PATTERN_T07_DEFAULT_01 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_T07_DEFAULT_02 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_T07_DEFAULT_03 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_T07_DEFAULT_04 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_T07_DEFAULT_05 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_T07_DEFAULT_06 = TAP_TOOLBARLEFTMOST;
+	public static final int TAP_PATTERN_T07_DEFAULT_07 = TAP_TOOLBARRIGHTMOST;
+
+	public static final int TAP_PATTERN_T08_DEFAULT_01 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_T08_DEFAULT_02 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_T08_DEFAULT_03 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_T08_DEFAULT_04 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_T08_DEFAULT_05 = TAP_TOOLBARLEFT1;
+
+	public static final int TAP_PATTERN_T09_DEFAULT_01 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_T09_DEFAULT_02 = TAP_PULLDOWNMENU;
+	public static final int TAP_PATTERN_T09_DEFAULT_03 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_T09_DEFAULT_04 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_T09_DEFAULT_05 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_T09_DEFAULT_06 = TAP_TOOLBARMENU;
+	public static final int TAP_PATTERN_T09_DEFAULT_07 = TAP_TOOLBARPREVSCROLL;
+
+	// EPUBビューア用のタップ操作の初期値
+	public static final int TAP_PATTERN_E01_DEFAULT_01 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_E01_DEFAULT_02 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_E01_DEFAULT_03 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_E01_DEFAULT_04 = TAP_TOOLBARPREVSCROLL;
+
+	public static final int TAP_PATTERN_E02_DEFAULT_01 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_E02_DEFAULT_02 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_E02_DEFAULT_03 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_E02_DEFAULT_04 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_E02_DEFAULT_05 = TAP_TOOLBARLEFTMOST;
+	public static final int TAP_PATTERN_E02_DEFAULT_06 = TAP_TOOLBARRIGHTMOST;
+
+	public static final int TAP_PATTERN_E03_DEFAULT_01 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_E03_DEFAULT_02 = TAP_PULLDOWNMENU;
+	public static final int TAP_PATTERN_E03_DEFAULT_03 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_E03_DEFAULT_04 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_E03_DEFAULT_05 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_E03_DEFAULT_06 = TAP_TOOLBARPREVSCROLL;
+
+	public static final int TAP_PATTERN_E04_DEFAULT_01 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_E04_DEFAULT_02 = TAP_PULLDOWNMENU;
+	public static final int TAP_PATTERN_E04_DEFAULT_03 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_E04_DEFAULT_04 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_E04_DEFAULT_05 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_E04_DEFAULT_06 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_E04_DEFAULT_07 = TAP_TOOLBARLEFTMOST;
+	public static final int TAP_PATTERN_E04_DEFAULT_08 = TAP_TOOLBARMENU;
+	public static final int TAP_PATTERN_E04_DEFAULT_09 = TAP_TOOLBARRIGHTMOST;
+
+	public static final int TAP_PATTERN_E05_DEFAULT_01 = TAP_TOOLBARLEFT10;
+	public static final int TAP_PATTERN_E05_DEFAULT_02 = TAP_PULLDOWNMENU;
+	public static final int TAP_PATTERN_E05_DEFAULT_03 = TAP_TOOLBARRIGHT10;
+	public static final int TAP_PATTERN_E05_DEFAULT_04 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_E05_DEFAULT_05 = TAP_NOSELECT;
+	public static final int TAP_PATTERN_E05_DEFAULT_06 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_E05_DEFAULT_07 = TAP_NOSELECT;
+	public static final int TAP_PATTERN_E05_DEFAULT_08 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_E05_DEFAULT_09 = TAP_TOOLBARLEFTMOST;
+	public static final int TAP_PATTERN_E05_DEFAULT_10 = TAP_TOOLBARMENU;
+	public static final int TAP_PATTERN_E05_DEFAULT_11 = TAP_TOOLBARRIGHTMOST;
+
+	public static final int TAP_PATTERN_E06_DEFAULT_01 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_E06_DEFAULT_02 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_E06_DEFAULT_03 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_E06_DEFAULT_04 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_E06_DEFAULT_05 = TAP_TOOLBARLEFT1;
+
+	public static final int TAP_PATTERN_E07_DEFAULT_01 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_E07_DEFAULT_02 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_E07_DEFAULT_03 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_E07_DEFAULT_04 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_E07_DEFAULT_05 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_E07_DEFAULT_06 = TAP_TOOLBARLEFTMOST;
+	public static final int TAP_PATTERN_E07_DEFAULT_07 = TAP_TOOLBARRIGHTMOST;
+
+	public static final int TAP_PATTERN_E08_DEFAULT_01 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_E08_DEFAULT_02 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_E08_DEFAULT_03 = TAP_TOOLBARPREVSCROLL;
+	public static final int TAP_PATTERN_E08_DEFAULT_04 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_E08_DEFAULT_05 = TAP_TOOLBARLEFT1;
+
+	public static final int TAP_PATTERN_E09_DEFAULT_01 = TAP_TOOLBARLEFT1;
+	public static final int TAP_PATTERN_E09_DEFAULT_02 = TAP_PULLDOWNMENU;
+	public static final int TAP_PATTERN_E09_DEFAULT_03 = TAP_TOOLBARRIGHT1;
+	public static final int TAP_PATTERN_E09_DEFAULT_04 = TAP_TOOLBARCONFIG;
+	public static final int TAP_PATTERN_E09_DEFAULT_05 = TAP_TOOLBARNEXTSCROLL;
+	public static final int TAP_PATTERN_E09_DEFAULT_06 = TAP_TOOLBARMENU;
+	public static final int TAP_PATTERN_E09_DEFAULT_07 = TAP_TOOLBARPREVSCROLL;
+
+	// スマホ/タブレット
+	public static final int CODE_BACK = 1;		//	バックキー
+	public static final int CODE_VOLUME_UP = 2;	//	ボリュームUPキー
+	public static final int CODE_VOLUME_DOWN = 3;	//	ボリュームDOWNキー
+	public static final int CODE_CAMERA = 4;	//	カメラボタン
+	public static final int CODE_FOCUS = 5;	//	フォーカスボタン
+	// キーボード
+	public static final int CODE_MENU = 6;		//	メニューキー
+	public static final int CODE_DPAD_LEFT = 7;	//	カーソル左キー
+	public static final int CODE_DPAD_RIGHT = 8;	//	カーソル右キー
+	public static final int CODE_DPAD_UP = 9;	//	カーソル上キー
+	public static final int CODE_DPAD_DOWN = 10;	//	カーソル下キー
+	public static final int CODE_DPAD_CENTER = 11;	// 決定キー
+	public static final int CODE_ENTER = 12;	// エンターキー
+	public static final int CODE_DEL = 13;	//	Backspaceキー
+	public static final int CODE_FORWARD_DEL = 14;	//	Deleteキー
+	public static final int CODE_SPACE = 15;	//	スペースキー
+	public static final int CODE_SERACH = 16;	//	検索キー
+	public static final int CODE_PAGEUP = 17;	//	ページアップキー
+	public static final int CODE_PAGEDOWN = 18;	//	ページダウンキー
+	public static final int CODE_ESCAPE = 19;	//	エスケープキー
+	public static final int CODE_MOVEHOME = 20;	//	ホームキー
+	public static final int CODE_MOVEEND = 21;	//	エンドキー
+	public static final int CODE_FORWARD = 22;	//	フォワードボタン
+	// ゲームパッド
+	public static final int CODE_BUTTON_L1 = 23;		//	L1ボタン
+	public static final int CODE_BUTTON_L2 = 24;		//	L2ボタン
+	public static final int CODE_BUTTON_THUMBL = 25;	//	L3ボタン
+	public static final int CODE_BUTTON_R1 = 26;		//	R1ボタン
+	public static final int CODE_BUTTON_R2 = 27;		//	R2ボタン
+	public static final int CODE_BUTTON_THUMBR = 28;	//	R3ボタン
+	public static final int CODE_BUTTON_A = 29;		//	Aボタン
+	public static final int CODE_BUTTON_B = 30;		//	Bボタン
+	public static final int CODE_BUTTON_X = 31;		//	Xボタン
+	public static final int CODE_BUTTON_Y = 32;		//	Yボタン
+	public static final int CODE_BUTTON_SELECT = 33;	//	SELECTボタン
+	public static final int CODE_BUTTON_START = 34;	//	STARTボタン
+	// メディアプレイヤー
+	public static final int CODE_MEDIANEXT = 35;	//	曲送りボタン
+	public static final int CODE_MEDIAPREV = 36;	//	曲戻しボタン
+	public static final int CODE_MEDIAPLAYPAUSE = 37;	//	再生一時停止ボタン
+	// カスタムキー
+	public static final int CODE_CUSTOMKEY01 = 38;	//	カスタムキー1
+	public static final int CODE_CUSTOMKEY02 = 39;	//	カスタムキー2
+	public static final int CODE_CUSTOMKEY03 = 40;	//	カスタムキー3
+	public static final int CODE_CUSTOMKEY04 = 41;	//	カスタムキー4
+	public static final int CODE_CUSTOMKEY05 = 42;	//	カスタムキー5
+	public static final int CODE_CUSTOMKEY06 = 43;	//	カスタムキー6
+	public static final int CODE_CUSTOMKEY07 = 44;	//	カスタムキー7
+	public static final int CODE_CUSTOMKEY08 = 45;	//	カスタムキー8
+	public static final int CODE_CUSTOMKEY09 = 46;	//	カスタムキー9
+	public static final int CODE_CUSTOMKEY10 = 47;	//	カスタムキー10
+
+	public static final int KEY_CODE_CUSTOM_MAX = 10;
+
+	// イメージビューア用
+	// スマホ/タブレット
+	public static final String KEY_CODE_I_BACK = "CodeIBack";		//	バックキー
+	public static final String KEY_CODE_I_VOLUME_UP = "CodeIVolUp";	//	ボリュームUPキー
+	public static final String KEY_CODE_I_VOLUME_DOWN = "CodeIVolDown";	//	ボリュームDOWNキー
+	public static final String KEY_CODE_I_CAMERA = "CodeICamera";	//	カメラボタン
+	public static final String KEY_CODE_I_FOCUS = "CodeIFocus";	//	フォーカスボタン
+	// キーボード
+	public static final String KEY_CODE_I_MENU = "CodeIMenu";		//	メニューキー
+	public static final String KEY_CODE_I_DPAD_LEFT = "CodeIDpadLeft";	//	カーソル左キー
+	public static final String KEY_CODE_I_DPAD_RIGHT = "CodeIDpadRight";	//	カーソル右キー
+	public static final String KEY_CODE_I_DPAD_UP = "CodeIDpadUp";	//	カーソル上キー
+	public static final String KEY_CODE_I_DPAD_DOWN = "CodeIDpadDown";	//	カーソル下キー
+	public static final String KEY_CODE_I_DPAD_CENTER = "CodeIDpadCenter";	// 決定キー
+	public static final String KEY_CODE_I_ENTER = "CodeIEnter";	//	エンターキー
+	public static final String KEY_CODE_I_DEL = "CodeIDel";	//	backspaceキー
+	public static final String KEY_CODE_I_SPACE = "CodeISpace";	//	スペースキー
+	public static final String KEY_CODE_I_SEARCH = "CodeISearch";	//	検索キー
+	public static final String KEY_CODE_I_PAGE_UP = "CodeIPageUp";	//	ページアップキー
+	public static final String KEY_CODE_I_PAGE_DOWN = "CodeIPageDown";	//	ページダウンキー
+	public static final String KEY_CODE_I_ESCAPE = "CodeIEscape";	//	エスケープキー
+	public static final String KEY_CODE_I_MOVEHOME = "CodeIMoveHome";	//	ホームキー
+	public static final String KEY_CODE_I_MOVEEND = "CodeIMoveEnd";	//	エンドキー
+	public static final String KEY_CODE_I_FORWARD = "CodeIForward";	//	フォワードボタン
+	// ゲームパッド
+	public static final String KEY_CODE_I_BUTTON_L1 = "CodeIL1";		//	L1ボタン
+	public static final String KEY_CODE_I_BUTTON_L2 = "CodeIL2";		//	L2ボタン
+	public static final String KEY_CODE_I_BUTTON_THUMBL = "CodeIThumbL";	//	L3ボタン
+	public static final String KEY_CODE_I_BUTTON_R1 = "CodeIR1";		//	R1ボタン
+	public static final String KEY_CODE_I_BUTTON_R2 = "CodeIR2";		//	R2ボタン
+	public static final String KEY_CODE_I_BUTTON_THUMBR = "CodeIThumbR";	//	R3ボタン
+	public static final String KEY_CODE_I_BUTTON_A = "CodeIA";		//	Aボタン
+	public static final String KEY_CODE_I_BUTTON_B = "CodeIB";		//	Bボタン
+	public static final String KEY_CODE_I_BUTTON_X = "CodeIX";		//	Xボタン
+	public static final String KEY_CODE_I_BUTTON_Y = "CodeIY";		//	Yボタン
+	public static final String KEY_CODE_I_BUTTON_SELECT = "CodeISelect";	//	SELECTボタン
+	public static final String KEY_CODE_I_BUTTON_START = "CodeIStart";	//	STARTボタン
+	// メディアプレイヤー
+	public static final String KEY_CODE_I_MEDIA_NEXT = "CodeIMediaNext";	//	曲送りボタン
+	public static final String KEY_CODE_I_MEDIA_PREVIOUS = "CodeIMediaPrev";	//	曲戻しボタン
+	public static final String KEY_CODE_I_MEDIA_PLAY_PAUSE = "CodeIMediaPlayPause";	//	再生一時停止ボタン
+	// カスタムキー
+	public static final String KEY_CODE_I_CUSTOMKEY01 = "CustomKeyI01";	//	カスタムキー1
+	public static final String KEY_CODE_I_CUSTOMKEY02 = "CustomKeyI02";	//	カスタムキー2
+	public static final String KEY_CODE_I_CUSTOMKEY03 = "CustomKeyI03";	//	カスタムキー3
+	public static final String KEY_CODE_I_CUSTOMKEY04 = "CustomKeyI04";	//	カスタムキー4
+	public static final String KEY_CODE_I_CUSTOMKEY05 = "CustomKeyI05";	//	カスタムキー5
+	public static final String KEY_CODE_I_CUSTOMKEY06 = "CustomKeyI06";	//	カスタムキー6
+	public static final String KEY_CODE_I_CUSTOMKEY07 = "CustomKeyI07";	//	カスタムキー7
+	public static final String KEY_CODE_I_CUSTOMKEY08 = "CustomKeyI08";	//	カスタムキー8
+	public static final String KEY_CODE_I_CUSTOMKEY09 = "CustomKeyI09";	//	カスタムキー9
+	public static final String KEY_CODE_I_CUSTOMKEY10 = "CustomKeyI10";	//	カスタムキー10
+	public static final String KEY_CODE_I_FORWARD_DEL = "CodeIForwardDel";	//	Deleteキー
+
+	// テキストビューア用
+	// スマホ/タブレット
+	public static final String KEY_CODE_T_BACK = "CodeTBack";		//	バックキー
+	public static final String KEY_CODE_T_VOLUME_UP = "CodeTVolUp";	//	ボリュームUPキー
+	public static final String KEY_CODE_T_VOLUME_DOWN = "CodeTVolDown";	//	ボリュームDOWNキー
+	public static final String KEY_CODE_T_CAMERA = "CodeTCamera";	//	カメラボタン
+	public static final String KEY_CODE_T_FOCUS = "CodeTFocus";	//	フォーカスボタン
+	// キーボード
+	public static final String KEY_CODE_T_MENU = "CodeTMenu";		//	メニューキー
+	public static final String KEY_CODE_T_DPAD_LEFT = "CodeTDpadLeft";	//	カーソル左キー
+	public static final String KEY_CODE_T_DPAD_RIGHT = "CodeTDpadRight";	//	カーソル右キー
+	public static final String KEY_CODE_T_DPAD_UP = "CodeTDpadUp";	//	カーソル上キー
+	public static final String KEY_CODE_T_DPAD_DOWN = "CodeTDpadDown";	//	カーソル下キー
+	public static final String KEY_CODE_T_DPAD_CENTER = "CodeTDpadCenter";	// 決定キー
+	public static final String KEY_CODE_T_ENTER = "CodeTEnter";	//	エンターキー
+	public static final String KEY_CODE_T_DEL = "CodeTDel";	//	Backspaceキー
+	public static final String KEY_CODE_T_SPACE = "CodeTSpace";	//	スペースキー
+	public static final String KEY_CODE_T_SEARCH = "CodeTSearch";	//	検索キー
+	public static final String KEY_CODE_T_PAGE_UP = "CodeTPageUp";	//	ページアップキー
+	public static final String KEY_CODE_T_PAGE_DOWN = "CodeTPageDown";	//	ページダウンキー
+	public static final String KEY_CODE_T_ESCAPE = "CodeTEscape";	//	エスケープキー
+	public static final String KEY_CODE_T_MOVEHOME = "CodeTMoveHome";	//	ホームキー
+	public static final String KEY_CODE_T_MOVEEND = "CodeTMoveEnd";	//	エンドキー
+	public static final String KEY_CODE_T_FORWARD = "CodeTForward";	//	フォワードボタン
+	// ゲームパッド
+	public static final String KEY_CODE_T_BUTTON_L1 = "CodeTL1";		//	L1ボタン
+	public static final String KEY_CODE_T_BUTTON_L2 = "CodeTL2";		//	L2ボタン
+	public static final String KEY_CODE_T_BUTTON_THUMBL = "CodeTThumbL";	//	L3ボタン
+	public static final String KEY_CODE_T_BUTTON_R1 = "CodeTR1";		//	R1ボタン
+	public static final String KEY_CODE_T_BUTTON_R2 = "CodeTR2";		//	R2ボタン
+	public static final String KEY_CODE_T_BUTTON_THUMBR = "CodeTThumbR";	//	R3ボタン
+	public static final String KEY_CODE_T_BUTTON_A = "CodeTA";		//	Aボタン
+	public static final String KEY_CODE_T_BUTTON_B = "CodeTB";		//	Bボタン
+	public static final String KEY_CODE_T_BUTTON_X = "CodeTX";		//	Xボタン
+	public static final String KEY_CODE_T_BUTTON_Y = "CodeTY";		//	Yボタン
+	public static final String KEY_CODE_T_BUTTON_SELECT = "CodeTSelect";	//	SELECTボタン
+	public static final String KEY_CODE_T_BUTTON_START = "CodeTStart";	//	STARTボタン
+	// メディアプレイヤー
+	public static final String KEY_CODE_T_MEDIA_NEXT = "CodeTMediaNext";	//	曲送りボタン
+	public static final String KEY_CODE_T_MEDIA_PREVIOUS = "CodeTMediaPrev";	//	曲戻しボタン
+	public static final String KEY_CODE_T_MEDIA_PLAY_PAUSE = "CodeTMediaPlayPause";	//	再生一時停止ボタン
+	// カスタムキー
+	public static final String KEY_CODE_T_CUSTOMKEY01 = "CustomKeyT01";	//	カスタムキー1
+	public static final String KEY_CODE_T_CUSTOMKEY02 = "CustomKeyT02";	//	カスタムキー2
+	public static final String KEY_CODE_T_CUSTOMKEY03 = "CustomKeyT03";	//	カスタムキー3
+	public static final String KEY_CODE_T_CUSTOMKEY04 = "CustomKeyT04";	//	カスタムキー4
+	public static final String KEY_CODE_T_CUSTOMKEY05 = "CustomKeyT05";	//	カスタムキー5
+	public static final String KEY_CODE_T_CUSTOMKEY06 = "CustomKeyT06";	//	カスタムキー6
+	public static final String KEY_CODE_T_CUSTOMKEY07 = "CustomKeyT07";	//	カスタムキー7
+	public static final String KEY_CODE_T_CUSTOMKEY08 = "CustomKeyT08";	//	カスタムキー8
+	public static final String KEY_CODE_T_CUSTOMKEY09 = "CustomKeyT09";	//	カスタムキー9
+	public static final String KEY_CODE_T_CUSTOMKEY10 = "CustomKeyT10";	//	カスタムキー10
+	public static final String KEY_CODE_T_FORWARD_DEL = "CodeTForwardDel";	//	Deleteキー
+
+	// EPUBビューア用
+	// スマホ/タブレット
+	public static final String KEY_CODE_E_BACK = "CodeEBack";		//	バックキー
+	public static final String KEY_CODE_E_VOLUME_UP = "CodeEVolUp";	//	ボリュームUPキー
+	public static final String KEY_CODE_E_VOLUME_DOWN = "CodeEVolDown";	//	ボリュームDOWNキー
+	public static final String KEY_CODE_E_CAMERA = "CodeECamera";	//	カメラボタン
+	public static final String KEY_CODE_E_FOCUS = "CodeEFocus";	//	フォーカスボタン
+	// キーボード
+	public static final String KEY_CODE_E_MENU = "CodeEMenu";		//	メニューキー
+	public static final String KEY_CODE_E_DPAD_LEFT = "CodeEDpadLeft";	//	カーソル左キー
+	public static final String KEY_CODE_E_DPAD_RIGHT = "CodeEDpadRight";	//	カーソル右キー
+	public static final String KEY_CODE_E_DPAD_UP = "CodeEDpadUp";	//	カーソル上キー
+	public static final String KEY_CODE_E_DPAD_DOWN = "CodeEDpadDown";	//	カーソル下キー
+	public static final String KEY_CODE_E_DPAD_CENTER = "CodeEDpadCenter";	// 決定キー
+	public static final String KEY_CODE_E_ENTER = "CodeEEnter";	//	エンターキー
+	public static final String KEY_CODE_E_DEL = "CodeEDel";	//	Backspaceキー
+	public static final String KEY_CODE_E_SPACE = "CodeESpace";	//	スペースキー
+	public static final String KEY_CODE_E_SEARCH = "CodeESearch";	//	検索キー
+	public static final String KEY_CODE_E_PAGE_UP = "CodeEPageUp";	//	ページアップキー
+	public static final String KEY_CODE_E_PAGE_DOWN = "CodeEPageDown";	//	ページダウンキー
+	public static final String KEY_CODE_E_ESCAPE = "CodeEEscape";	//	エスケープキー
+	public static final String KEY_CODE_E_MOVEHOME = "CodeEMoveHome";	//	ホームキー
+	public static final String KEY_CODE_E_MOVEEND = "CodeEMoveEnd";	//	エンドキー
+	public static final String KEY_CODE_E_FORWARD = "CodeEForward";	//	フォワードボタン
+	// ゲームパッド
+	public static final String KEY_CODE_E_BUTTON_L1 = "CodeEL1";		//	L1ボタン
+	public static final String KEY_CODE_E_BUTTON_L2 = "CodeEL2";		//	L2ボタン
+	public static final String KEY_CODE_E_BUTTON_THUMBL = "CodeEThumbL";	//	L3ボタン
+	public static final String KEY_CODE_E_BUTTON_R1 = "CodeER1";		//	R1ボタン
+	public static final String KEY_CODE_E_BUTTON_R2 = "CodeER2";		//	R2ボタン
+	public static final String KEY_CODE_E_BUTTON_THUMBR = "CodeEThumbR";	//	R3ボタン
+	public static final String KEY_CODE_E_BUTTON_A = "CodeEA";		//	Aボタン
+	public static final String KEY_CODE_E_BUTTON_B = "CodeEB";		//	Bボタン
+	public static final String KEY_CODE_E_BUTTON_X = "CodeEX";		//	Xボタン
+	public static final String KEY_CODE_E_BUTTON_Y = "CodeEY";		//	Yボタン
+	public static final String KEY_CODE_E_BUTTON_SELECT = "CodeESelect";	//	SELECTボタン
+	public static final String KEY_CODE_E_BUTTON_START = "CodeEStart";	//	STARTボタン
+	// メディアプレイヤー
+	public static final String KEY_CODE_E_MEDIA_NEXT = "CodeEMediaNext";	//	曲送りボタン
+	public static final String KEY_CODE_E_MEDIA_PREVIOUS = "CodeEMediaPrev";	//	曲戻しボタン
+	public static final String KEY_CODE_E_MEDIA_PLAY_PAUSE = "CodeEMediaPlayPause";	//	再生一時停止ボタン
+	// カスタムキー
+	public static final String KEY_CODE_E_CUSTOMKEY01 = "CustomKeyE01";	//	カスタムキー1
+	public static final String KEY_CODE_E_CUSTOMKEY02 = "CustomKeyE02";	//	カスタムキー2
+	public static final String KEY_CODE_E_CUSTOMKEY03 = "CustomKeyE03";	//	カスタムキー3
+	public static final String KEY_CODE_E_CUSTOMKEY04 = "CustomKeyE04";	//	カスタムキー4
+	public static final String KEY_CODE_E_CUSTOMKEY05 = "CustomKeyE05";	//	カスタムキー5
+	public static final String KEY_CODE_E_CUSTOMKEY06 = "CustomKeyE06";	//	カスタムキー6
+	public static final String KEY_CODE_E_CUSTOMKEY07 = "CustomKeyE07";	//	カスタムキー7
+	public static final String KEY_CODE_E_CUSTOMKEY08 = "CustomKeyE08";	//	カスタムキー8
+	public static final String KEY_CODE_E_CUSTOMKEY09 = "CustomKeyE09";	//	カスタムキー9
+	public static final String KEY_CODE_E_CUSTOMKEY10 = "CustomKeyE10";	//	カスタムキー10
+	public static final String KEY_CODE_E_FORWARD_DEL = "CodeEForwardDel";	//	Deleteキー
+
+	// ファイルリスト用
+	// スマホ/タブレット
+	public static final String KEY_CODE_F_BACK = "CodeFBack";		//	バックキー
+	public static final String KEY_CODE_F_VOLUME_UP = "CodeFVolUp";	//	ボリュームUPキー
+	public static final String KEY_CODE_F_VOLUME_DOWN = "CodeFVolDown";	//	ボリュームDOWNキー
+	public static final String KEY_CODE_F_CAMERA = "CodeFCamera";	//	カメラボタン
+	public static final String KEY_CODE_F_FOCUS = "CodeFFocus";	//	フォーカスボタン
+	// キーボード
+	public static final String KEY_CODE_F_MENU = "CodeFMenu";		//	メニューキー
+	public static final String KEY_CODE_F_DPAD_LEFT = "CodeFDpadLeft";	//	カーソル左キー
+	public static final String KEY_CODE_F_DPAD_RIGHT = "CodeFDpadRight";	//	カーソル右キー
+	public static final String KEY_CODE_F_DPAD_UP = "CodeFDpadUp";	//	カーソル上キー
+	public static final String KEY_CODE_F_DPAD_DOWN = "CodeFDpadDown";	//	カーソル下キー
+	public static final String KEY_CODE_F_DPAD_CENTER = "CodeFDpadCenter";	// 決定キー
+	public static final String KEY_CODE_F_ENTER = "CodeFEnter";	//	エンターキー
+	public static final String KEY_CODE_F_DEL = "CodeFDel";	//	Backspaceキー
+	public static final String KEY_CODE_F_SPACE = "CodeFSpace";	//	スペースキー
+	public static final String KEY_CODE_F_SEARCH = "CodeFSearch";	//	検索キー
+	public static final String KEY_CODE_F_PAGE_UP = "CodeFPageUp";	//	ページアップキー
+	public static final String KEY_CODE_F_PAGE_DOWN = "CodeFPageDown";	//	ページダウンキー
+	public static final String KEY_CODE_F_ESCAPE = "CodeFEscape";	//	エスケープキー
+	public static final String KEY_CODE_F_MOVEHOME = "CodeFMoveHome";	//	ホームキー
+	public static final String KEY_CODE_F_MOVEEND = "CodeFMoveEnd";	//	エンドキー
+	public static final String KEY_CODE_F_FORWARD = "CodeFForward";	//	フォワードボタン
+	// ゲームパッド
+	public static final String KEY_CODE_F_BUTTON_L1 = "CodeFL1";		//	L1ボタン
+	public static final String KEY_CODE_F_BUTTON_L2 = "CodeFL2";		//	L2ボタン
+	public static final String KEY_CODE_F_BUTTON_THUMBL = "CodeFThumbL";	//	L3ボタン
+	public static final String KEY_CODE_F_BUTTON_R1 = "CodeFR1";		//	R1ボタン
+	public static final String KEY_CODE_F_BUTTON_R2 = "CodeFR2";		//	R2ボタン
+	public static final String KEY_CODE_F_BUTTON_THUMBR = "CodeFThumbR";	//	R3ボタン
+	public static final String KEY_CODE_F_BUTTON_A = "CodeFA";		//	Aボタン
+	public static final String KEY_CODE_F_BUTTON_B = "CodeFB";		//	Bボタン
+	public static final String KEY_CODE_F_BUTTON_X = "CodeFX";		//	Xボタン
+	public static final String KEY_CODE_F_BUTTON_Y = "CodeFY";		//	Yボタン
+	public static final String KEY_CODE_F_BUTTON_SELECT = "CodeFSelect";	//	SELECTボタン
+	public static final String KEY_CODE_F_BUTTON_START = "CodeFStart";	//	STARTボタン
+	// メディアプレイヤー
+	public static final String KEY_CODE_F_MEDIA_NEXT = "CodeFMediaNext";	//	曲送りボタン
+	public static final String KEY_CODE_F_MEDIA_PREVIOUS = "CodeFMediaPrev";	//	曲戻しボタン
+	public static final String KEY_CODE_F_MEDIA_PLAY_PAUSE = "CodeFMediaPlayPause";	//	再生一時停止ボタン
+	// カスタムキー
+	public static final String KEY_CODE_F_CUSTOMKEY01 = "CustomKeyF01";	//	カスタムキー1
+	public static final String KEY_CODE_F_CUSTOMKEY02 = "CustomKeyF02";	//	カスタムキー2
+	public static final String KEY_CODE_F_CUSTOMKEY03 = "CustomKeyF03";	//	カスタムキー3
+	public static final String KEY_CODE_F_CUSTOMKEY04 = "CustomKeyF04";	//	カスタムキー4
+	public static final String KEY_CODE_F_CUSTOMKEY05 = "CustomKeyF05";	//	カスタムキー5
+	public static final String KEY_CODE_F_CUSTOMKEY06 = "CustomKeyF06";	//	カスタムキー6
+	public static final String KEY_CODE_F_CUSTOMKEY07 = "CustomKeyF07";	//	カスタムキー7
+	public static final String KEY_CODE_F_CUSTOMKEY08 = "CustomKeyF08";	//	カスタムキー8
+	public static final String KEY_CODE_F_CUSTOMKEY09 = "CustomKeyF09";	//	カスタムキー9
+	public static final String KEY_CODE_F_CUSTOMKEY10 = "CustomKeyF10";	//	カスタムキー10
+	public static final String KEY_CODE_F_FORWARD_DEL = "CodeFForwardDel";	//	Deleteキー
+
+	public static final int TAP_FILELIST_NONE = 0;
+	public static final int TAP_FILELIST_NOSELECT = 1;
+	public static final int TAP_FILELIST_BACK = 2;					// 戻る
+	public static final int TAP_FILELIST_ENTER = 3;		// 
+	public static final int TAP_FILELIST_LEFT = 4;		// 
+	public static final int TAP_FILELIST_RIGHT = 5;		// 
+	public static final int TAP_FILELIST_UP = 6;		// 
+	public static final int TAP_FILELIST_DOWN = 7;		// 
+	public static final int TAP_FILELIST_HOME = 8;		// 
+	public static final int TAP_FILELIST_END = 9;		// 
+	public static final int TAP_FILELIST_PARENT_DIR = 10;		// 
+	public static final int TAP_FILELIST_SELECT_LIST = 11;
+	public static final int TAP_FILELIST_MOVELISTUP = 12;
+	public static final int TAP_FILELIST_MOVELISTDOWN = 13;
+	public static final int TAP_FILELIST_REFRESH = 14;
+	public static final int TAP_FILELIST_CHANGELISTMODE = 15;
+	public static final int TAP_FILELIST_ENDAPP = 16;
+	public static final int TAP_FILELIST_ROTATE = 17;
+
+	public static final String KEY_CUSTOMKEY_TITLE_01 = "Customkeytitle01";
+	public static final String KEY_CUSTOMKEY_TITLE_02 = "Customkeytitle02";
+	public static final String KEY_CUSTOMKEY_TITLE_03 = "Customkeytitle03";
+	public static final String KEY_CUSTOMKEY_TITLE_04 = "Customkeytitle04";
+	public static final String KEY_CUSTOMKEY_TITLE_05 = "Customkeytitle05";
+	public static final String KEY_CUSTOMKEY_TITLE_06 = "Customkeytitle06";
+	public static final String KEY_CUSTOMKEY_TITLE_07 = "Customkeytitle07";
+	public static final String KEY_CUSTOMKEY_TITLE_08 = "Customkeytitle08";
+	public static final String KEY_CUSTOMKEY_TITLE_09 = "Customkeytitle09";
+	public static final String KEY_CUSTOMKEY_TITLE_10 = "Customkeytitle10";
+
+	public static final String KEY_CUSTOMKEY_CODE_01 = "Customkeycode01";
+	public static final String KEY_CUSTOMKEY_CODE_02 = "Customkeycode02";
+	public static final String KEY_CUSTOMKEY_CODE_03 = "Customkeycode03";
+	public static final String KEY_CUSTOMKEY_CODE_04 = "Customkeycode04";
+	public static final String KEY_CUSTOMKEY_CODE_05 = "Customkeycode05";
+	public static final String KEY_CUSTOMKEY_CODE_06 = "Customkeycode06";
+	public static final String KEY_CUSTOMKEY_CODE_07 = "Customkeycode07";
+	public static final String KEY_CUSTOMKEY_CODE_08 = "Customkeycode08";
+	public static final String KEY_CUSTOMKEY_CODE_09 = "Customkeycode09";
+	public static final String KEY_CUSTOMKEY_CODE_10 = "Customkeycode10";
+
+	public static final int HARDWARE_NONE = 0;
+	public static final int FILECACHEMAX = 10000;
+
+	// ハードウェアキー割り当てコード
+	public static final int KEYCODE_HOME = 3;
+	public static final int KEYCODE_BACK = 4;
+	public static final int KEYCODE_DPAD_UP = 19;
+	public static final int KEYCODE_DPAD_DOWN = 20;
+	public static final int KEYCODE_DPAD_LEFT = 21;
+	public static final int KEYCODE_DPAD_RIGHT = 22;
+	public static final int KEYCODE_DPAD_CENTER = 23;
+	public static final int KEYCODE_VOLUME_UP = 24;
+	public static final int KEYCODE_VOLUME_DOWN = 25;
+	public static final int KEYCODE_CAMERA = 27;
+	public static final int KEYCODE_SPACE = 62;
+	public static final int KEYCODE_ENTER = 66;
+	public static final int KEYCODE_DEL = 67;
+	public static final int KEYCODE_MENU = 82;
+	public static final int KEYCODE_FOCUS = 80;
+	public static final int KEYCODE_SEARCH = 84;
+	public static final int KEYCODE_MEDIA_PLAY_PAUSE = 85;
+	public static final int KEYCODE_MEDIA_NEXT = 87;
+	public static final int KEYCODE_MEDIA_PREVIOUS = 88;
+	public static final int KEYCODE_PAGE_UP = 92;
+	public static final int KEYCODE_PAGE_DOWN = 93;
+	public static final int KEYCODE_BUTTON_A = 96;
+	public static final int KEYCODE_BUTTON_B = 97;
+	public static final int KEYCODE_BUTTON_X = 99;
+	public static final int KEYCODE_BUTTON_Y = 100;
+	public static final int KEYCODE_BUTTON_L1 = 102;
+	public static final int KEYCODE_BUTTON_R1 = 103;
+	public static final int KEYCODE_BUTTON_L2 = 104;
+	public static final int KEYCODE_BUTTON_R2 = 105;
+	public static final int KEYCODE_BUTTON_THUMBL = 106;
+	public static final int KEYCODE_BUTTON_THUMBR = 107;
+	public static final int KEYCODE_BUTTON_START = 108;
+	public static final int KEYCODE_BUTTON_SELECT = 109;
+	public static final int KEYCODE_ESCAPE = 111;
+	public static final int KEYCODE_FORWARD_DEL = 112;
+	public static final int KEYCODE_MOVE_HOME = 122;
+	public static final int KEYCODE_MOVE_END = 123;
+	public static final int KEYCODE_FORWARD = 125;
+
+	public static final int[] KEYCODE_INDEX =
+	{
+		DEF.KEYCODE_BACK,
+		DEF.KEYCODE_VOLUME_UP,
+		DEF.KEYCODE_VOLUME_DOWN,
+		DEF.KEYCODE_CAMERA,
+		DEF.KEYCODE_FOCUS,
+		DEF.KEYCODE_MENU,
+		DEF.KEYCODE_DPAD_LEFT,
+		DEF.KEYCODE_DPAD_RIGHT,
+		DEF.KEYCODE_DPAD_UP,
+		DEF.KEYCODE_DPAD_DOWN,
+		DEF.KEYCODE_DPAD_CENTER,
+		DEF.KEYCODE_ENTER,
+		DEF.KEYCODE_DEL,
+		DEF.KEYCODE_FORWARD_DEL,
+		DEF.KEYCODE_SPACE,
+		DEF.KEYCODE_SEARCH,
+		DEF.KEYCODE_PAGE_UP,
+		DEF.KEYCODE_PAGE_DOWN,
+		DEF.KEYCODE_ESCAPE,
+		DEF.KEYCODE_MOVE_HOME,
+		DEF.KEYCODE_MOVE_END,
+		DEF.KEYCODE_FORWARD,
+		DEF.KEYCODE_BUTTON_L1,
+		DEF.KEYCODE_BUTTON_L2,
+		DEF.KEYCODE_BUTTON_THUMBL,
+		DEF.KEYCODE_BUTTON_R1,
+		DEF.KEYCODE_BUTTON_R2,
+		DEF.KEYCODE_BUTTON_THUMBR,
+		DEF.KEYCODE_BUTTON_A,
+		DEF.KEYCODE_BUTTON_B,
+		DEF.KEYCODE_BUTTON_X,
+		DEF.KEYCODE_BUTTON_Y,
+		DEF.KEYCODE_BUTTON_SELECT,
+		DEF.KEYCODE_BUTTON_START,
+		DEF.KEYCODE_MEDIA_NEXT,
+		DEF.KEYCODE_MEDIA_PREVIOUS,
+		DEF.KEYCODE_MEDIA_PLAY_PAUSE
+	};
+
+	public static final int[] HardwareKeyTitleName =
+		{ R.string.hardwarekeytitle00
+		, R.string.hardwarekeytitle01
+		, R.string.hardwarekeytitle02
+		, R.string.hardwarekeytitle03
+		, R.string.hardwarekeytitle04
+		, R.string.hardwarekeytitle05
+		, R.string.hardwarekeytitle06
+		, R.string.hardwarekeytitle07
+		, R.string.hardwarekeytitle08
+		, R.string.hardwarekeytitle09
+		, R.string.hardwarekeytitle10
+		, R.string.hardwarekeytitle11
+		, R.string.hardwarekeytitle12
+		, R.string.hardwarekeytitle13
+		, R.string.hardwarekeytitle14
+		, R.string.hardwarekeytitle15
+		, R.string.hardwarekeytitle16
+		, R.string.hardwarekeytitle17
+		, R.string.hardwarekeytitle18
+		, R.string.hardwarekeytitle19
+		, R.string.hardwarekeytitle20
+		, R.string.hardwarekeytitle21
+		, R.string.hardwarekeytitle22
+		, R.string.hardwarekeytitle23
+		, R.string.hardwarekeytitle24
+		, R.string.hardwarekeytitle25
+		, R.string.hardwarekeytitle26
+		, R.string.hardwarekeytitle27
+		, R.string.hardwarekeytitle28
+		, R.string.hardwarekeytitle29
+		, R.string.hardwarekeytitle30
+		, R.string.hardwarekeytitle31
+		, R.string.hardwarekeytitle32
+		, R.string.hardwarekeytitle33
+		, R.string.hardwarekeytitle34
+		, R.string.hardwarekeytitle35
+		, R.string.hardwarekeytitle36
+		, R.string.hardwarekeytitle37
+		, R.string.hardwarekeytitle38
+		, R.string.hardwarekeytitle39
+		, R.string.hardwarekeytitle40
+		, R.string.hardwarekeytitle41
+		, R.string.hardwarekeytitle42
+		, R.string.hardwarekeytitle43
+		, R.string.hardwarekeytitle44
+		, R.string.hardwarekeytitle45
+		, R.string.hardwarekeytitle46 };
+
+	public static final String[] HardwareImageKeyIdName =
+		{ DEF.KEY_CODE_I_BACK
+		, DEF.KEY_CODE_I_VOLUME_UP
+		, DEF.KEY_CODE_I_VOLUME_DOWN
+		, DEF.KEY_CODE_I_CAMERA
+		, DEF.KEY_CODE_I_FOCUS
+		, DEF.KEY_CODE_I_MENU
+		, DEF.KEY_CODE_I_DPAD_LEFT
+		, DEF.KEY_CODE_I_DPAD_RIGHT
+		, DEF.KEY_CODE_I_DPAD_UP
+		, DEF.KEY_CODE_I_DPAD_DOWN
+		, DEF.KEY_CODE_I_DPAD_CENTER
+		, DEF.KEY_CODE_I_ENTER
+		, DEF.KEY_CODE_I_DEL
+		, DEF.KEY_CODE_I_FORWARD_DEL
+		, DEF.KEY_CODE_I_SPACE
+		, DEF.KEY_CODE_I_SEARCH
+		, DEF.KEY_CODE_I_PAGE_UP
+		, DEF.KEY_CODE_I_PAGE_DOWN
+		, DEF.KEY_CODE_I_ESCAPE
+		, DEF.KEY_CODE_I_MOVEHOME
+		, DEF.KEY_CODE_I_MOVEEND
+		, DEF.KEY_CODE_I_FORWARD
+		, DEF.KEY_CODE_I_BUTTON_L1
+		, DEF.KEY_CODE_I_BUTTON_L2
+		, DEF.KEY_CODE_I_BUTTON_THUMBL
+		, DEF.KEY_CODE_I_BUTTON_R1
+		, DEF.KEY_CODE_I_BUTTON_R2
+		, DEF.KEY_CODE_I_BUTTON_THUMBR
+		, DEF.KEY_CODE_I_BUTTON_A
+		, DEF.KEY_CODE_I_BUTTON_B
+		, DEF.KEY_CODE_I_BUTTON_X
+		, DEF.KEY_CODE_I_BUTTON_Y
+		, DEF.KEY_CODE_I_BUTTON_SELECT
+		, DEF.KEY_CODE_I_BUTTON_START
+		, DEF.KEY_CODE_I_MEDIA_NEXT
+		, DEF.KEY_CODE_I_MEDIA_PREVIOUS
+		, DEF.KEY_CODE_I_MEDIA_PLAY_PAUSE
+		, DEF.KEY_CODE_I_CUSTOMKEY01
+		, DEF.KEY_CODE_I_CUSTOMKEY02
+		, DEF.KEY_CODE_I_CUSTOMKEY03
+		, DEF.KEY_CODE_I_CUSTOMKEY04
+		, DEF.KEY_CODE_I_CUSTOMKEY05
+		, DEF.KEY_CODE_I_CUSTOMKEY06
+		, DEF.KEY_CODE_I_CUSTOMKEY07
+		, DEF.KEY_CODE_I_CUSTOMKEY08
+		, DEF.KEY_CODE_I_CUSTOMKEY09
+		, DEF.KEY_CODE_I_CUSTOMKEY10 };
+
+	public static final String[] HardwareTextKeyIdName =
+		{ DEF.KEY_CODE_T_BACK
+		, DEF.KEY_CODE_T_VOLUME_UP
+		, DEF.KEY_CODE_T_VOLUME_DOWN
+		, DEF.KEY_CODE_T_CAMERA
+		, DEF.KEY_CODE_T_FOCUS
+		, DEF.KEY_CODE_T_MENU
+		, DEF.KEY_CODE_T_DPAD_LEFT
+		, DEF.KEY_CODE_T_DPAD_RIGHT
+		, DEF.KEY_CODE_T_DPAD_UP
+		, DEF.KEY_CODE_T_DPAD_DOWN
+		, DEF.KEY_CODE_T_DPAD_CENTER
+		, DEF.KEY_CODE_T_ENTER
+		, DEF.KEY_CODE_T_DEL
+		, DEF.KEY_CODE_T_FORWARD_DEL
+		, DEF.KEY_CODE_T_SPACE
+		, DEF.KEY_CODE_T_SEARCH
+		, DEF.KEY_CODE_T_PAGE_UP
+		, DEF.KEY_CODE_T_PAGE_DOWN
+		, DEF.KEY_CODE_T_ESCAPE
+		, DEF.KEY_CODE_T_MOVEHOME
+		, DEF.KEY_CODE_T_MOVEEND
+		, DEF.KEY_CODE_T_FORWARD
+		, DEF.KEY_CODE_T_BUTTON_L1
+		, DEF.KEY_CODE_T_BUTTON_L2
+		, DEF.KEY_CODE_T_BUTTON_THUMBL
+		, DEF.KEY_CODE_T_BUTTON_R1
+		, DEF.KEY_CODE_T_BUTTON_R2
+		, DEF.KEY_CODE_T_BUTTON_THUMBR
+		, DEF.KEY_CODE_T_BUTTON_A
+		, DEF.KEY_CODE_T_BUTTON_B
+		, DEF.KEY_CODE_T_BUTTON_X
+		, DEF.KEY_CODE_T_BUTTON_Y
+		, DEF.KEY_CODE_T_BUTTON_SELECT
+		, DEF.KEY_CODE_T_BUTTON_START
+		, DEF.KEY_CODE_T_MEDIA_NEXT
+		, DEF.KEY_CODE_T_MEDIA_PREVIOUS
+		, DEF.KEY_CODE_T_MEDIA_PLAY_PAUSE
+		, DEF.KEY_CODE_T_CUSTOMKEY01
+		, DEF.KEY_CODE_T_CUSTOMKEY02
+		, DEF.KEY_CODE_T_CUSTOMKEY03
+		, DEF.KEY_CODE_T_CUSTOMKEY04
+		, DEF.KEY_CODE_T_CUSTOMKEY05
+		, DEF.KEY_CODE_T_CUSTOMKEY06
+		, DEF.KEY_CODE_T_CUSTOMKEY07
+		, DEF.KEY_CODE_T_CUSTOMKEY08
+		, DEF.KEY_CODE_T_CUSTOMKEY09
+		, DEF.KEY_CODE_T_CUSTOMKEY10 };
+
+	public static final String[] HardwareFilelistKeyIdName =
+		{ DEF.KEY_CODE_F_BACK
+		, DEF.KEY_CODE_F_VOLUME_UP
+		, DEF.KEY_CODE_F_VOLUME_DOWN
+		, DEF.KEY_CODE_F_CAMERA
+		, DEF.KEY_CODE_F_FOCUS
+		, DEF.KEY_CODE_F_MENU
+		, DEF.KEY_CODE_F_DPAD_LEFT
+		, DEF.KEY_CODE_F_DPAD_RIGHT
+		, DEF.KEY_CODE_F_DPAD_UP
+		, DEF.KEY_CODE_F_DPAD_DOWN
+		, DEF.KEY_CODE_F_DPAD_CENTER
+		, DEF.KEY_CODE_F_ENTER
+		, DEF.KEY_CODE_F_DEL
+		, DEF.KEY_CODE_F_FORWARD_DEL
+		, DEF.KEY_CODE_F_SPACE
+		, DEF.KEY_CODE_F_SEARCH
+		, DEF.KEY_CODE_F_PAGE_UP
+		, DEF.KEY_CODE_F_PAGE_DOWN
+		, DEF.KEY_CODE_F_ESCAPE
+		, DEF.KEY_CODE_F_MOVEHOME
+		, DEF.KEY_CODE_F_MOVEEND
+		, DEF.KEY_CODE_F_FORWARD
+		, DEF.KEY_CODE_F_BUTTON_L1
+		, DEF.KEY_CODE_F_BUTTON_L2
+		, DEF.KEY_CODE_F_BUTTON_THUMBL
+		, DEF.KEY_CODE_F_BUTTON_R1
+		, DEF.KEY_CODE_F_BUTTON_R2
+		, DEF.KEY_CODE_F_BUTTON_THUMBR
+		, DEF.KEY_CODE_F_BUTTON_A
+		, DEF.KEY_CODE_F_BUTTON_B
+		, DEF.KEY_CODE_F_BUTTON_X
+		, DEF.KEY_CODE_F_BUTTON_Y
+		, DEF.KEY_CODE_F_BUTTON_SELECT
+		, DEF.KEY_CODE_F_BUTTON_START
+		, DEF.KEY_CODE_F_MEDIA_NEXT
+		, DEF.KEY_CODE_F_MEDIA_PREVIOUS
+		, DEF.KEY_CODE_F_MEDIA_PLAY_PAUSE
+		, DEF.KEY_CODE_F_CUSTOMKEY01
+		, DEF.KEY_CODE_F_CUSTOMKEY02
+		, DEF.KEY_CODE_F_CUSTOMKEY03
+		, DEF.KEY_CODE_F_CUSTOMKEY04
+		, DEF.KEY_CODE_F_CUSTOMKEY05
+		, DEF.KEY_CODE_F_CUSTOMKEY06
+		, DEF.KEY_CODE_F_CUSTOMKEY07
+		, DEF.KEY_CODE_F_CUSTOMKEY08
+		, DEF.KEY_CODE_F_CUSTOMKEY09
+		, DEF.KEY_CODE_F_CUSTOMKEY10 };
+
+	public static final String[] HardwareEpubKeyIdName =
+		{ DEF.KEY_CODE_E_BACK
+		, DEF.KEY_CODE_E_VOLUME_UP
+		, DEF.KEY_CODE_E_VOLUME_DOWN
+		, DEF.KEY_CODE_E_CAMERA
+		, DEF.KEY_CODE_E_FOCUS
+		, DEF.KEY_CODE_E_MENU
+		, DEF.KEY_CODE_E_DPAD_LEFT
+		, DEF.KEY_CODE_E_DPAD_RIGHT
+		, DEF.KEY_CODE_E_DPAD_UP
+		, DEF.KEY_CODE_E_DPAD_DOWN
+		, DEF.KEY_CODE_E_DPAD_CENTER
+		, DEF.KEY_CODE_E_ENTER
+		, DEF.KEY_CODE_E_DEL
+		, DEF.KEY_CODE_E_FORWARD_DEL
+		, DEF.KEY_CODE_E_SPACE
+		, DEF.KEY_CODE_E_SEARCH
+		, DEF.KEY_CODE_E_PAGE_UP
+		, DEF.KEY_CODE_E_PAGE_DOWN
+		, DEF.KEY_CODE_E_ESCAPE
+		, DEF.KEY_CODE_E_MOVEHOME
+		, DEF.KEY_CODE_E_MOVEEND
+		, DEF.KEY_CODE_E_FORWARD
+		, DEF.KEY_CODE_E_BUTTON_L1
+		, DEF.KEY_CODE_E_BUTTON_L2
+		, DEF.KEY_CODE_E_BUTTON_THUMBL
+		, DEF.KEY_CODE_E_BUTTON_R1
+		, DEF.KEY_CODE_E_BUTTON_R2
+		, DEF.KEY_CODE_E_BUTTON_THUMBR
+		, DEF.KEY_CODE_E_BUTTON_A
+		, DEF.KEY_CODE_E_BUTTON_B
+		, DEF.KEY_CODE_E_BUTTON_X
+		, DEF.KEY_CODE_E_BUTTON_Y
+		, DEF.KEY_CODE_E_BUTTON_SELECT
+		, DEF.KEY_CODE_E_BUTTON_START
+		, DEF.KEY_CODE_E_MEDIA_NEXT
+		, DEF.KEY_CODE_E_MEDIA_PREVIOUS
+		, DEF.KEY_CODE_E_MEDIA_PLAY_PAUSE
+		, DEF.KEY_CODE_E_CUSTOMKEY01
+		, DEF.KEY_CODE_E_CUSTOMKEY02
+		, DEF.KEY_CODE_E_CUSTOMKEY03
+		, DEF.KEY_CODE_E_CUSTOMKEY04
+		, DEF.KEY_CODE_E_CUSTOMKEY05
+		, DEF.KEY_CODE_E_CUSTOMKEY06
+		, DEF.KEY_CODE_E_CUSTOMKEY07
+		, DEF.KEY_CODE_E_CUSTOMKEY08
+		, DEF.KEY_CODE_E_CUSTOMKEY09
+		, DEF.KEY_CODE_E_CUSTOMKEY10 };
+
+	public static final int DEFAULT_CORNERENDLEVEL = 25;
+	public static final int MAX_CORNERENDLEVEL = 50;
+
+	public static final String[] CornerEndKeyIIdName =
+		{ DEF.KEY_CORNEREND_I_TAP_01
+		, DEF.KEY_CORNEREND_I_TAP_02
+		, DEF.KEY_CORNEREND_I_TAP_03
+		, DEF.KEY_CORNEREND_I_TAP_04
+		, DEF.KEY_CORNEREND_I_TAP_05
+		, DEF.KEY_CORNEREND_I_TAP_06
+		, DEF.KEY_CORNEREND_I_TAP_07
+		, DEF.KEY_CORNEREND_I_TAP_08
+		, DEF.KEY_CORNEREND_I_TAP_09
+		, DEF.KEY_CORNEREND_I_TAP_10
+		, DEF.KEY_CORNEREND_I_TAP_11
+		, DEF.KEY_CORNEREND_I_TAP_12
+		, DEF.KEY_CORNEREND_I_TAP_13
+		, DEF.KEY_CORNEREND_I_TAP_14 };
+
+	public static final String[] CornerEndKeyTIdName =
+		{ DEF.KEY_CORNEREND_T_TAP_01
+		, DEF.KEY_CORNEREND_T_TAP_02
+		, DEF.KEY_CORNEREND_T_TAP_03
+		, DEF.KEY_CORNEREND_T_TAP_04
+		, DEF.KEY_CORNEREND_T_TAP_05
+		, DEF.KEY_CORNEREND_T_TAP_06
+		, DEF.KEY_CORNEREND_T_TAP_07
+		, DEF.KEY_CORNEREND_T_TAP_08
+		, DEF.KEY_CORNEREND_T_TAP_09
+		, DEF.KEY_CORNEREND_T_TAP_10
+		, DEF.KEY_CORNEREND_T_TAP_11
+		, DEF.KEY_CORNEREND_T_TAP_12
+		, DEF.KEY_CORNEREND_T_TAP_13
+		, DEF.KEY_CORNEREND_T_TAP_14 };
+
+	public static final String[] CornerEndKeyEIdName =
+		{ DEF.KEY_CORNEREND_E_TAP_01
+		, DEF.KEY_CORNEREND_E_TAP_02
+		, DEF.KEY_CORNEREND_E_TAP_03
+		, DEF.KEY_CORNEREND_E_TAP_04
+		, DEF.KEY_CORNEREND_E_TAP_05
+		, DEF.KEY_CORNEREND_E_TAP_06
+		, DEF.KEY_CORNEREND_E_TAP_07
+		, DEF.KEY_CORNEREND_E_TAP_08
+		, DEF.KEY_CORNEREND_E_TAP_09
+		, DEF.KEY_CORNEREND_E_TAP_10
+		, DEF.KEY_CORNEREND_E_TAP_11
+		, DEF.KEY_CORNEREND_E_TAP_12
+		, DEF.KEY_CORNEREND_E_TAP_13
+		, DEF.KEY_CORNEREND_E_TAP_14 };
+
+	public static final int[] CornerEndTitleName =
+		{ R.string.CornerEndTitle00
+		, R.string.CornerEndTitle01
+		, R.string.CornerEndTitle02
+		, R.string.CornerEndTitle03
+		, R.string.CornerEndTitle04
+		, R.string.CornerEndTitle05
+		, R.string.CornerEndTitle06
+		, R.string.CornerEndTitle07
+		, R.string.CornerEndTitle08
+		, R.string.CornerEndTitle09
+		, R.string.CornerEndTitle10
+		, R.string.CornerEndTitle11
+		, R.string.CornerEndTitle12
+		, R.string.CornerEndTitle13 };
 
 	public static final int[] ColorList = {Color.rgb(0, 0, 0) // 0
 			, Color.rgb(255, 255, 255) // 1
@@ -820,7 +3447,9 @@ public class DEF {
 			, Color.rgb(0, 97, 0) // 19
 			, Color.rgb(97, 97, 0) // 20
 			, Color.rgb(0, 97, 97) // 21
-			, Color.rgb(97, 97, 97)}; // 22
+			, Color.rgb(97, 97, 97) // 22
+			, Color.rgb(128, 128, 128) // 23
+			, Color.rgb(224, 224, 224)}; // 24
 	public static final int[] GuideList = {0x80000000 // 0 : 黒
 			, 0x80000070 // 1 : 青
 			, 0x80700000 // 2 : 赤
@@ -832,13 +3461,27 @@ public class DEF {
 	public static final int[] RotateBtnList = {0, KeyEvent.KEYCODE_FOCUS // フォーカスキー
 			, KeyEvent.KEYCODE_CAMERA // シャッターキー
 	};
-	public static final String[] CharsetList = {"UTF-8", "Shift_JIS", "EUC-JP", "EUC-KR", "Big5", "CB2312", "GB18030", "Big5-HKSCS"};
+	public static final String[] CharsetList = {"UTF-8", "Shift_JIS", "EUC-JP", "EUC-KR", "Big5", "GB2312", "GB18030", "Big5-HKSCS"};
 
 	public static final int ROTATE_AUTO = 0;
 	public static final int ROTATE_PORTRAIT = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
 
 	public static final int ROTATE_LANDSCAPE = 2;
 	public static final int ROTATE_PSELAND = 3;
+	public static final int ROTATE_AUTO_REVERSE_PORTRAIT = 4;
+	public static final int ROTATE_AUTO_REVERSE_LANDSCAPE = 5;
+	public static final int ROTATE_AUTO_REVERSE_PORTRAIT_LANDSCAPE = 6;
+	public static final int ROTATE_REVERSE_PORTRAIT = 7;
+	public static final int ROTATE_REVERSE_LANDSCAPE = 8;
+
+	public static final int ROTATE_ALL_AUTO = 0;
+	public static final int ROTATE_ALL_PORTRAIT = 1;
+	public static final int ROTATE_ALL_LANDSCAPE = 2;
+	public static final int ROTATE_ALL_AUTO_REVERSE_PORTRAIT = 3;
+	public static final int ROTATE_ALL_AUTO_REVERSE_LANDSCAPE = 4;
+	public static final int ROTATE_ALL_AUTO_REVERSE_PORTRAIT_LANDSCAPE = 5;
+	public static final int ROTATE_ALL_REVERSE_PORTRAIT = 6;
+	public static final int ROTATE_ALL_REVERSE_LANDSCAPE = 7;
 
 	public static final int TEXTSIZE_MESSAGE = 18;
 	public static final int TEXTSIZE_SUMMARY = 14;
@@ -859,6 +3502,12 @@ public class DEF {
 	public static final int PAGENUMBER_READ = -2;
 	/** 未定 */
 	public static final int PAGENUMBER_NONE = -3;
+	// SMBJ -> JCIFS-NG(フォールバック)
+	public static final int SMB_MODE_AUTO = 0;
+	// JCIFS-NG のみ
+	public static final int SMB_MODE_JCIFS_ONLY = 1;
+	// SMBJ のみ
+	public static final int SMB_MODE_SMBJ_ONLY = 2;
 
 	// 縦長チェック
 	static public boolean checkPortrait(int cx, int cy) {
@@ -1010,6 +3659,40 @@ public class DEF {
 			if (way == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
 				return true;
 			}
+		} else if (rotate == DEF.ROTATE_REVERSE_PORTRAIT) {
+			// 縦固定(上下反転)
+			act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT);
+			if (way == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) {
+				return true;
+			}
+		} else if (rotate == DEF.ROTATE_REVERSE_LANDSCAPE) {
+			// 横固定(上下反転)
+			act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE);
+			if (way == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
+				return true;
+			}
+		} else {
+			// 回転あり
+			act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+		}
+		return false;
+	}
+
+	static public boolean setRotationAll(Activity act, int rotate) {
+		int way = act.getRequestedOrientation();
+		// 回転制御
+		if (rotate == DEF.ROTATE_ALL_PORTRAIT) {
+			// 縦固定
+			act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+		} else if (rotate == DEF.ROTATE_ALL_LANDSCAPE) {
+			// 横固定
+			act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+		} else if (rotate == DEF.ROTATE_ALL_REVERSE_PORTRAIT) {
+			// 縦固定(上下反転)
+			act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT);
+		} else if (rotate == DEF.ROTATE_ALL_REVERSE_LANDSCAPE) {
+			// 横固定(上下反転)
+			act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE);
 		} else {
 			// 回転あり
 			act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
@@ -1141,6 +3824,16 @@ public class DEF {
 		return (int) (calcToolbarSize(val) * density); // 最小値:12sp
 	}
 
+	// タブサイズの計算
+	static public int calcTabSize(int val) {
+		return (val + MIN_TABSEEK); // 最小値:12sp
+	}
+
+	// タブバーサイズの計算
+	static public int calcTabPix(int val, float density) {
+		return (int) (calcTabSize(val) * density); // 最小値:12sp
+	}
+
 	// サムネイルサイズの計算
 	static public int calcThumbnailSize(int val) {
 		return (val * 10 + 40); // 最小値:40px
@@ -1190,10 +3883,11 @@ public class DEF {
 	static public int calcSaveNum(int val) {
 		int calc_val = 0;
 		if (val == 0) calc_val = 0;
-		if (val == 1) calc_val = 50;
-		if (val == 2) calc_val = 100;
-		if (val == 3) calc_val = 200;
-		if (val == 4) calc_val = 500;
+		// 設定画面の選択肢(histnum01〜05: 200/400/600/800/1000)に合わせる
+		if (val == 1) calc_val = 200;
+		if (val == 2) calc_val = 400;
+		if (val == 3) calc_val = 600;
+		if (val == 4) calc_val = 800;
 		if (val == 5) calc_val = 1000;
 		return calc_val;
 	}
@@ -1352,6 +4046,12 @@ public class DEF {
 		return calcToolbarSize(val) + " " + summ1;
 	}
 
+	// タブサイズ文字列作成(xx sp)
+	static public String getTabSeekStr(int val, String summ1) {
+		// ドット単位
+		return calcTabSize(val) + " " + summ1;
+	}
+
 	// リストサムネイルサイズ文字列作成(xx sp)
 	static public String getListThumbSeekStr(int val, String summ1) {
 		// ドット単位
@@ -1395,6 +4095,14 @@ public class DEF {
 	// 音量レベル
 	static public String getNoiseLevelStr(int val) {
 		return "" + calcNoiseLevel(val);
+	}
+
+	static public String getListThumbRatioStr(int val) {
+		return String.valueOf(val * 5 + 50) + "%";
+	}
+
+	static public String getTileThumbRatioStr(int val) {
+		return String.valueOf(val * 5 + 5) + "%";
 	}
 
 	// 2バイト数値取得
@@ -1489,521 +4197,192 @@ public class DEF {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel,"開始します. str1=" + str1 + ", str2=" + str2 + ", sortByFileType=" + sortByFileType);
 
-		String name1 = str1;
-		String name2 = str2;
-		int index1, index2;
-		String dir1 = "", dir2 = "";
-		String ext1 = "", ext2 = "";
-		boolean flag1 = false, flag2 = false;
-		boolean file1 = false, file2 = false;
+		if (str1 == null || str2 == null) return (str1 == null) ? (str2 == null ? 0 : 1) : -1;
+		// パス区切り(/)がある場合の階層比較ロジックは維持
+		String remaining1 = str1;
+		String remaining2 = str2;
+		while (!remaining1.isEmpty() || !remaining2.isEmpty()) {
+			String part1, part2;
+			boolean isFile1 = false, isFile2 = false;
 
-		// 拡張子とそれ以外に分ける
-		index1 = name1.lastIndexOf('.');
-		if (index1 > name1.lastIndexOf('/')) {
-			name1 = name1.substring(0, index1);
-			if (index1 < name1.length() - 1) {
-				ext1 = name1.substring(index1 + 1);
+			int sIdx1 = remaining1.indexOf('/');
+			if (sIdx1 >= 0) {
+				part1 = remaining1.substring(0, sIdx1);
+				remaining1 = remaining1.substring(sIdx1 + 1);
+			} else {
+				part1 = remaining1;
+				remaining1 = "";
+				isFile1 = true;
+			}
+			int sIdx2 = remaining2.indexOf('/');
+			if (sIdx2 >= 0) {
+				part2 = remaining2.substring(0, sIdx2);
+				remaining2 = remaining2.substring(sIdx2 + 1);
 			}
 			else {
-				ext1 = "";
+				part2 = remaining2;
+				remaining2 = "";
+				isFile2 = true;
 			}
-		}
-		index2 = name2.lastIndexOf('.');
-		if (index2 > name2.lastIndexOf('/')) {
-			name2 = name2.substring(0, index2);
-			if (index2 < name2.length() - 1) {
-				ext2 = name2.substring(index2 + 1);
+			if (sortByFileType) {
+				if (isFile1 && !isFile2) return -1;
+				if (!isFile1 && isFile2) return 1;
 			}
-			else {
-				ext2 = "";
-			}
+			// ここで拡張子を含んだままの「part1」「part2」を比較する
+			int res = compareText(part1, part2);
+			if (res != 0) return res;
+			if (remaining1.isEmpty() && remaining2.isEmpty()) break;
 		}
-		Logcat.d(logLevel,"ext1=" + ext1 + ", ext2=" + ext2 + ", sortByFileType=" + sortByFileType);
-		Logcat.d(logLevel,"name1=" + name1 + ", name2=" + name2 + ", sortByFileType=" + sortByFileType);
-
-		while (!flag1 && !flag2) {
-			// 最上位ディレクトリとそれ以外に分ける
-			index1 = name1.indexOf('/');
-			if (index1 >= 0) {
-				dir1 = name1.substring(0, index1);
-				if (index1 < name1.length() - 1) {
-					name1 = name1.substring(index1 + 1);
-				}
-				else {
-					name1 = "";
-				}
-			} else {
-				dir1 = name1;
-				name1 = "";
-				file1 = true;
-				flag1 = true;
-			}
-			index2 = name2.indexOf('/');
-			if (index2 >= 0) {
-				dir2 = name2.substring(0, index2);
-				if (index2 < name2.length() - 1) {
-					name2 = name2.substring(index2 + 1);
-				}
-				else {
-					name2 = "";
-				}
-			} else {
-				dir2 = name2;
-				name2 = "";
-				file2 = true;
-				flag2 = true;
-			}
-
-			Logcat.d(logLevel,"dir1=" + dir1 + ", dir2=" + dir2 + ", sortByFileType=" + sortByFileType);
-			Logcat.d(logLevel,"name1=" + name1 + ", name2=" + name2 + ", sortByFileType=" + sortByFileType);
-			// ファイル優先ならファイルをディレクトリより優先
-			if (sortByFileType && file1 && !file2) {
-				Logcat.d(logLevel,"dir1 はファイルです.");
-				return -1;
-			} else if (sortByFileType && !file1 && file2) {
-				Logcat.d(logLevel,"dir2 はファイルです.");
-				return 1;
-			} else {
-				// ディレクトリ同士を比較
-				int returnCode = compareText(dir1, dir2);
-				if (returnCode != 0) {
-					return returnCode;
-				}
-			}
-		}
-
-		// ディレクトリ部分を削除したファイル名部分を比較
-		int returnCode = compareText(name1, name2);
-		if (returnCode != 0) {
-			return returnCode;
-		}
-
-		// 最後まで結果が決まらなかった
-		if (str1.compareTo(str2) != 0) {
-			// 単純に大小比較してみる
-			return str1.compareTo(str2);
-		}
-		else {
-			// 完全一致なら拡張子を比較
-			return compareText(ext1, ext2);
-		}
-
+		return 0;
 	}
 
 	static public int compareText(final String str1, final String str2) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
+		if (str1.equals(str2)) return 0;
 
-		String name1 = str1;
-		String name2 = str2;
+		String n1 = str1;
+		String n2 = str2;
 
-		if (name1 == null && name2 == null) {
-			return 0;
-		}
-		if (name1 == null) {
-			return 1;
-		}
-		if (name2 == null) {
-			return -1;
-		}
-
-		Logcat.d(logLevel,"開始します. name1=" + name1 + ", name2=" + name2);
-
-		int i1, i2;
-		char ch1, ch2;
-		int ct1, ct2;
+		Logcat.d(logLevel,"開始します. name1=" + n1 + ", name2=" + n2);
 
 		if (SORT_BY_IGNORE_WIDTH) {
 			// 全角を半角に変換
-			name1 = Normalizer.normalize(name1, Normalizer.Form.NFKC);
-			name2 = Normalizer.normalize(name2, Normalizer.Form.NFKC);
+			n1 = Normalizer.normalize(n1, Normalizer.Form.NFKC);
+			n2 = Normalizer.normalize(n2, Normalizer.Form.NFKC);
 		}
 
 		if (SORT_BY_IGNORE_CASE) {
 			// 小文字を大文字に変換
-			name1 = name1.toUpperCase();
-			name2 = name2.toUpperCase();
+			n1 = n1.toUpperCase();
+			n2 = n2.toUpperCase();
 		}
 
-		int len1 = name1.length();
-		int len2 = name2.length();
+		int len1 = n1.length();
+		int len2 = n2.length();
+		int i1 = 0, i2 = 0;
 
-		for (i1 = i2 = 0; i1 < len1 && i2 < len2; i1++, i2++) {
-			Logcat.d(logLevel,"ループを実行します. i1=" + i1 + ", i2=" + i2 + ", name1=" + name1 + ", name2=" + name2);
-			ch1 = name1.charAt(i1);
-			ch2 = name2.charAt(i2);
-			ct1 = getCharType(ch1);
-			ct2 = getCharType(ch2);
+		while (i1 < len1 && i2 < len2) {
+			Logcat.d(logLevel,"ループを実行します. i1=" + i1 + ", i2=" + i2 + ", name1=" + n1 + ", name2=" + n2);
+			char ch1 = n1.charAt(i1);
+			char ch2 = n2.charAt(i2);
+			// 優先単語チェック
 
 			if (PRIORITY_WORDS != null && PRIORITY_WORDS.length > 0) {
 				// 優先単語があれば優先単語を使用している方が先
-				int wlen1 = 0;
-				int wlen2 = 0;
-
-				for (int i = 0; i < PRIORITY_WORDS.length; ++i) {
-					String word;
-					if (PRIORITY_WORDS[i] != null && !PRIORITY_WORDS[i].isEmpty()) {
-						if (SORT_BY_IGNORE_CASE) {
-							word = PRIORITY_WORDS[i].toUpperCase();
-						} else {
-							word = PRIORITY_WORDS[i];
-						}
-
-						if (name1.startsWith(word, i1)) {
-							wlen1 = word.length();
-						}
-						if (name2.startsWith(word, i2)) {
-							wlen2 = word.length();
-						}
-					}
-				}
-				if (wlen1 > 0 && wlen2 <= 0) {
-					return -1;
-				}
-				if (wlen1 <= 0 && wlen2 > 0) {
-					return 1;
-				}
+				int wlen1 = getPriorityWordLength(n1, i1);
+				int wlen2 = getPriorityWordLength(n2, i2);
+				if (wlen1 > 0 && wlen2 <= 0) return -1;
+				if (wlen1 <= 0 && wlen2 > 0) return 1;
 				if (wlen1 > 0 && wlen2 > 0) {
-					i1 += wlen1 - 1;
-					i2 += wlen2 - 1;
+					i1 += wlen1; i2 += wlen2;
+					continue;
 				}
 			}
 
+			int ct1 = getCharType(ch1);
+			int ct2 = getCharType(ch2);
+			// 記号優先(CHTYPE_SYMBOL_BEFORE)
 			if (SORT_BY_SYMBOL) {
-				if (ct1 == CHTYPE_SYMBOL_BEFORE && ct2 != CHTYPE_SYMBOL_BEFORE) {
-					// 1が記号で2が記号以外なら、1が先
-					return -1;
-				} else if (ct1 == CHTYPE_SYMBOL_BEFORE && ct2 == CHTYPE_SYMBOL_BEFORE) {
-					// 1も2も記号なら、記号を比べる
-					int s1 = getSymbolBefore(ch1);
-					int s2 = getSymbolBefore(ch2);
-					if (s1 != s2) {
-						return s1 - s2;
-					}
-					else {
-						continue;
-					}
-				} else if (ct1 != CHTYPE_SYMBOL_BEFORE && ct2 == CHTYPE_SYMBOL_BEFORE) {
-					// 2が記号で1が記号以外なら、2が先
-					return 1;
-				}
-
-				else if (ct1 == CHTYPE_SYMBOL_AFTER && ct2 != CHTYPE_SYMBOL_AFTER) {
-					// 1が記号で2が記号以外なら、2が先
-					return 1;
-				}
-				else if (ct1 == CHTYPE_SYMBOL_AFTER && ct2 == CHTYPE_SYMBOL_AFTER) {
-					// 1も2も記号なら、記号を比べる
-					int s1 = getSymbolAfter(ch1);
-					int s2 = getSymbolAfter(ch2);
-					if (s1 != s2) {
-						return s1 - s2;
-					}
-					else {
-						continue;
-					}
-				}
-				else if (ct1 != CHTYPE_SYMBOL_AFTER && ct2 == CHTYPE_SYMBOL_AFTER) {
-					// 2が記号で1が記号以外なら、1が先
-					return -1;
+				if (ct1 == CHTYPE_SYMBOL_BEFORE || ct2 == CHTYPE_SYMBOL_BEFORE) {
+					if (ct1 != ct2) return (ct1 == CHTYPE_SYMBOL_BEFORE) ? -1 : 1;
+					int sym1 = getSymbolBefore(ch1), sym2 = getSymbolBefore(ch2);
+					if (sym1 != sym2) return sym1 - sym2;
+					i1++; i2++; continue;
 				}
 			}
 
 			if (ct1 != ct2) {
 				Logcat.d(logLevel,"文字種が違います. ch1=" + ch1 + ", ch2=" + ch2);
 				// 文字種が違う場合
-				char tmp1, tmp2;
-				if (ct1 == CHTYPE_KANJI_NUMERALS) {
-					tmp1 = '一';
-				}
-				else if (ct1 == CHTYPE_JAPANESE_VOLUME_NAME) {
-					tmp1 = '上';
-				}
-				else {
-					tmp1 = ch1;
-				}
-
-				if (ct2 == CHTYPE_KANJI_NUMERALS) {
-					tmp2 = '一';
-				}
-				else if (ct2 == CHTYPE_JAPANESE_VOLUME_NAME) {
-					tmp2 = '上';
-				}
-				else {
-					tmp2 = ch2;
-				}
-
-				if (tmp1 != tmp2) {
-					// 元の値を比較
-					return tmp1 - tmp2;
-				}
-				else {
+				return ct1 - ct2;
+			}
+			// 数値比較(自然順)
+			if (SORT_BY_NATURAL_NUMBERS && ct1 == CHTYPE_NUM) {
+				String num1 = getNumbers(n1, i1);
+				String num2 = getNumbers(n2, i2);
+				if (num1.isEmpty() || num2.isEmpty()) {
+					// "." と "," は数字の仲間として扱うが、数字列としては切り出されない(0文字).
+					// そのままだと位置が進まずに無限ループになるので、1文字ずつ比べて進める
+					if (ch1 != ch2) return ch1 - ch2;
+					i1++; i2++;
 					continue;
 				}
+				int res = compareAsNumeric(num1, num2);
+				if (res != 0) return res;
+				i1 += num1.length(); i2 += num2.length();
+				continue;
 			}
-
-			if (SORT_BY_NATURAL_NUMBERS) {
-				if (ct1 == CHTYPE_NUM) {
-					//Logcat.d(logLevel, "文字1=" + ch1 + ", 文字2=" + ch2);
-					String num1 = getNumbers(name1, i1);
-					String num2 = getNumbers(name2, i2);
-					int nlen1 = num1.length();
-					int nlen2 = num2.length();
-
-					// カンマを取り除く
-					num1 = num1.replace(",", "");
-					num2 = num2.replace(",", "");
-
-					// マイナス判定を残しているが、マイナス記号は数字に含めるのをやめた
-					// ファイル名ハイフン001がマイナス001になるとおかしくなるから
-					boolean minus1 = num1.startsWith("-");
-					boolean minus2 = num2.startsWith("-");
-
-					if (minus1 && !minus2) {
-						// num2が大きい
-						return -1;
-					} else if (!minus1 && minus2) {
-						// num1が大きい
-						return 1;
-					} else {
-						//Logcat.d(logLevel, "数字1=" + num1 + ", 数字2=" + num2);
-						//小数点の位置
-						int index_dot1 = num1.indexOf(".");
-						int index_dot2 = num2.indexOf(".");
-
-						//小数以下の桁数
-						int col_dec1;
-						int col_dec2;
-						if (index_dot1 == -1) {
-							col_dec1 = 0;
-						} else {
-							col_dec1 = nlen1 - index_dot1 - 1;
-						}
-						if (index_dot2 == -1) {
-							col_dec2 = 0;
-						} else {
-							col_dec2 = nlen2 - index_dot2 - 1;
-						}
-
-						// 小数点以下の桁数を合わせる
-						int col_diff = col_dec1 - col_dec2;
-						for (int i = 1; i <= col_diff; i++) {
-							num2 = num2 + "0";
-						}
-						for (int i = -1; i >= col_diff; i--) {
-							num1 = num1 + "0";
-						}
-						//Logcat.d(logLevel, "数字1=" + num1 + ", 数字2=" + num2 + ", 小数点位置1=" + index_dot1 + ", 小数点位置2=" + index_dot2 + ", 小数桁1=" + col_dec1 + ", 小数桁2=" + col_dec2);
-						num1 = num1.replace(".", "");
-						num2 = num2.replace(".", "");
-						//Logcat.d(logLevel, "数字1=" + num1 + ", 数字2=" + num2 + ", 小数点位置1=" + index_dot1 + ", 小数点位置2=" + index_dot2 + ", 小数桁1=" + col_dec1 + ", 小数桁2=" + col_dec2);
-
-						int num_len1 = num1.length();
-						int num_len2 = num2.length();
-
-						if (!minus1 && !minus2) {
-							// どちらも正の数
-
-							if (num_len1 < num_len2) {
-								int difflen = num_len2 - num_len1;
-								for (int i = 0; i < difflen; i++) {
-									int diff = getNumber('0') - getNumber(num2.charAt(i));
-									if (diff != 0) {
-										// num1が大きければプラス
-										return diff;
-									}
-								}
-								// 残り部分で比較
-								num2 = num2.substring(difflen);
-							} else if (num_len1 > num_len2) {
-								int difflen = num_len1 - num_len2;
-								for (int i = 0; i < difflen; i++) {
-									int diff = getNumber(num1.charAt(i)) - getNumber('0');
-									if (diff != 0) {
-										// num1が大きければプラス
-										return diff;
-									}
-								}
-								// 残り部分で比較
-								num1 = num1.substring(difflen);
-							}
-							// 数字が異なる場合は比較
-							if (num1.length() == num2.length()) {
-								for (int i = 0; i < num1.length(); i++) {
-									int diff = getNumber(num1.charAt(i)) - getNumber(num2.charAt(i));
-									if (diff != 0) {
-										// num1が大きければプラス
-										return diff;
-									}
-								}
-							} else {
-								Logcat.d(logLevel, "長さが違います。 num1=" + num1 + ", num2=" + num2);
-							}
-						} else {
-							// どちらも負の数
-
-							// マイナスを取り除く
-							num1 = num1.replace("-", "");
-							num2 = num2.replace("-", "");
-
-							if (num_len1 < num_len2) {
-								int difflen = num_len2 - num_len1;
-								for (int i = 0; i < difflen; i++) {
-									int diff = getNumber('0') - getNumber(num2.charAt(i));
-									if (diff != 0) {
-										// num1が大きければマイナス
-										return -diff;
-									}
-								}
-								// 残り部分で比較
-								num2 = num2.substring(difflen);
-							} else if (num_len1 > num_len2) {
-								int difflen = num_len1 - num_len2;
-								for (int i = 0; i < difflen; i++) {
-									int diff = getNumber(num1.charAt(i)) - getNumber('0');
-									if (diff != 0) {
-										// num1が大きければマイナス
-										return -diff;
-									}
-								}
-								// 残り部分で比較
-								num1 = num1.substring(difflen);
-							}
-							// 数字が異なる場合は比較
-							if (num1.length() == num2.length()) {
-								for (int i = 0; i < num1.length(); i++) {
-									int diff = getNumber(num1.charAt(i)) - getNumber(num2.charAt(i));
-									if (diff != 0) {
-										// num1が大きければマイナス
-										return -diff;
-									}
-								}
-							} else {
-								Logcat.d(logLevel, "長さが違います。 num1=" + num1 + ", num2=" + num2);
-							}
-						}
-						i1 += nlen1 - 1;
-						i2 += nlen2 - 1;
-					}
-					continue;
-				}
+			// 漢数字比較
+			if (SORT_BY_KANJI_NUMERALS && ct1 == CHTYPE_KANJI_NUMERALS) {
+				String knum1 = getKanjiNumerals(n1, i1);
+				String knum2 = getKanjiNumerals(n2, i2);
+				int res = compareAsKanjiNumeric(knum1, knum2);
+				if (res != 0) return res;
+				i1 += knum1.length(); i2 += knum2.length();
+				continue;
 			}
-
-			if (SORT_BY_KANJI_NUMERALS) {
-				if (ct1 == CHTYPE_KANJI_NUMERALS) {
-					Logcat.d(logLevel, "漢数字を比較します. ch1=" + ch1 + ", ch2=" + ch2);
-					String num1 = getKanjiNumerals(name1, i1);
-					String num2 = getKanjiNumerals(name2, i2);
-					int nlen1 = num1.length();
-					int nlen2 = num2.length();
-					Logcat.d(logLevel, "漢数字を比較します. num1=" + num1 + ", num2=" + num2);
-					if (nlen1 < nlen2) {
-						int difflen = nlen2 - nlen1;
-						for (int i = 0; i < difflen; i++) {
-							if (getKanjiNumeral(num2.charAt(i)) != 0) {
-								// num2の方が大きい
-								Logcat.d(logLevel, "漢数字を比較します. num1が小さいです.");
-								return -1;
-							}
-						}
-						// 残り部分で比較
-						num2 = num2.substring(difflen);
-					} else if (nlen1 > nlen2) {
-						int difflen = nlen1 - nlen2;
-						for (int i = 0; i < difflen; i++) {
-							if (getKanjiNumeral(num1.charAt(i)) > 0) {
-								// num1の方が大きい
-								Logcat.d(logLevel, "漢数字を比較します. num2が小さいです.");
-								return 1;
-							}
-						}
-						// 残り部分で比較
-						num1 = num1.substring(difflen);
-					}
-					// 数字が異なる場合は比較
-					for (int i = 0; i < num1.length(); i++) {
-						int diff = getKanjiNumeral(num1.charAt(i)) - getKanjiNumeral(num2.charAt(i));
-						if (diff != 0) {
-							// num1の方が大きい
-							if (diff>0) {Logcat.d(logLevel, "漢数字を比較します. num2が小さいです.");}
-							else {Logcat.d(logLevel, "漢数字を比較します. num1が小さいです.");}
-							return diff;
-						}
-					}
-					i1 += nlen1 - 1;
-					i2 += nlen2 - 1;
-					continue;
-				}
+			// 巻数比較(上中下等)
+			if (SORT_BY_JAPANESE_VOLUME_NAME && ct1 == CHTYPE_JAPANESE_VOLUME_NAME) {
+				int v1 = getJapaneseVolumeName(ch1), v2 = getJapaneseVolumeName(ch2);
+				if (v1 != v2) return v1 - v2;
+				i1++; i2++; continue;
 			}
-
-			if (SORT_BY_JAPANESE_VOLUME_NAME) {
-				if (ct1 == CHTYPE_JAPANESE_VOLUME_NAME) {
-					int s1 = getJapaneseVolumeName(ch1);
-					int s2 = getJapaneseVolumeName(ch2);
-					if (s1 != s2) {
-						return s1 - s2;
-					}
-					continue;
-				}
-			}
-
-			if (ch1 != ch2) {
-				// 両方とも特殊な文字ではない
-				// 元の値を比較
-				return ch1 - ch2;
-			}
+			// 通常文字比較
+			if (ch1 != ch2) return ch1 - ch2;
+			i1++; i2++;
 		}
+		// 文字列の長さが異なる場合は短い方を先に、全く同じ(正規化後)なら元の文字列で比較
+		if (len1 != len2) return len1 - len2;
+		return str1.compareTo(str2);
+	}
 
-		// 最後まで結果が決まらなかった
-		if (str1.compareTo(str2) != 0) {
-			// 単純に大小比較してみる
-			return str1.compareTo(str2);
+    // ヘルパーメソッド群
+	private static int getPriorityWordLength(String s, int idx) {
+		for (String word : PRIORITY_WORDS) {
+			if (word == null || word.isEmpty()) continue;
+			String targetWord = SORT_BY_IGNORE_CASE ? word.toUpperCase() : word;
+			if (s.startsWith(targetWord, idx)) return targetWord.length();
 		}
+		return 0;
+	}
 
+	private static int compareAsNumeric(String n1, String n2) {
+		// カンマ除去
+		String raw1 = n1.replace(",", "");
+		String raw2 = n2.replace(",", "");
+		// 小数点を考慮した double 比較か、整数部と小数部を分けた厳密比較が必要
+		// ここでは簡易的に double 変換比較(巨大な数値でなければ有効)
+		try {
+			double d1 = Double.parseDouble(raw1);
+			double d2 = Double.parseDouble(raw2);
+			return Double.compare(d1, d2);
+		}
+		catch (NumberFormatException e) {
+			return raw1.compareTo(raw2);
+		}
+	}
+
+	private static int compareAsKanjiNumeric(String kn1, String kn2) {
+		// 本来は「二十」と「20」を合わせるロジックが必要だが、
+		// 文字列の長さと各文字の重みで暫定比較
+		if (kn1.length() != kn2.length()) return kn1.length() - kn2.length();
+		for (int i = 0; i < kn1.length(); i++) {
+			int v1 = getKanjiNumeral(kn1.charAt(i));
+			int v2 = getKanjiNumeral(kn2.charAt(i));
+			if (v1 != v2) return v1 - v2;
+		}
 		return 0;
 	}
 
 	static private String getNumbers(String str, int idx) {
-		int i;
-		for (i = idx; i < str.length(); i++) {
-			int ch = str.charAt(i);
-//			if ((ch < '0' || '9' < ch) && '-' != ch && '.' != ch && ',' != ch) {
-			if ((ch < '0' || '9' < ch) && '.' != ch && ',' != ch) {
-				break;
-			}
+		int i = idx;
+		while (i < str.length()) {
+			char ch = str.charAt(i);
+			// 数字のみを抽出('.'や','は含めない)
+			if (Character.isDigit(ch)) i++;
+			else break;
 		}
 		return str.substring(idx, i);
-	}
-
-	static private int getNumber(char ch) {
-		switch (ch) {
-//			case '-':
-//				return -1;
-			case '0':
-				return 0;
-			case '1':
-				return 1;
-			case '2':
-				return 2;
-			case '3':
-				return 3;
-			case '4':
-				return 4;
-			case '5':
-				return 5;
-			case '6':
-				return 6;
-			case '7':
-				return 7;
-			case '8':
-				return 8;
-			case '9':
-				return 9;
-			case '.':
-				return 10;
-			case ',':
-				return 11;
-		}
-		return -2;
 	}
 
 	static private int getSymbolBefore(char ch) {
@@ -2209,12 +4588,10 @@ public class DEF {
 	}
 
 	static private String getKanjiNumerals(String str, int idx) {
-		int i;
-		for (i = idx; i < str.length(); i++) {
-			char ch = str.charAt(i);
-			if (getCharType(ch) != CHTYPE_KANJI_NUMERALS) {
-				break;
-			}
+		int i = idx;
+		while (i < str.length()) {
+			if (getKanjiNumeral(str.charAt(i)) >= 0) i++;
+			else break;
 		}
 		return str.substring(idx, i);
 	}
@@ -2330,7 +4707,7 @@ public class DEF {
 			return CHTYPE_SYMBOL_AFTER;
 		}
 
-		if (SORT_BY_NATURAL_NUMBERS && (('0' <= ch && ch <= '9') || '.' == ch || ',' == ch)) {
+		if (SORT_BY_NATURAL_NUMBERS && (Character.isDigit(ch) || ch == '.' || ch == ',')) {
 			Logcat.d(logLevel, "TYPE=CHTYPE_NUM");
 			return CHTYPE_NUM;
 		}
@@ -2406,6 +4783,10 @@ public class DEF {
 			int len = key.length();
 			if (len >= 1 && key.startsWith("/")) {
 			} else if (len >= 6 && key.startsWith("smb://")) {
+				// SMB上のファイルの既読位置キャッシュ(createUrlの出力)。
+				// 既読位置サーバー同期(ReadPositionSyncClient)導入により、
+				// SMB上のファイルの既読位置はサーバー側が正となるため、端末間で持ち回る設定には含めない。
+				if (FileSelectActivity.getBookmarkSyncSet()) return false;
 			} else {
 				return false;
 			}
@@ -2499,13 +4880,14 @@ public class DEF {
 		if (url.length() <= 6) {
 			return url;
 		}
-		if (!url.startsWith("smb://") || user == null || user.isEmpty()) {
+		if (!url.startsWith("smb://") && !url.startsWith("http://") && !url.startsWith("https://") && !url.startsWith("ftp://") && !url.startsWith("ftps://") && !url.startsWith("sftp://") || user == null || user.isEmpty()) {
 			return url;
 		}
 		// サーバ名
 		String ret = "";
 		try {
-			ret = "smb://" + URLEncoder.encode(user, "UTF-8");
+			String host = (url.startsWith("smb://")) ? "smb://" : (url.startsWith("http://")) ? "http://" : (url.startsWith("ftp://")) ? "ftp://" : (url.startsWith("ftps://")) ? "ftps://" : (url.startsWith("sftp://")) ? "sftp://" : "";
+			ret = host + URLEncoder.encode(user, "UTF-8");
 			if (pass != null && !pass.isEmpty()) {
 				ret += ":" + URLEncoder.encode(pass, "UTF-8");
 			}
@@ -2515,6 +4897,167 @@ public class DEF {
 		ret += "@" + url.substring(6);
 		return ret;
 	}
+
+	/**
+	 * アーカイブ系拡張子(FileData.isArchive()が対象とする zip/rar/cbz/cbr等)のみを除去したベース名を返す。
+	 * txt/pdf/epub等の非アーカイブ形式は対象外(別コンテンツとして扱う)。
+	 * 例: "作品A.zip" と "作品A.rar" は同じ "作品A" になる。
+	 */
+	public static String stripArchiveExt(String filename) {
+		if (filename == null || filename.isEmpty()) {
+			return "";
+		}
+		if (!FileData.isArchive(filename)) {
+			return filename;
+		}
+		int idx = filename.lastIndexOf('.');
+		return idx > 0 ? filename.substring(0, idx) : filename;
+	}
+
+	// url(またはSharedPreferencesのキー)からファイル名部分だけを取り出す
+	private static String fileNameOfUrl(String url) {
+		if (url == null) {
+			return "";
+		}
+		String s = url;
+		if (s.endsWith("/")) {
+			s = s.substring(0, s.length() - 1);
+		}
+		int idx = s.lastIndexOf('/');
+		return idx >= 0 ? s.substring(idx + 1) : s;
+	}
+
+	// url(またはSharedPreferencesのキー)からサーバー(ホスト)部分までを取り出す。
+	// ローカルパス等スキームを持たない場合は絞り込みなし("")を返す。
+	private static String rootOfUrl(String url) {
+		if (url == null) {
+			return "";
+		}
+		int schemeIdx = url.indexOf("://");
+		if (schemeIdx < 0) {
+			return "";
+		}
+		int hostStart = schemeIdx + 3;
+		int hostEnd = url.indexOf('/', hostStart);
+		return hostEnd >= 0 ? url.substring(0, hostEnd + 1) : url + "/";
+	}
+
+	/**
+	 * 既読位置(SharedPreferences)を引くべきキーを解決する。まず完全一致(createUrlで作られる
+	 * 正確なキー)を試し、見つからなければ同一サーバー内でファイル名(アーカイブ拡張子は無視)が
+	 * 一致する直近のレコードのキーにフォールバックする。
+	 * これにより、ZIP<->RARの拡張子違いやディレクトリ移動後でも既読位置・既読/未読状態
+	 * ("キー"+"#maxpage"、"キー"+"#date"を含む)を一貫して引き継げる。
+	 * 書き込み側は変更しない(常に正確なキー=createUrl(url,user,pass)で保存される)ため、
+	 * データ移行は不要。フォールバックが見つからない場合は正確なキー(exactKey)をそのまま返す
+	 * (=既存動作どおり未読扱いになる)。
+	 */
+	public static String resolvePageKey(SharedPreferences prefs, String url, String user, String pass) {
+		String exactKey = createUrl(url, user, pass);
+		if (prefs.contains(exactKey)) {
+			return exactKey;
+		}
+
+		String targetName = fileNameOfUrl(url);
+		if (targetName.isEmpty()) {
+			return exactKey;
+		}
+		String targetBase = stripArchiveExt(targetName);
+		String targetRoot = rootOfUrl(exactKey);
+
+		java.util.Map<String, ?> all = prefs.getAll();
+		String bestKey = null;
+		int bestDate = -1;
+		for (String key : all.keySet()) {
+			if (key.endsWith("#maxpage") || key.endsWith("#date")) {
+				// 付随データのキーは対象外
+				continue;
+			}
+			if (!key.startsWith(targetRoot)) {
+				// 別サーバーは対象外
+				continue;
+			}
+			Object val = all.get(key);
+			if (!(val instanceof Integer)) {
+				continue;
+			}
+			String candidateBase = stripArchiveExt(fileNameOfUrl(key));
+			if (!candidateBase.equals(targetBase)) {
+				continue;
+			}
+			Object dateObj = all.get(key + "#date");
+			int date = (dateObj instanceof Integer) ? (Integer) dateObj : 0;
+			if (bestKey == null || date > bestDate) {
+				bestKey = key;
+				bestDate = date;
+			}
+		}
+		return bestKey != null ? bestKey : exactKey;
+	}
+
+	/**
+	 * 既読ページ位置を取得する({@link #resolvePageKey}のフォールバック込み)。
+	 * "#maxpage"/"#date"のような付随データを伴わない単純な参照(ビューア起動時の再開ページ等)向け。
+	 */
+	public static int getPageWithFallback(SharedPreferences prefs, String url, String user, String pass) {
+		return prefs.getInt(resolvePageKey(prefs, url, user, pass), PAGENUMBER_UNREAD);
+	}
+
+	/**
+	 * {@link #resolvePageKey}のフォールバック検索を、ファイル一覧表示のように大量のファイルへ
+	 * 繰り返し適用する場合向けに高速化するための事前インデックス。
+	 * (サーバールート + 拡張子除去ベース名) -> 最新の候補キー、という対応を全SharedPreferences
+	 * エントリを1回だけ走査して構築しておくことで、ファイル数 x 全エントリ数のスキャンを
+	 * 「全エントリを1回スキャン + ファイル数分のO(1)参照」に削減できる。
+	 * (一覧の全件を未読から既読に変えるような書き込みはこのインデックス構築後に反映されないため、
+	 * 1回のファイル一覧読み込みの間だけ使い捨てること。)
+	 */
+	public static Map<String, String> buildPageKeyIndex(SharedPreferences prefs) {
+		Map<String, String> index = new HashMap<String, String>();
+		Map<String, Integer> bestDate = new HashMap<String, Integer>();
+		Map<String, ?> all = prefs.getAll();
+		for (String key : all.keySet()) {
+			if (key.endsWith("#maxpage") || key.endsWith("#date")) {
+				// 付随データのキーは対象外
+				continue;
+			}
+			Object val = all.get(key);
+			if (!(val instanceof Integer)) {
+				continue;
+			}
+			String base = stripArchiveExt(fileNameOfUrl(key));
+			if (base.isEmpty()) {
+				continue;
+			}
+			String indexKey = rootOfUrl(key) + "\u0000" + base;
+			Object dateObj = all.get(key + "#date");
+			int date = (dateObj instanceof Integer) ? (Integer) dateObj : 0;
+			Integer prevDate = bestDate.get(indexKey);
+			if (prevDate == null || date > prevDate) {
+				bestDate.put(indexKey, date);
+				index.put(indexKey, key);
+			}
+		}
+		return index;
+	}
+
+	/**
+	 * {@link #buildPageKeyIndex}で事前構築したインデックスを使い、{@link #resolvePageKey}と
+	 * 同じ結果をO(1)で求める(フォールバック時の全件スキャンを避ける)。
+	 */
+	public static String resolvePageKeyIndexed(SharedPreferences prefs, String url, String user, String pass, Map<String, String> index) {
+		String exactKey = createUrl(url, user, pass);
+		if (prefs.contains(exactKey)) {
+			return exactKey;
+		}
+		String targetBase = stripArchiveExt(fileNameOfUrl(url));
+		if (targetBase.isEmpty()) {
+			return exactKey;
+		}
+		String found = index.get(rootOfUrl(exactKey) + "\u0000" + targetBase);
+		return found != null ? found : exactKey;
+	}
+
 
 
 	public static boolean CHAR_DETECT = true;
@@ -2544,11 +5087,16 @@ public class DEF {
 		String encoding = "UTF-8";
 		String dst;
 
+		if (bytes == null || offset < 0 || length <= 0 || offset >= bytes.length) {
+			// 空/範囲外のデータ(中身が空のファイルをそのまま読んだ場合など)は空文字列を返す
+			return "";
+		}
+
 		int tmp_offset = offset;
 		int tmp_length = length;
 
 		// UTF-8のBOMがあったら削除する
-		if( bytes[offset] == (byte)0xFE && bytes[offset+1] == (byte)0xFF ){
+		if( length >= 2 && bytes[offset] == (byte)0xFE && bytes[offset+1] == (byte)0xFF ){
 			tmp_offset = offset + 1;
 			tmp_length = length - 1;
 		}

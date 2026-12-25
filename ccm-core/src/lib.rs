@@ -16,6 +16,7 @@ mod lang;
 mod cache;
 mod colorunet;
 pub mod crash;
+mod frame_pool;
 pub mod gif_record;
 pub mod litert;
 pub mod motion;
@@ -122,6 +123,8 @@ struct Info {
     load_error: Option<String>,
     sizes: Sizes,
     has_reference: bool,
+    /// The reference in use is from a page the reader chose (`pick_reference`).
+    picked: bool,
     /// Set when a reference is learned for the current book.
     ref_changed: bool,
     stats: Stats,
@@ -148,6 +151,7 @@ static INFO: Mutex<Info> = Mutex::new(Info {
     load_error: None,
     sizes: Sizes { guided: 1152, small: 768 },
     has_reference: false,
+    picked: false,
     ref_changed: false,
     stats: Stats {
         last_ms: 0,
@@ -591,18 +595,113 @@ pub fn set_sizes(guided: usize, small: usize) {
 pub fn set_book(path: Option<PathBuf>) {
     open_book_keys(path.as_deref().map(keys_path));
     let mut s = lock();
-    s.reference = path
-        .as_deref()
-        .and_then(|p| std::fs::read(p).ok())
-        .and_then(|b| Reference::from_bytes(&b).ok());
+    // The page the reader chose wins over the cover (or the first color page).
+    let picked = path.as_deref().and_then(|p| read_reference(&picked_path(p)));
+    let from_pick = picked.is_some();
+    s.reference = picked.or_else(|| path.as_deref().and_then(read_reference));
     s.book_ref = path;
     let has = s.reference.is_some();
     drop(s);
     let mut i = info();
     i.has_reference = has;
+    i.picked = from_pick;
     i.ref_changed = false;
     drop(i);
     motion::clear_book();
+}
+
+/// The color features of a page the reader chose for a book, next to the book's own ones
+/// (`reference`), which stay for when the choice is given back.
+fn picked_path(reference: &Path) -> PathBuf {
+    reference.with_extension("picked")
+}
+
+fn read_reference(path: &Path) -> Option<Reference> {
+    std::fs::read(path).ok().and_then(|b| Reference::from_bytes(&b).ok())
+}
+
+/// The open book's colors follow a page the reader chose.
+pub fn has_picked() -> bool {
+    info().picked
+}
+
+pub const PICK_NOT_COLOR: i32 = 0;
+pub const PICK_OK: i32 = 1;
+/// The model in use does not follow a reference (the user's own model), or it is not there.
+pub const PICK_NO_MODEL: i32 = 2;
+
+/// The colored part of a page as (first column, width): all of it, or one half of a spread.
+fn color_part(px: &[u8], w: usize, h: usize, stride: usize) -> Option<(usize, usize)> {
+    let sc = scene::inspect(px, w, h, stride)?;
+    if w as f64 / h as f64 >= 1.14 && sc.left_color != sc.right_color {
+        let half = w / 2;
+        let (x, cw) = if sc.left_color { (0, half) } else { (half, w - half) };
+        return scene::inspect(&px[x * 4..], cw, h, stride).is_some_and(|c| c.reference_eligible).then_some((x, cw));
+    }
+    sc.reference_eligible.then_some((0, w))
+}
+
+/// The colors of `book` (its cover-features file) follow this page from now on, saved for the
+/// next time too. PICK_*, or RESULT_ERROR (also when another book was opened meanwhile).
+/// Blocks while a page is being colorized, so call it off the UI thread.
+pub fn pick_reference(book: &Path, px: &[u8], w: usize, h: usize, stride: usize) -> i32 {
+    let mut s = lock();
+    if s.book_ref.as_deref() != Some(book) {
+        return RESULT_ERROR;
+    }
+    let Some((x, cw)) = color_part(px, w, h, stride) else {
+        return PICK_NOT_COLOR;
+    };
+    ensure_loaded(&mut s);
+    let Slot::Ready(engine) = &s.slot else {
+        return PICK_NO_MODEL;
+    };
+    if !engine.has_encoder() {
+        return PICK_NO_MODEL;
+    }
+    let saved = engine
+        .reference_rgba(&px[x * 4..], cw, h, stride, Cancel::NONE)
+        .and_then(|r| save_reference(&picked_path(book), &r).map(|()| r));
+    match saved {
+        Ok(r) => {
+            s.reference = Some(r);
+            let mut i = info();
+            i.has_reference = true;
+            i.picked = true;
+            i.ref_changed = true;
+            drop(i);
+            log(LOG_INFO, "作品の色の基準: 選んだページの色にした");
+            PICK_OK
+        }
+        Err(e) => {
+            log(LOG_ERROR, &tr!("選んだページの色を覚えられません: {e}", "Cannot learn the colors of the chosen page: {e}", "无法记住所选页的颜色: {e}"));
+            RESULT_ERROR
+        }
+    }
+}
+
+/// Gives the choice back: the cover's (or first color page's) colors again, if known.
+pub fn unpick_reference(book: &Path) -> bool {
+    let mut s = lock();
+    if s.book_ref.as_deref() != Some(book) {
+        return false;
+    }
+    let path = picked_path(book);
+    if let Err(e) = std::fs::remove_file(&path) {
+        if e.kind() != std::io::ErrorKind::NotFound {
+            log(LOG_ERROR, &tr!("選んだ色の基準を消せません: {e}", "Cannot remove the chosen colors: {e}", "无法删除所选的颜色基准: {e}"));
+            return false;
+        }
+    }
+    s.reference = read_reference(book);
+    let has = s.reference.is_some();
+    let mut i = info();
+    i.has_reference = has;
+    i.picked = false;
+    i.ref_changed = true;
+    drop(i);
+    log(LOG_INFO, "作品の色の基準: 選んだページをやめた");
+    true
 }
 
 /// A page is being colorized right now (the motion analysis waits for it).
@@ -1761,6 +1860,46 @@ mod jni_api {
         }
     }
 
+    /// The colors of the book `ref_file` belongs to follow this ARGB_8888 Bitmap. PICK_* or -1.
+    #[no_mangle]
+    pub extern "system" fn Java_src_comitton_jni_CallCcmLibrary_nativePickReference(
+        mut env: JNIEnv,
+        _class: JClass,
+        ref_file: JString,
+        bitmap: JObject,
+    ) -> jint {
+        let Ok(book) = env.get_string(&ref_file).map(|s| PathBuf::from(String::from(s))) else {
+            return RESULT_ERROR;
+        };
+        #[cfg(target_os = "android")]
+        {
+            bitmap::with_pixels(&env, &bitmap, |px, w, h, stride| {
+                let len = stride * (h - 1) + w * 4;
+                let buf = unsafe { std::slice::from_raw_parts(px, len) };
+                std::panic::catch_unwind(|| pick_reference(&book, buf, w, h, stride)).unwrap_or(RESULT_ERROR)
+            })
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            let _ = (book, bitmap);
+            RESULT_ERROR
+        }
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_src_comitton_jni_CallCcmLibrary_nativeUnpickReference(
+        mut env: JNIEnv,
+        _class: JClass,
+        ref_file: JString,
+    ) -> jboolean {
+        env.get_string(&ref_file).is_ok_and(|s| unpick_reference(&PathBuf::from(String::from(s)))) as jboolean
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_src_comitton_jni_CallCcmLibrary_nativeHasPicked(_env: JNIEnv, _class: JClass) -> jboolean {
+        has_picked() as jboolean
+    }
+
     /// mode: 0 off, 1 stage 1 (LBP), 2 stage 2 640, 3 stage 2 1280.
     #[no_mangle]
     pub extern "system" fn Java_src_comitton_jni_CallCcmLibrary_nativeMotionConfig(
@@ -2083,6 +2222,53 @@ mod tests {
     fn serial() -> std::sync::MutexGuard<'static, ()> {
         static ONE: Mutex<()> = Mutex::new(());
         ONE.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    #[test]
+    fn a_chosen_page_wins_over_the_cover_until_it_is_given_back() {
+        let _one = serial();
+        let refs = std::env::temp_dir().join(format!("ccm-pick-{}", std::process::id()));
+        std::fs::create_dir_all(&refs).unwrap();
+        let (book, other) = (refs.join("a.bin"), refs.join("b.bin"));
+        let of = |v: f32| Reference { tokens: vec![v; 64 * 256], brake: v };
+        let used = || lock().reference.as_ref().map(|r| r.brake);
+        save_reference(&book, &of(1.)).unwrap();
+        set_book(Some(book.clone()));
+        assert_eq!((used(), has_picked()), (Some(1.), false));
+        save_reference(&picked_path(&book), &of(2.)).unwrap();
+        set_book(Some(book.clone()));
+        assert_eq!((used(), has_picked()), (Some(2.), true));
+        assert!(!unpick_reference(&other), "another book is open");
+        assert!(unpick_reference(&book));
+        assert_eq!((used(), has_picked()), (Some(1.), false));
+        assert!(!picked_path(&book).exists());
+
+        // Pages: 200 x 300, gray or in strong colors that differ from tile to tile.
+        let page = |w: usize, color: &dyn Fn(usize) -> bool| -> Vec<u8> {
+            (0..w * 300)
+                .flat_map(|i| {
+                    let (x, y) = (i % w, i / w);
+                    let k = (x / 25 + y / 25) % 3;
+                    if color(x) { [if k == 0 { 230 } else { 60 }, if k == 1 { 200 } else { 80 }, if k == 2 { 220 } else { 70 }, 255] } else { [if (x + y) % 9 == 0 { 20 } else { 240 }; 4] }
+                })
+                .collect()
+        };
+        let gray = page(200, &|_| false);
+        let full = page(200, &|_| true);
+        let spread = page(400, &|x| x >= 200);
+        assert_eq!(color_part(&gray, 200, 300, 800), None);
+        assert_eq!(color_part(&full, 200, 300, 800), Some((0, 200)));
+        assert_eq!(color_part(&spread, 400, 300, 1600), Some((200, 200)), "the colored half");
+        // No model here: nothing is chosen and nothing is written.
+        set_user_model(None);
+        set_model_dir(Some(PathBuf::from("/nonexistent")), 4);
+        assert_eq!(pick_reference(&book, &gray, 200, 300, 800), PICK_NOT_COLOR);
+        assert_eq!(pick_reference(&book, &full, 200, 300, 800), PICK_NO_MODEL);
+        assert_eq!(pick_reference(&other, &full, 200, 300, 800), RESULT_ERROR);
+        assert_eq!((used(), has_picked(), picked_path(&book).exists()), (Some(1.), false, false));
+        set_book(None);
+        set_model_dir(None, 4);
+        let _ = std::fs::remove_dir_all(&refs);
     }
 
     // Tests share the global state, so they run as one sequence.

@@ -17,14 +17,16 @@ public class FileData {
 	private static final String TAG = "FileData";
 
 	public static final short FILETYPE_PARENT = 0;
-	public static final short FILETYPE_DIR = 1;
-	public static final short FILETYPE_ARC = 2;
-	public static final short FILETYPE_IMG = 3;
-	public static final short FILETYPE_PDF = 4;
-	public static final short FILETYPE_TXT = 5;
-	public static final short FILETYPE_EPUB = 6;
-	public static final short FILETYPE_EPUB_SUB = 7;
-	public static final short FILETYPE_NONE = 8;
+	public static final short FILETYPE_SORT = 1;
+	public static final short FILETYPE_DIR = 2;
+	public static final short FILETYPE_ARC = 3;
+	public static final short FILETYPE_IMG = 4;
+	public static final short FILETYPE_PDF = 5;
+	public static final short FILETYPE_TXT = 6;
+	public static final short FILETYPE_EPUB = 7;
+	public static final short FILETYPE_EPUB_SUB = 8;
+	public static final short FILETYPE_NONE = 9;
+	public static final short FILETYPE_WEB = 10;
 
 	public static final short EXTTYPE_NONE = 0;
 	public static final short EXTTYPE_ZIP = 1;
@@ -34,6 +36,11 @@ public class FileData {
 	public static final short EXTTYPE_PNG = 5;
 	public static final short EXTTYPE_GIF = 6;
 	public static final short EXTTYPE_TXT = 7;
+	public static final short EXTTYPE_WEB = 8;
+	public static final short EXTTYPE_7Z = 9;
+	public static final short EXTTYPE_TAR = 10;
+	public static final short EXTTYPE_CAB = 11;
+	public static final short EXTTYPE_LZH = 12;
 	public static final short EXTTYPE_WEBP = 51;
 	public static final short EXTTYPE_AVIF = 52;
 	public static final short EXTTYPE_HEIF = 53;
@@ -41,6 +48,11 @@ public class FileData {
 	public static final short EXTTYPE_EPUB = 55;
 
 	private String name;
+	private String path;
+	private String mime;
+	private String result;
+	private Uri uri;
+	private boolean isdir;
 	private short type;		// ファイルタイプ
 	private short exttype;	// 拡張子タイプ
 	private int state;		// 読書状態
@@ -58,8 +70,26 @@ public class FileData {
 		setName(context, name);
 	}
 
+	public FileData (Context context, String name, String path, String mime, long date, long size, boolean isdir, Uri uri, String result) {
+		setName(context, name);
+		this.path = path;
+		this.mime = mime;
+		this.date = date;
+		this.size = size;
+		this.isdir = isdir;
+		this.uri = uri;
+		this.result = result;
+	}
+
 	public FileData (Context context, String name, long size, long date) {
 		this(context, name);
+		setSize(size);
+		setDate(date);
+	}
+
+	// リスト表示用に特別に用意(htmlを認識させるため)
+	public FileData (Context context, String name, long size, long date, boolean dummy) {
+		setName(context, name, true);
 		setSize(size);
 		setDate(date);
 	}
@@ -77,6 +107,21 @@ public class FileData {
 	public String getName() {
 		return name;
 	}
+	public String getPath() {
+		return path;
+	}
+	public String getMime() {
+		return mime;
+	}
+	public String getResult() {
+		return result;
+	}
+	public boolean getIsdir() {
+		return isdir;
+	}
+	public Uri geturi() {
+		return uri;
+	}
 	public static String getName(String filepath) {
 		return filepath.substring(filepath.lastIndexOf("/") + 1);
 	}
@@ -84,6 +129,13 @@ public class FileData {
 	public void setName(Context context, String name) {
 		this.name = name;
 		setType(context, name);
+		setExtType(context, name);
+	}
+
+	// リスト表示用に特別に用意(htmlを認識させるため)
+	public void setName(Context context, String name, boolean dummy) {
+		this.name = name;
+		setType(context, name, true);
 		setExtType(context, name);
 	}
 
@@ -123,6 +175,11 @@ public class FileData {
 		setType(getType(context, filepath));
 	}
 
+	// リスト表示用に特別に用意(htmlを認識させるため)
+	private void setType(Context context, String filepath, boolean dummy) {
+		setType(getType(context, filepath, true));
+	}
+
 	public short getExtType() {
 		return exttype;
 	}
@@ -156,6 +213,42 @@ public class FileData {
 		if (isEpubSub(filename)) {
 			return FILETYPE_EPUB_SUB;
 		}
+		if (isWeb(filename)) {
+			return FILETYPE_WEB;
+		}
+		return FILETYPE_NONE;
+	}
+
+	// リスト表示用に特別に用意(htmlを認識させるため)
+	public static short getType(Context context, String filepath, boolean dummy) {
+		int logLevel = Logcat.LOG_LEVEL_WARN;
+		String filename = FileAccess.filename(context, filepath);
+		Logcat.d(logLevel, "開始します. filepath=" + filepath + ", filename=" + filename);
+
+		if (filename.equals("..")) {
+			return FILETYPE_PARENT;
+		}
+		if (filename.endsWith("/")) {
+			return FILETYPE_DIR;
+		}
+		if (isArchive(filename)) {
+			return FILETYPE_ARC;
+		}
+		if (isImage(context, filename)) {
+			return FILETYPE_IMG;
+		}
+		if (isPdf(filename)) {
+			return FILETYPE_PDF;
+		}
+		if (isText(filename)) {
+			return FILETYPE_TXT;
+		}
+		if (isEpub(filename)) {
+			return FILETYPE_EPUB;
+		}
+		if (isWeb(filename)) {
+			return FILETYPE_WEB;
+		}
 		return FILETYPE_NONE;
 	}
 
@@ -174,8 +267,11 @@ public class FileData {
 		if (filename.endsWith(".pdf")) {
 			return EXTTYPE_PDF;
 		}
-		if (filename.endsWith(".txt") || filename.endsWith(".xhtml") || filename.endsWith(".html")) {
+		if (filename.endsWith(".txt") || filename.endsWith(".xhtml")) {
 			return EXTTYPE_TXT;
+		}
+		if (filename.endsWith(".html") || filename.endsWith(".htm")) {
+			return EXTTYPE_WEB;
 		}
 		if (filename.endsWith(".jpg") || filename.endsWith(".jpeg")) {
 			return EXTTYPE_JPG;
@@ -197,6 +293,18 @@ public class FileData {
 		}
 		if (filename.endsWith(".jxl")) {
 			return EXTTYPE_JXL;
+		}
+		if (filename.endsWith(".7z") || filename.endsWith(".cb7")) {
+			return EXTTYPE_7Z;
+		}
+		if (filename.endsWith(".tar") || filename.endsWith(".cbt")) {
+			return EXTTYPE_TAR;
+		}
+		if (filename.endsWith(".cab")) {
+			return EXTTYPE_CAB;
+		}
+		if (filename.endsWith(".lzh")) {
+			return EXTTYPE_LZH;
 		}
 		return EXTTYPE_NONE;
 	}
@@ -291,7 +399,7 @@ public class FileData {
 
 	public static boolean isArchive(String filepath) {
 		String filename = filepath.toLowerCase();
-		return filename.endsWith(".zip") || filename.endsWith(".rar") || filename.endsWith(".cbz") || filename.endsWith(".cbr");
+		return filename.endsWith(".zip") || filename.endsWith(".rar") || filename.endsWith(".cbz") || filename.endsWith(".cbr") || filename.endsWith(".7z") || filename.endsWith(".tar") || filename.endsWith(".cab") || filename.endsWith(".cb7") || filename.endsWith(".cbt") || filename.endsWith(".lzh");
 	}
 	public static boolean isZip(String filepath) {
 		String filename = filepath.toLowerCase();
@@ -300,6 +408,22 @@ public class FileData {
 	public static boolean isRar(String filepath) {
 		String filename = filepath.toLowerCase();
 		return filename.endsWith(".rar") || filename.endsWith(".cbr");
+	}
+	public static boolean is7z(String filepath) {
+		String filename = filepath.toLowerCase();
+		return filename.endsWith(".7z") || filename.endsWith(".cb7");
+	}
+	public static boolean istar(String filepath) {
+		String filename = filepath.toLowerCase();
+		return filename.endsWith(".tar") || filename.endsWith(".cbt");
+	}
+	public static boolean iscab(String filepath) {
+		String filename = filepath.toLowerCase();
+		return filename.endsWith(".cab");
+	}
+	public static boolean islzh(String filepath) {
+		String filename = filepath.toLowerCase();
+		return filename.endsWith(".lzh");
 	}
 	public static boolean isPdf(String filepath) {
 		String filename = filepath.toLowerCase();
@@ -311,11 +435,15 @@ public class FileData {
 	}
 	public static boolean isEpubSub(String filepath) {
 		String filename = filepath.toLowerCase();
-		return filename.endsWith(".css") || filename.endsWith(".xml") || filename.endsWith(".opf") || filename.endsWith(".ncx");
+		return filename.endsWith(".css") || filename.endsWith(".xml") || filename.endsWith(".opf") || filename.endsWith(".ncx") || filename.endsWith(".html");
 	}
 	public static boolean isText(String filepath) {
 		String filename = filepath.toLowerCase();
-		return filename.endsWith(".txt") || filename.endsWith(".xhtml") || filename.endsWith(".html");
+		return filename.endsWith(".txt") || filename.endsWith(".xhtml");
+	}
+	public static boolean isWeb(String filepath) {
+		String filename = filepath.toLowerCase();
+		return filename.endsWith(".html") || filename.endsWith(".htm");
 	}
 
 	public static String getMimeType(Context context, String filepath) {
@@ -331,6 +459,18 @@ public class FileData {
 		if (extType == FileData.EXTTYPE_RAR) {
 			return "application/x-rar-compressed";
 		}
+		if (extType == FileData.EXTTYPE_7Z) {
+			return "application/x-7z-compressed";
+		}
+		if (extType == FileData.EXTTYPE_TAR) {
+			return "application/x-tar";
+		}
+		if (extType == FileData.EXTTYPE_CAB) {
+			return "application/vnd.ms-cab-compressed";
+		}
+		if (extType == FileData.EXTTYPE_LZH) {
+			return "application/x-lzh-compressed";
+		}
 		if (extType == FileData.EXTTYPE_PDF) {
 			return "application/pdf";
 		}
@@ -339,7 +479,12 @@ public class FileData {
 				return "text/plain";
 			} else if (filepath.toLowerCase().endsWith(".xhtml")) {
 				return "application/xhtml+xml";
-			} else if (filepath.toLowerCase().endsWith(".html")) {
+			}
+		}
+		if (extType == FileData.EXTTYPE_WEB) {
+			if (filepath.toLowerCase().endsWith(".html")) {
+				return "application/html";
+			} else if (filepath.toLowerCase().endsWith(".htm")) {
 				return "application/html";
 			}
 		}

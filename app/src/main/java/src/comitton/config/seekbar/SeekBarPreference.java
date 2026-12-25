@@ -2,6 +2,8 @@ package src.comitton.config.seekbar;
 
 import src.comitton.common.DEF;
 import jp.dip.muracoro.comittonx.R;
+import src.comitton.dialog.ImageConfigDialog;
+
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.SharedPreferences.Editor;
@@ -92,11 +94,11 @@ public class SeekBarPreference extends DialogPreference implements SeekBar.OnSee
 
 	public void setKey(String key) {
 		mKey = key;
-		if (mKey.equals(DEF.KEY_CLICKAREA) || mKey.equals(DEF.KEY_PAGERANGE) || mKey.equals(DEF.KEY_TAPRANGE)) {
+		if (mKey.equals(DEF.KEY_CLICKAREA) || mKey.equals(DEF.KEY_PAGERANGE) || mKey.equals(DEF.KEY_TAPRANGE) || mKey.equals(DEF.KEY_STATUSAREA) || mKey.equals(DEF.KEY_NAVIGATIONAREA)) {
 			mSummary1 = mContext.getString(R.string.unitSumm1);
 			mSummary2 = "";
 		}
-		if (mKey.equals(DEF.KEY_MARGIN)) {
+		else if (mKey.equals(DEF.KEY_MARGIN)) {
 			mSummary1 = mContext.getString(R.string.rangeSumm1);
 			mSummary2 = "";
 		}
@@ -104,7 +106,7 @@ public class SeekBarPreference extends DialogPreference implements SeekBar.OnSee
 			mSummary1 = mContext.getString(R.string.scrlSumm1);
 			mSummary2 = mContext.getString(R.string.scrlSumm2);
 		}
-		else if (mKey.equals(DEF.KEY_LONGTAP) || mKey.equals(DEF.KEY_MENULONGTAP) || mKey.equals(DEF.KEY_EFFECTTIME) || mKey.equals(DEF.KEY_AUTOPLAY)) {
+		else if (mKey.equals(DEF.KEY_LONGTAP) || mKey.equals(DEF.KEY_MENULONGTAP) || mKey.equals(DEF.KEY_EFFECTTIME) || mKey.equals(DEF.KEY_AUTOPLAY) || mKey.equals(DEF.KEY_IMAGEDIALOGSTARTTIME)) {
 			mSummary1 = mContext.getString(R.string.msecSumm1);
 			mSummary2 = "";
 		}
@@ -148,11 +150,11 @@ public class SeekBarPreference extends DialogPreference implements SeekBar.OnSee
 			mSummary1 = mContext.getString(R.string.mSizeSumm1);
 			mSummary2 = mContext.getString(R.string.mSizeSumm2);
 		}
-		else if (mKey.equals(DEF.KEY_MEMNEXT) || mKey.equals(DEF.KEY_MEMPREV)) {
+		else if (mKey.equals(DEF.KEY_MEMNEXT) || mKey.equals(DEF.KEY_MEMPREV) || mKey.equals(DEF.KEY_MEMLIMIT)) {
 			mSummary1 = mContext.getString(R.string.mPageSumm1);
 			mSummary2 = "";
 		}
-		else if (mKey.equals(DEF.KEY_VOLSCRL) || mKey.equals(DEF.KEY_NOISESCRL)) {
+		else if (mKey.equals(DEF.KEY_VOLSCRL) || mKey.equals(DEF.KEY_NOISESCRL) || mKey.equals(DEF.KEY_SCRLDIAG)) {
 			mSummary1 = mContext.getString(R.string.unitSumm1);
 			mSummary2 = "";
 		}
@@ -160,21 +162,49 @@ public class SeekBarPreference extends DialogPreference implements SeekBar.OnSee
 			mSummary1 = "";
 			mSummary2 = "";
 		}
-		else if (mKey.equals(DEF.KEY_TX_FONTTOP) || mKey.equals(DEF.KEY_TX_FONTBODY) || mKey.equals(DEF.KEY_TX_FONTRUBI) || mKey.equals(DEF.KEY_TX_FONTINFO)) {
+		else if (mKey.equals(DEF.KEY_TX_FONTTOP) || mKey.equals(DEF.KEY_TX_FONTBODY) || mKey.equals(DEF.KEY_TX_FONTRUBI) || mKey.equals(DEF.KEY_TX_FONTINFO) || mKey.equals(DEF.KEY_EP_FONTINFO)) {
 			mSummary1 = mContext.getString(R.string.unitSumm1);
+			mSummary2 = "";
+		}
+		else if (mKey.equals(DEF.KEY_EP_FONTTEXT) || mKey.equals(DEF.KEY_EP_FONTBODY) || mKey.equals(DEF.KEY_CORNERTOUCHHLIMIT)) {
+			mSummary1 = mContext.getString(R.string.srngSumm2);
 			mSummary2 = "";
 		}
 		else if (mKey.equals(DEF.KEY_TX_SPACEW) || mKey.equals(DEF.KEY_TX_SPACEH)) {
 			mSummary1 = mContext.getString(R.string.rangeSumm1);
 			mSummary2 = "";
 		}
-		else if (mKey.equals(DEF.KEY_TX_MARGINW) || mKey.equals(DEF.KEY_TX_MARGINH)) {
+		else if (mKey.equals(DEF.KEY_TX_MARGINW) || mKey.equals(DEF.KEY_TX_MARGINH) || mKey.equals(DEF.KEY_EP_MARGINW) || mKey.equals(DEF.KEY_EP_MARGINH)) {
 			mSummary1 = mContext.getString(R.string.rangeSumm1);
 			mSummary2 = "";
 		}
 		else if (mKey.equals(DEF.KEY_SCRLRNGW) || mKey.equals(DEF.KEY_SCRLRNGH) || mKey.equals(DEF.KEY_TX_SCRLRNGW) || mKey.equals(DEF.KEY_TX_SCRLRNGH)) {
 			mSummary1 = mContext.getString(R.string.srngSumm1);
 			mSummary2 = mContext.getString(R.string.srngSumm2);
+		}
+		else if (mKey.equals(DEF.KEY_MarginSpace) || mKey.equals(DEF.KEY_MarginStart) || mKey.equals(DEF.KEY_MarginRange) || mKey.equals(DEF.KEY_MarginLimit) || mKey.equals(DEF.KEY_CORNERENDIWIDTHLEVEL) || mKey.equals(DEF.KEY_CORNERENDIHEIGHTLEVEL) || mKey.equals(DEF.KEY_CORNERENDTWIDTHLEVEL) || mKey.equals(DEF.KEY_CORNERENDTHEIGHTLEVEL)) {
+			mSummary1 = "";
+			mSummary2 = mContext.getString(R.string.srngSumm2);
+		}
+		else if (mKey.equals(DEF.KEY_MarginLevel) || mKey.equals(DEF.KEY_BOOKSHELFEDGELEVEL)) {
+			mSummary1 = "";
+			mSummary2 = "";
+		}
+		else if (mKey.equals(DEF.KEY_THUMBNAILTOPSPACE) || mKey.equals(DEF.KEY_THUMBNAILBOTTOMSPACE) || mKey.equals(DEF.KEY_FILENAMEBOTTOMSPACE)) {
+			mSummary1 = mContext.getString(R.string.unitSumm1);
+			mSummary2 = "";
+		}
+		else if (mKey.equals(DEF.KEY_BOOKSHELFBRIGHTLEVEL)) {
+			mSummary1 = mContext.getString(R.string.srngSumm2);
+			mSummary2 = "";
+		}
+		else if (mKey.equals(DEF.KEY_WEBVIEWSHARPEN) || mKey.equals(DEF.KEY_WEBVIEWBRIGHT) || mKey.equals(DEF.KEY_WEBVIEWGAMMA) || mKey.equals(DEF.KEY_WEBVIEWCONTRAST) || mKey.equals(DEF.KEY_WEBVIEWHUE) || mKey.equals(DEF.KEY_WEBVIEWSATURATION) || mKey.equals(DEF.KEY_WEBVIEWKELVIN) || mKey.equals(DEF.KEY_WEBVIEWREDLEVEL) || mKey.equals(DEF.KEY_WEBVIEWGREENLEVEL) || mKey.equals(DEF.KEY_WEBVIEWBLUELEVEL) || mKey.equals(DEF.KEY_LISTTHUMBRATIO) || mKey.equals(DEF.KEY_TILETHUMBRATIO)) {
+			mSummary1 = "";
+			mSummary2 = "";
+		}
+		else if (mKey.equals(DEF.KEY_TABSEEK)) {
+			mSummary1 = mContext.getString(R.string.unitSumm1);
+			mSummary2 = "";
 		}
 		else {
 			mSummary1 = mContext.getString(R.string.pixSumm1);
@@ -198,7 +228,7 @@ public class SeekBarPreference extends DialogPreference implements SeekBar.OnSee
 	private String getSummaryString(int num) {
 		String strSummary;
 
-		if (mKey.equals(DEF.KEY_CLICKAREA)) {
+		if (mKey.equals(DEF.KEY_CLICKAREA) || mKey.equals(DEF.KEY_STATUSAREA) || mKey.equals(DEF.KEY_NAVIGATIONAREA)) {
 			strSummary = DEF.getClickAreaStr(num, mSummary1);
 		}
 		else if (mKey.equals(DEF.KEY_TAPRANGE)) {
@@ -207,7 +237,7 @@ public class SeekBarPreference extends DialogPreference implements SeekBar.OnSee
 		else if (mKey.equals(DEF.KEY_PAGERANGE)) {
 			strSummary = DEF.getPageRangeStr(num, mSummary1);
 		}
-		else if (mKey.equals(DEF.KEY_MARGIN)) {
+		else if (mKey.equals(DEF.KEY_MARGIN) || mKey.equals(DEF.KEY_CORNERTOUCHHLIMIT)) {
 			strSummary = DEF.getMarginStr(num, mSummary1);
 		}
 		else if (mKey.equals(DEF.KEY_SCROLL)) {
@@ -216,7 +246,7 @@ public class SeekBarPreference extends DialogPreference implements SeekBar.OnSee
 		else if (mKey.equals(DEF.KEY_LONGTAP)) {
 			strSummary = DEF.getMSecStr200(num, mSummary1);
 		}
-		else if (mKey.equals(DEF.KEY_MENULONGTAP)) {
+		else if (mKey.equals(DEF.KEY_MENULONGTAP) || mKey.equals(DEF.KEY_IMAGEDIALOGSTARTTIME)) {
 			strSummary = DEF.getMSecStr100(num, mSummary1);
 		}
 		else if (mKey.equals(DEF.KEY_EFFECTTIME)) {
@@ -255,16 +285,19 @@ public class SeekBarPreference extends DialogPreference implements SeekBar.OnSee
 		else if (mKey.equals(DEF.KEY_LISTTHUMBSEEK)) {
 			strSummary = DEF.getListThumbSeekStr(num, mSummary1);
 		}
-		else if (mKey.equals(DEF.KEY_TX_FONTTOP) || mKey.equals(DEF.KEY_TX_FONTBODY) || mKey.equals(DEF.KEY_TX_FONTRUBI) || mKey.equals(DEF.KEY_TX_FONTINFO)) {
+		else if (mKey.equals(DEF.KEY_TX_FONTTOP) || mKey.equals(DEF.KEY_TX_FONTBODY) || mKey.equals(DEF.KEY_TX_FONTRUBI) || mKey.equals(DEF.KEY_TX_FONTINFO) || mKey.equals(DEF.KEY_EP_FONTINFO)) {
 			strSummary = DEF.getFontSpStr(num, mSummary1);
+		}
+		else if (mKey.equals(DEF.KEY_EP_FONTTEXT) || mKey.equals(DEF.KEY_EP_FONTBODY)) {
+			strSummary = DEF.getDispMarginStr(num, mSummary1);
 		}
 		else if (mKey.equals(DEF.KEY_MEMSIZE)) {
 			strSummary = DEF.getMemSizeStr(num, mSummary1, mSummary2);
 		}
-		else if (mKey.equals(DEF.KEY_MEMNEXT) || mKey.equals(DEF.KEY_MEMPREV)) {
+		else if (mKey.equals(DEF.KEY_MEMNEXT) || mKey.equals(DEF.KEY_MEMPREV) || mKey.equals(DEF.KEY_MEMLIMIT)) {
 			strSummary = DEF.getMemPageStr(num, mSummary1);
 		}
-		else if (mKey.equals(DEF.KEY_VOLSCRL) || mKey.equals(DEF.KEY_NOISESCRL)) {
+		else if (mKey.equals(DEF.KEY_VOLSCRL) || mKey.equals(DEF.KEY_NOISESCRL) || mKey.equals(DEF.KEY_SCRLDIAG)) {
 			strSummary = DEF.getScrlSpeedStr(num, mSummary1);
 		}
 		else if (mKey.equals(DEF.KEY_NOISEUNDER) || mKey.equals(DEF.KEY_NOISEOVER)) {
@@ -273,12 +306,57 @@ public class SeekBarPreference extends DialogPreference implements SeekBar.OnSee
 		else if (mKey.equals(DEF.KEY_TX_SPACEW) || mKey.equals(DEF.KEY_TX_SPACEH)) {
 			strSummary = DEF.getTextSpaceStr(num, mSummary1);
 		}
-		else if (mKey.equals(DEF.KEY_TX_MARGINW) || mKey.equals(DEF.KEY_TX_MARGINH)) {
+		else if (mKey.equals(DEF.KEY_TX_MARGINW) || mKey.equals(DEF.KEY_TX_MARGINH) || mKey.equals(DEF.KEY_EP_MARGINW) || mKey.equals(DEF.KEY_EP_MARGINH)) {
 			strSummary = DEF.getDispMarginStr(num, mSummary1);
 		}
 		else if (mKey.equals(DEF.KEY_SCRLRNGW) || mKey.equals(DEF.KEY_SCRLRNGH) || mKey.equals(DEF.KEY_TX_SCRLRNGW) || mKey.equals(DEF.KEY_TX_SCRLRNGH)) {
 			// スクロール範囲
 			strSummary = DEF.getScrlRangeStr(num, mSummary1, mSummary2);
+		}
+		else if (mKey.equals(DEF.KEY_MarginSpace) || mKey.equals(DEF.KEY_MarginRange) || mKey.equals(DEF.KEY_MarginLimit) || mKey.equals(DEF.KEY_CORNERENDIWIDTHLEVEL) || mKey.equals(DEF.KEY_CORNERENDIHEIGHTLEVEL) || mKey.equals(DEF.KEY_CORNERENDTWIDTHLEVEL) || mKey.equals(DEF.KEY_CORNERENDTHEIGHTLEVEL)) {
+			strSummary = String.valueOf(num) + mSummary2;
+		}
+		else if (mKey.equals(DEF.KEY_MarginStart)) {
+			strSummary = String.valueOf((float)num / 10) + mSummary2;
+		}
+		else if (mKey.equals(DEF.KEY_MarginLevel) || mKey.equals(DEF.KEY_BOOKSHELFEDGELEVEL)) {
+			strSummary = String.valueOf(num);
+		}
+		else if (mKey.equals(DEF.KEY_THUMBNAILTOPSPACE) || mKey.equals(DEF.KEY_THUMBNAILBOTTOMSPACE) || mKey.equals(DEF.KEY_FILENAMEBOTTOMSPACE) || mKey.equals(DEF.KEY_BOOKSHELFBRIGHTLEVEL)) {
+			strSummary = String.valueOf(num) + " " + mSummary1;
+		}
+		else if (mKey.equals(DEF.KEY_WEBVIEWSHARPEN)) {
+			strSummary = ImageConfigDialog.getSharpenStr(getContext(), num);
+		}
+		else if (mKey.equals(DEF.KEY_WEBVIEWBRIGHT)) {
+			strSummary = ImageConfigDialog.getBrightGammaStr(getContext(), num);
+		}
+		else if (mKey.equals(DEF.KEY_WEBVIEWGAMMA)) {
+			strSummary = ImageConfigDialog.getBrightGammaStr(getContext(), num);
+		}
+		else if (mKey.equals(DEF.KEY_WEBVIEWCONTRAST)) {
+			strSummary = ImageConfigDialog.getContrastStr(num);
+		}
+		else if (mKey.equals(DEF.KEY_WEBVIEWHUE)) {
+			strSummary = ImageConfigDialog.getHueStr(getContext(), num);
+		}
+		else if (mKey.equals(DEF.KEY_WEBVIEWSATURATION)) {
+			strSummary = ImageConfigDialog.getSaturationStr(num);
+		}
+		else if (mKey.equals(DEF.KEY_WEBVIEWKELVIN)) {
+			strSummary = ImageConfigDialog.getKelvinStr(getContext(), num);
+		}
+		else if (mKey.equals(DEF.KEY_WEBVIEWREDLEVEL) || mKey.equals(DEF.KEY_WEBVIEWGREENLEVEL) || mKey.equals(DEF.KEY_WEBVIEWBLUELEVEL)) {
+			strSummary = ImageConfigDialog.getRgbLevelStr(num);
+		}
+		else if (mKey.equals(DEF.KEY_LISTTHUMBRATIO)) {
+			strSummary = DEF.getListThumbRatioStr(num);
+		}
+		else if (mKey.equals(DEF.KEY_TILETHUMBRATIO)) {
+			strSummary = DEF.getTileThumbRatioStr(num);
+		}
+		else if (mKey.equals(DEF.KEY_TABSEEK)) {
+			strSummary = DEF.getTabSeekStr(num, mSummary1);
 		}
 		else {
 			strSummary = DEF.getSizeStr(num, mSummary1, mSummary2);

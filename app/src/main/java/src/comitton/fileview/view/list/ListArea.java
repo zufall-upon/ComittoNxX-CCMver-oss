@@ -298,9 +298,10 @@ public class ListArea implements Handler.Callback, ScrollMoveListener {
 					mTouchDraw = false;
 					update(true);
 					mListNoticeListener.onItemClick(mListType, mTouchIndex, point);
-					mTouchIndex = -1;
+					// カーソル位置はタップした項目にする(-1にしてから計算するとX=-1になっていた)
 					mCursorPosX = mTouchIndex % mColumnNum;
 					mCursorPosY = mTouchIndex / mColumnNum;
+					mTouchIndex = -1;
 				}
 				mLongClickMsg = null;
 				break;
@@ -419,8 +420,7 @@ public class ListArea implements Handler.Callback, ScrollMoveListener {
 		}
 
 		// 初期状態を通知
-		updateBottomRowPos();
-		mListNoticeListener.onScrollChanged(mListType, mTopRow * mColumnNum, ((mBottomRow + 1) * mColumnNum) - 1);
+		mListNoticeListener.onScrollChanged(mListType, mTopRow * mColumnNum, mTopRow * mColumnNum + mDispRange);
 	}
 
 	// 座標からインデックスを求める
@@ -519,8 +519,7 @@ public class ListArea implements Handler.Callback, ScrollMoveListener {
 //		mTopPos = pos;
 //		if (oldtop != mTopRow) {
 //			// 先頭インデックスの変更通知
-//			updateBottomRowPos();
-//			mListNoticeListener.onScrollChanged(mListType, mTopRow * mColumnNum, ((mBottomRow + 1) * mColumnNum) - 1);
+//			mListNoticeListener.onScrollChanged(mListType, mTopRow * mColumnNum, mTopRow * mColumnNum + mDispRange);
 //		}
 	}
 
@@ -570,19 +569,10 @@ public class ListArea implements Handler.Callback, ScrollMoveListener {
 		}
 		mTopRow = row;
 		mTopPos = pos;
-		updateBottomRowPos();
-		if (oldtop != mTopRow || oldbottom != mBottomRow) {
+		if (oldtop != mTopRow) {
 			// 先頭インデックスの変更通知
-			mListNoticeListener.onScrollChanged(mListType, mTopRow * mColumnNum, ((mBottomRow + 1) * mColumnNum) - 1);
+			mListNoticeListener.onScrollChanged(mListType, mTopRow * mColumnNum, mTopRow * mColumnNum + mDispRange);
 		}
-	}
-
-	public void sendDispRange() {
-		int logLevel = Logcat.LOG_LEVEL_WARN;
-		Logcat.d(logLevel,"開始します. mListType=" + mListType + ", mTopRow=" + mTopRow + ", mColumnNum=" + mColumnNum + ", mDispRange=" + mDispRange);
-		// リスト最終項目を返す
-		updateBottomRowPos();
-		mListNoticeListener.onScrollChanged(mListType, mTopRow * mColumnNum, ((mBottomRow + 1) * mColumnNum) - 1);
 	}
 
 	protected short getRowHeight(int row) {
@@ -809,7 +799,7 @@ public class ListArea implements Handler.Callback, ScrollMoveListener {
 		doOperation(true);
 		updateBottomRowPos();
 
-		if (mCursorDisp && keycode == KeyEvent.KEYCODE_ENTER || keycode == KeyEvent.KEYCODE_DPAD_CENTER) {
+		if (mCursorDisp && (keycode == KeyEvent.KEYCODE_ENTER || keycode == KeyEvent.KEYCODE_DPAD_CENTER)) {
 			// 改行はカーソル移動とは分けて処理
 			int index = mCursorPosY * mColumnNum + mCursorPosX; 
 			if (isDown) {
@@ -835,6 +825,8 @@ public class ListArea implements Handler.Callback, ScrollMoveListener {
 		int x = mCursorPosX;
 		int y = mCursorPosY;
 		int top = mTopRow;
+		boolean dowm = false;
+		boolean up = false;
 		if (mTopRow < mRowNum - 1 && mTopPos < 0) {
 			// 少しでも隠れていたら次の項目
 			top  ++;
@@ -853,9 +845,11 @@ public class ListArea implements Handler.Callback, ScrollMoveListener {
     		switch (keycode) {
     			case KeyEvent.KEYCODE_DPAD_DOWN:
     				y ++;
+    				dowm = true;
     				break;
     			case KeyEvent.KEYCODE_DPAD_UP:
     				y --;
+    				up = true;
     				break;
     			case KeyEvent.KEYCODE_DPAD_RIGHT:
     				x ++;
@@ -865,9 +859,11 @@ public class ListArea implements Handler.Callback, ScrollMoveListener {
     				break;
 				case KeyEvent.KEYCODE_MOVE_HOME:
 					y = 0;
+    				up = true;
 					break;
 				case KeyEvent.KEYCODE_MOVE_END:
 					y = mRowNum - 1;
+    				dowm = true;
 					break;
     		}
 
@@ -882,6 +878,7 @@ public class ListArea implements Handler.Callback, ScrollMoveListener {
     			if (y < mRowNum - 1) {
     				y ++;
     				x = 0;
+    				dowm = true;
     			}
     			else {
     				x = mColumnNum - 1;
@@ -891,6 +888,7 @@ public class ListArea implements Handler.Callback, ScrollMoveListener {
     			if (y > 0) {
     				y --;
     				x = mColumnNum - 1;
+    				up = true;
     			}
     			else {
     				x = 0;
@@ -904,10 +902,10 @@ public class ListArea implements Handler.Callback, ScrollMoveListener {
 			}
 		}
 		
-		if (y < top) {
+		if (y < top && up) {
 			setTopRowPos(y, (int)(20 * mDensity));
 		}
-		if (y > mBottomRow) {
+		if (y > mBottomRow - 1 && y * getRowHeight(y) > mAreaHeight - getRowHeight(y) && dowm) {
 			int h = getRowHeight(y); 
 			setTopRowPos(y, mAreaHeight - h - 20);
 		}

@@ -33,3 +33,24 @@
     public static *** d(...);
     public static *** i(...);
 }
+
+# 7-Zip-JBindingの全クラス・全メソッドをそのまま保持する
+-keep class net.sf.sevenzipjbinding.** { *; }
+
+# 警告を無視する
+-dontwarn net.sf.sevenzipjbinding.**
+
+# ネイティブコード(JNI)との紐付けを保持する
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
+
+# ExternalFilterData だけを対象にする
+-keep class src.comitton.common.ExternalFilterData {
+    *;
+}
+# commons-net/jschの全クラス・全メソッドをそのまま保持する
+-keep class org.apache.commons.net.** { *; }
+-dontwarn org.apache.commons.net.**
+-keep class com.jcraft.jsch.** { *; }
+-dontwarn com.jcraft.jsch.**

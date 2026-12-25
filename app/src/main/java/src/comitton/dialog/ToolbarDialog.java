@@ -1,11 +1,14 @@
 package src.comitton.dialog;
 
+import static src.comitton.dialog.PageThumbnail.mThumView;
+
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.DialogInterface;
 import android.content.res.Resources;
 import android.graphics.Rect;
 import android.os.Bundle;
+import android.os.Handler;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -33,21 +36,23 @@ import src.comitton.imageview.PageSelectListener;
 public class ToolbarDialog extends ImmersiveDialog implements
 		OnClickListener, OnSeekBarChangeListener, DialogInterface.OnDismissListener {
 
-	protected PageSelectListener mListener = null;
+	protected static PageSelectListener mListener = null;
 	protected Activity mActivity;
 
 	// パラメータ
 	protected boolean mViewer;
 	protected boolean mDirTree;
 	protected int mShareType = DEF.SHARE_SINGLE;
-	protected int mPage;
-	protected int mMaxPage;
-	protected boolean mReverse;
-	protected boolean mAutoApply;
+	protected static int mPage;
+	protected static int mMaxPage;
+	protected static boolean mReverse;
+	protected static boolean mAutoApply;
 
 	protected boolean mShare;
-	protected SeekBar mSeekPage;
+	protected static SeekBar mSeekPage;
 
+	// ツールバーを動的に表示する変更に伴いコメントアウトにした
+	/*
 	private AppCompatImageButton mBtnLeftMost;
 	private AppCompatImageButton mBtnLeft100;
 	private AppCompatImageButton mBtnLeft10;
@@ -73,14 +78,24 @@ public class ToolbarDialog extends ImmersiveDialog implements
 	private AppCompatImageButton mBtnShareRightPage;
 	private AppCompatImageButton mBtnRotate;
 	private AppCompatImageButton mBtnRotateImage;
-	private AppCompatImageButton mBtnCcmColor;	// ComiColorMate
 	private AppCompatImageButton mBtnSelectThum;
 	private AppCompatImageButton mBtnTrimThumb;
 	private AppCompatImageButton mBtnControl;
 	private AppCompatImageButton mBtnMenu;
 	private AppCompatImageButton mBtnConfig;
 	private AppCompatImageButton mBtnEditButton;
+	private AppCompatImageButton mBtnProfile1;
+	private AppCompatImageButton mBtnProfile2;
+	private AppCompatImageButton mBtnProfile3;
+	private AppCompatImageButton mBtnProfile4;
+	private AppCompatImageButton mBtnProfile5;
+	private AppCompatImageButton mBtnProfile6;
+	private AppCompatImageButton mBtnProfile7;
+	private AppCompatImageButton mBtnProfile8;
+	private AppCompatImageButton mBtnProfile9;
+	private AppCompatImageButton mBtnProfile10;
 
+	*/
 	public ToolbarDialog(AppCompatActivity activity, @StyleRes int themeResId) {
 		super(activity, themeResId);
 		Window dlgWindow = getWindow();
@@ -108,7 +123,7 @@ public class ToolbarDialog extends ImmersiveDialog implements
 		setOnDismissListener(this);
 	}
 
-	public void setParams(boolean viewer, int page, int maxpage, boolean reverse,boolean dirtree) {
+	public void setParams(boolean viewer, int page, int maxpage, boolean reverse,boolean dirtree, Handler handler) {
 		mViewer = viewer;
 		mPage = page;
 		mMaxPage = maxpage;
@@ -117,6 +132,8 @@ public class ToolbarDialog extends ImmersiveDialog implements
 	}
 
 	public void setShareType(int shareType) {
+		// ツールバーを動的に表示する変更に伴いコメントアウトにした
+		/*
 		mShareType = shareType;
 		if (mShare) {
 			if (mShareType == DEF.SHARE_SINGLE) {
@@ -129,6 +146,7 @@ public class ToolbarDialog extends ImmersiveDialog implements
 				mBtnShareRightPage.setVisibility(View.VISIBLE);
 			}
 		}
+		*/
 	}
 
 	@SuppressLint("SuspiciousIndentation")
@@ -150,6 +168,8 @@ public class ToolbarDialog extends ImmersiveDialog implements
 		setProgress(mPage, false);
 		mSeekPage.setOnSeekBarChangeListener(this);
 
+		// ツールバーを動的に表示する変更に伴いコメントアウトにした
+		/*
 		mBtnLeftMost = (AppCompatImageButton) this.findViewById(R.id.leftmost);
 		mBtnLeft100 = (AppCompatImageButton) this.findViewById(R.id.left100);
 		mBtnLeft10  = (AppCompatImageButton) this.findViewById(R.id.left10);
@@ -185,13 +205,22 @@ public class ToolbarDialog extends ImmersiveDialog implements
 		mBtnShareRightPage = (AppCompatImageButton) this.findViewById(R.id.share_right_page);
 		mBtnRotate = (AppCompatImageButton) this.findViewById(R.id.rotate);
 		mBtnRotateImage = (AppCompatImageButton) this.findViewById(R.id.rotate_image);
-		mBtnCcmColor = (AppCompatImageButton) this.findViewById(R.id.ccm_color);
 		mBtnSelectThum = (AppCompatImageButton) this.findViewById(R.id.select_thumb);
 		mBtnTrimThumb = (AppCompatImageButton) this.findViewById(R.id.trimming_thumb);
 		mBtnControl = (AppCompatImageButton) this.findViewById(R.id.control);
 		mBtnMenu = (AppCompatImageButton) this.findViewById(R.id.menu);
 		mBtnConfig = (AppCompatImageButton) this.findViewById(R.id.config);
 		mBtnEditButton = (AppCompatImageButton) this.findViewById(R.id.edit_button);
+		mBtnProfile1 = (AppCompatImageButton) this.findViewById(R.id.profile1);
+		mBtnProfile2 = (AppCompatImageButton) this.findViewById(R.id.profile2);
+		mBtnProfile3 = (AppCompatImageButton) this.findViewById(R.id.profile3);
+		mBtnProfile4 = (AppCompatImageButton) this.findViewById(R.id.profile4);
+		mBtnProfile5 = (AppCompatImageButton) this.findViewById(R.id.profile5);
+		mBtnProfile6 = (AppCompatImageButton) this.findViewById(R.id.profile6);
+		mBtnProfile7 = (AppCompatImageButton) this.findViewById(R.id.profile7);
+		mBtnProfile8 = (AppCompatImageButton) this.findViewById(R.id.profile8);
+		mBtnProfile9 = (AppCompatImageButton) this.findViewById(R.id.profile9);
+		mBtnProfile10 = (AppCompatImageButton) this.findViewById(R.id.profile10);
 
 		mBtnBookLeft.setOnClickListener(this);
 		mBtnBookRight.setOnClickListener(this);
@@ -208,19 +237,22 @@ public class ToolbarDialog extends ImmersiveDialog implements
 		mBtnShareRightPage.setOnClickListener(this);
 		mBtnRotate.setOnClickListener(this);
 		mBtnRotateImage.setOnClickListener(this);
-		mBtnCcmColor.setOnClickListener(this);
-		mBtnCcmColor.setOnLongClickListener(v -> {
-			dismiss();
-			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_CCM_SETTINGS);
-			return true;
-		});
-		updateCcmColorButton();
 		mBtnSelectThum.setOnClickListener(this);
 		mBtnTrimThumb.setOnClickListener(this);
 		mBtnControl.setOnClickListener(this);
 		mBtnMenu.setOnClickListener(this);
 		mBtnConfig.setOnClickListener(this);
 		mBtnEditButton.setOnClickListener(this);
+		mBtnProfile1.setOnClickListener(this);
+		mBtnProfile2.setOnClickListener(this);
+		mBtnProfile3.setOnClickListener(this);
+		mBtnProfile4.setOnClickListener(this);
+		mBtnProfile5.setOnClickListener(this);
+		mBtnProfile6.setOnClickListener(this);
+		mBtnProfile7.setOnClickListener(this);
+		mBtnProfile8.setOnClickListener(this);
+		mBtnProfile9.setOnClickListener(this);
+		mBtnProfile10.setOnClickListener(this);
 
 		boolean[] states = ToolbarEditDialog.loadToolbarState(mActivity);
 		Logcat.d(logLevel, "states[]=" + Arrays.toString(states));
@@ -356,12 +388,6 @@ public class ToolbarDialog extends ImmersiveDialog implements
 					}
 					break;
 				}
-				case DEF.TOOLBAR_CCM_COLOR: {
-					if (!states[i] || mViewer == DEF.TEXT_VIEWER) {
-						mBtnCcmColor.setVisibility(View.GONE);
-					}
-					break;
-				}
 				case DEF.TOOLBAR_ROTATE_IMAGE: {
 					if (!states[i] || mViewer == DEF.TEXT_VIEWER) {
 						mBtnRotateImage.setVisibility(View.GONE);
@@ -404,8 +430,69 @@ public class ToolbarDialog extends ImmersiveDialog implements
 					}
 					break;
 				}
+				case DEF.TOOLBAR_PROFILE1: {
+					if (!states[i]) {
+						mBtnProfile1.setVisibility(View.GONE);
+					}
+					break;
+				}
+				case DEF.TOOLBAR_PROFILE2: {
+					if (!states[i]) {
+						mBtnProfile2.setVisibility(View.GONE);
+					}
+					break;
+				}
+				case DEF.TOOLBAR_PROFILE3: {
+					if (!states[i]) {
+						mBtnProfile3.setVisibility(View.GONE);
+					}
+					break;
+				}
+				case DEF.TOOLBAR_PROFILE4: {
+					if (!states[i]) {
+						mBtnProfile4.setVisibility(View.GONE);
+					}
+					break;
+				}
+				case DEF.TOOLBAR_PROFILE5: {
+					if (!states[i]) {
+						mBtnProfile5.setVisibility(View.GONE);
+					}
+					break;
+				}
+				case DEF.TOOLBAR_PROFILE6: {
+					if (!states[i]) {
+						mBtnProfile6.setVisibility(View.GONE);
+					}
+					break;
+				}
+				case DEF.TOOLBAR_PROFILE7: {
+					if (!states[i]) {
+						mBtnProfile7.setVisibility(View.GONE);
+					}
+					break;
+				}
+				case DEF.TOOLBAR_PROFILE8: {
+					if (!states[i]) {
+						mBtnProfile8.setVisibility(View.GONE);
+					}
+					break;
+				}
+				case DEF.TOOLBAR_PROFILE9: {
+					if (!states[i]) {
+						mBtnProfile9.setVisibility(View.GONE);
+					}
+					break;
+				}
+				case DEF.TOOLBAR_PROFILE10: {
+					if (!states[i]) {
+						mBtnProfile10.setVisibility(View.GONE);
+					}
+					break;
+				}
 			}
 		}
+		*/
 	}
 
 	@Override
@@ -421,6 +508,8 @@ public class ToolbarDialog extends ImmersiveDialog implements
 		Resources res = mActivity.getResources();
 		float ratio = ToolbarEditDialog.getToolbarRatio(mActivity);
 
+		// ツールバーを動的に表示する変更に伴いコメントアウトにした
+		/*
 		// ボタンのサイズを変更する
 		zoom(res, mBtnLeftMost, ratio);
 		zoom(res, mBtnLeft100, ratio);
@@ -447,37 +536,259 @@ public class ToolbarDialog extends ImmersiveDialog implements
 		zoom(res, mBtnShareRightPage, ratio);
 		zoom(res, mBtnRotate, ratio);
 		zoom(res, mBtnRotateImage, ratio);
-		zoom(res, mBtnCcmColor, ratio);
 		zoom(res, mBtnSelectThum, ratio);
 		zoom(res, mBtnTrimThumb, ratio);
 		zoom(res, mBtnControl, ratio);
 		zoom(res, mBtnMenu, ratio);
 		zoom(res, mBtnConfig, ratio);
 		zoom(res, mBtnEditButton, ratio);
+		zoom(res, mBtnProfile1, ratio);
+		zoom(res, mBtnProfile2, ratio);
+		zoom(res, mBtnProfile3, ratio);
+		zoom(res, mBtnProfile4, ratio);
+		zoom(res, mBtnProfile5, ratio);
+		zoom(res, mBtnProfile6, ratio);
+		zoom(res, mBtnProfile7, ratio);
+		zoom(res, mBtnProfile8, ratio);
+		zoom(res, mBtnProfile9, ratio);
+		zoom(res, mBtnProfile10, ratio);
+		*/
 	}
 
 	private void zoom(Resources resources, ImageButton imageButton, float ratio){
+		// ツールバーを動的に表示する変更に伴いコメントアウトにした
+		/*
 		// ボタンのサイズを変更する
 		imageButton.setImageDrawable(ImageAccess.zoom(resources, imageButton.getDrawable(), ratio));
 		imageButton.setPadding((int)(imageButton.getPaddingLeft() * ratio), (int)(imageButton.getPaddingTop() * ratio), (int)(mBtnLeftMost.getPaddingRight() * ratio), (int)(mBtnLeftMost.getPaddingBottom() * ratio));
 		imageButton.getLayoutParams().height = (int)(imageButton.getHeight() * ratio);
 		imageButton.getLayoutParams().width = (int)(imageButton.getWidth() * ratio);
 		imageButton.requestLayout();
-	}
-
-	/** ComiColorMate: AI着色がオンの間はボタンを色付きにする */
-	private void updateCcmColorButton() {
-		if (mBtnCcmColor == null) return;
-		int color = src.comitton.jni.CallCcmLibrary.coloringOn() ? 0xFFFFB74D : 0xFFFFFFFF;
-		androidx.core.widget.ImageViewCompat.setImageTintList(mBtnCcmColor, android.content.res.ColorStateList.valueOf(color));
+		*/
 	}
 
 	public void setPageSelectListear(PageSelectListener listener) {
 		mListener = listener;
 	}
 
+	// ツールバーのタッチイベントの実行
+	public static void SetListner(int index) {
+		switch (index) {
+			case DEF.TOOLBAR_EVENT_BOOK_LEFT:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_BOOK_LEFT);
+				break;
+			case DEF.TOOLBAR_EVENT_BOOK_RIGHT:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_BOOK_RIGHT);
+				break;
+			case DEF.TOOLBAR_EVENT_BOOKMARK_LEFT:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_BOOKMARK_LEFT);
+				break;
+			case DEF.TOOLBAR_EVENT_BOOKMARK_RIGHT:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_BOOKMARK_RIGHT);
+				break;
+			case DEF.TOOLBAR_EVENT_THUMB_SLIDER:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_THUMB_SLIDER);
+				break;
+			case DEF.TOOLBAR_EVENT_DIR_TREE:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_DIR_TREE);
+				break;
+			case DEF.TOOLBAR_EVENT_TOC:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_TOC);
+				break;
+			case DEF.TOOLBAR_EVENT_FAVORITE:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_FAVORITE);
+				break;
+			case DEF.TOOLBAR_EVENT_ADD_FAVORITE:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_ADD_FAVORITE);
+				break;
+			case DEF.TOOLBAR_EVENT_SEARCH:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_SEARCH);
+				break;
+			case DEF.TOOLBAR_EVENT_SHARE:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_SHARE);
+				break;
+			case DEF.TOOLBAR_EVENT_ROTATE:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_ROTATE);
+				break;
+			case DEF.TOOLBAR_EVENT_ROTATE_IMAGE:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_ROTATE_IMAGE);
+				break;
+			case DEF.TOOLBAR_EVENT_SELECT_THUMB:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_SELECT_THUMB);
+				break;
+			case DEF.TOOLBAR_EVENT_TRIM_THUMB:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_TRIM_THUMB);
+				break;
+			case DEF.TOOLBAR_EVENT_CONTROL:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_CONTROL);
+				break;
+			case DEF.TOOLBAR_EVENT_MENU:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_MENU);
+				break;
+			case DEF.TOOLBAR_EVENT_CONFIG:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_CONFIG);
+				break;
+			case DEF.TOOLBAR_EVENT_EDIT_TOOLBAR:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_EDIT_TOOLBAR);
+				break;
+			case DEF.TOOLBAR_EVENT_PROFILE1:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE1);
+				break;
+			case DEF.TOOLBAR_EVENT_PROFILE2:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE2);
+				break;
+			case DEF.TOOLBAR_EVENT_PROFILE3:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE3);
+				break;
+			case DEF.TOOLBAR_EVENT_PROFILE4:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE4);
+				break;
+			case DEF.TOOLBAR_EVENT_PROFILE5:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE5);
+				break;
+			case DEF.TOOLBAR_EVENT_PROFILE6:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE6);
+				break;
+			case DEF.TOOLBAR_EVENT_PROFILE7:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE7);
+				break;
+			case DEF.TOOLBAR_EVENT_PROFILE8:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE8);
+				break;
+			case DEF.TOOLBAR_EVENT_PROFILE9:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE9);
+				break;
+			case DEF.TOOLBAR_EVENT_PROFILE10:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE10);
+				break;
+			case DEF.TOOLBAR_EVENT_LEFTSCROLL:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_LEFTSCROLL);
+				break;
+			case DEF.TOOLBAR_EVENT_RIGHTSCROLL:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_RIGHTSCROLL);
+				break;
+			case DEF.TOOLBAR_EVENT_GLASSPLUS:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_GLASSPLUS);
+				break;
+			case DEF.TOOLBAR_EVENT_GLASSMINUS:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_GLASSMINUS);
+				break;
+			case DEF.TOOLBAR_EVENT_ZOOMRESET:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_ZOOMRESET);
+				break;
+			case DEF.TOOLBAR_EVENT_PLAYPAUSE:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PLAYPAUSE);
+				break;
+			case DEF.TOOLBAR_EVENT_NAVIBACK:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_NAVIBACK);
+				break;
+			case DEF.TOOLBAR_EVENT_RELOAD:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_RELOAD);
+				break;
+			case DEF.TOOLBAR_EVENT_SHIFT_LEFT:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_SHIFT_LEFT);
+				break;
+			case DEF.TOOLBAR_EVENT_SHIFT_RIGHT:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_SHIFT_RIGHT);
+				break;
+			case DEF.TOOLBAR_EVENT_DOWNLOADIMAGE:
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_DOWNLOADIMAGE);
+				break;
+			case DEF.TOOLBAR_EVENT_CCM_COLOR:	// ComiColorMate
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_CCM_COLOR);
+				break;
+			case DEF.TOOLBAR_EVENT_CCM_SETTINGS:	// ComiColorMate（長押し）
+				mListener.onSelectPageSelectDialog(DEF.TOOLBAR_CCM_SETTINGS);
+				break;
+		}
+		if (index > DEF.TOOLBAR_EVENT_PAGE_RESET) {
+			return;
+		}
+		int page = calcProgress(mSeekPage.getProgress());
+		switch (index) {
+			case DEF.TOOLBAR_EVENT_LEFTMOST:
+				if (mReverse) {
+					page = mMaxPage - 1;
+				} else {
+					page = 0;
+				}
+				break;
+			case DEF.TOOLBAR_EVENT_LEFT100:
+				if (mReverse) {
+					page += 100;
+				} else {
+					page -= 100;
+				}
+				break;
+			case DEF.TOOLBAR_EVENT_LEFT10:
+				if (mReverse) {
+					page += 10;
+				} else {
+					page -= 10;
+				}
+				break;
+			case DEF.TOOLBAR_EVENT_LEFT1:
+				if (mReverse) {
+					page += 1;
+				} else {
+					page -= 1;
+				}
+				break;
+			case DEF.TOOLBAR_EVENT_RIGHT1:
+				if (mReverse) {
+					page -= 1;
+				} else {
+					page += 1;
+				}
+				break;
+			case DEF.TOOLBAR_EVENT_RIGHT10:
+				if (mReverse) {
+					page -= 10;
+				} else {
+					page += 10;
+				}
+				break;
+			case DEF.TOOLBAR_EVENT_RIGHT100:
+				if (mReverse) {
+					page -= 100;
+				} else {
+					page += 100;
+				}
+				break;
+			case DEF.TOOLBAR_EVENT_RIGHTMOST:
+				if (mReverse) {
+					page = 0;
+				} else {
+					page = mMaxPage - 1;
+				}
+				break;
+			case DEF.TOOLBAR_EVENT_PAGE_RESET:
+				// ページ選択をリセット
+				page = mPage;
+				break;
+		}
+		// ページ選択の場合
+		if (page < 0) {
+			page = 0;
+		} else if (page >= mMaxPage) {
+			page = mMaxPage - 1;
+		}
+
+		// 設定と通知
+		if (mAutoApply) {
+			mListener.onSelectPage(page);
+		}
+		setProgress(page, false);
+		// シークバーを移動させてもonProgressChangedへ飛ばないので直接操作する
+		if (mThumView != null) {
+			mThumView.setPosition(page);
+		}
+	}
+
 	@Override
 	public void onClick(View v) {
+		// ツールバーを動的に表示する変更に伴いコメントアウトにした
+		/*
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		// ボタンクリック
 
@@ -524,10 +835,6 @@ public class ToolbarDialog extends ImmersiveDialog implements
 		else if (mBtnRotate == v) {
 			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_ROTATE);
 		}
-		else if (mBtnCcmColor == v) {
-			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_CCM_COLOR);
-			updateCcmColorButton();
-		}
 		else if (mBtnRotateImage == v) {
 			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_ROTATE_IMAGE);
 		}
@@ -548,6 +855,36 @@ public class ToolbarDialog extends ImmersiveDialog implements
 		}
 		else if (mBtnEditButton == v) {
 			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_EDIT_TOOLBAR);
+		}
+		else if (mBtnProfile1 == v) {
+			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE1);
+		}
+		else if (mBtnProfile2 == v) {
+			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE2);
+		}
+		else if (mBtnProfile3 == v) {
+			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE3);
+		}
+		else if (mBtnProfile4 == v) {
+			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE4);
+		}
+		else if (mBtnProfile5 == v) {
+			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE5);
+		}
+		else if (mBtnProfile6 == v) {
+			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE6);
+		}
+		else if (mBtnProfile7 == v) {
+			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE7);
+		}
+		else if (mBtnProfile8 == v) {
+			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE8);
+		}
+		else if (mBtnProfile9 == v) {
+			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE9);
+		}
+		else if (mBtnProfile10 == v) {
+			mListener.onSelectPageSelectDialog(DEF.TOOLBAR_PROFILE10);
 		}
 
 		else {
@@ -631,9 +968,10 @@ public class ToolbarDialog extends ImmersiveDialog implements
 			}
 			setProgress(page, false);
 		}
+		*/
 	}
 
-	protected void setProgress(int pos, boolean fromThumb) {
+	protected static void setProgress(int pos, boolean fromThumb) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "pos=" + pos);
 		//if (debug) {DEF.StackTrace("ToolbarDialog", "setProgress:");}
@@ -649,7 +987,7 @@ public class ToolbarDialog extends ImmersiveDialog implements
 		mSeekPage.setProgress(convpos);
 	}
 
-	protected int calcProgress(int pos) {
+	protected static int calcProgress(int pos) {
 		int convpos;
 
 		if (!mReverse) {

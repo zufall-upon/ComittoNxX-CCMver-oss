@@ -19,6 +19,7 @@ set(
   comitton/ImageThumbnail.cpp
   comitton/ImageScaleLinear.cpp
   comitton/ImageScaleCubic.cpp
+  comitton/ImageScaleLanczos3.cpp
   comitton/ImageScaleNear.cpp
   comitton/ImageScale.cpp
   comitton/ImageBright.cpp
@@ -29,6 +30,8 @@ set(
   comitton/ImageGray.cpp
   comitton/ImageColorize.cpp
   comitton/ImageHalf.cpp
+  comitton/ImageColorMatrix.cpp
+  comitton/ImageExternalFilter.cpp
   comitton/callImage.cpp
   comitton/TextCommon.cpp
   comitton/callText.cpp

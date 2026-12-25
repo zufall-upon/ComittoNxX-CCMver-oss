@@ -2,6 +2,7 @@ package src.comitton.config;
 
 import java.io.File;
 
+import src.comitton.config.seekbar.CornerTouchHLimitSeekbar;
 import src.comitton.config.seekbar.TextFontBodySeekbar;
 import src.comitton.config.seekbar.TextFontInfoSeekbar;
 import src.comitton.config.seekbar.TextFontRubiSeekbar;
@@ -12,6 +13,7 @@ import src.comitton.config.seekbar.TextScrlRngHSeekbar;
 import src.comitton.config.seekbar.TextScrlRngWSeekbar;
 import src.comitton.config.seekbar.TextSpaceHSeekbar;
 import src.comitton.config.seekbar.TextSpaceWSeekbar;
+import src.comitton.config.SetCommonActivity;
 import src.comitton.helpview.HelpActivity;
 import src.comitton.common.DEF;
 
@@ -22,11 +24,17 @@ import android.content.SharedPreferences.OnSharedPreferenceChangeListener;
 import android.content.res.Resources;
 import android.os.Bundle;
 import android.os.Environment;
+import android.preference.CheckBoxPreference;
 import android.preference.ListPreference;
 import android.preference.Preference;
 import android.preference.Preference.OnPreferenceClickListener;
 import android.preference.PreferenceActivity;
 import android.preference.PreferenceScreen;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.ListAdapter;
+
+import androidx.preference.PreferenceManager;
 
 public class SetTextActivity extends PreferenceActivity implements OnSharedPreferenceChangeListener {
 	private TextFontTopSeekbar mFontTop;
@@ -53,8 +61,15 @@ public class SetTextActivity extends PreferenceActivity implements OnSharedPrefe
 	private ListPreference mLastPage;
 	private ListPreference mPageSel;
 
+	private CheckBoxPreference mCornerTouchLimitEnable;
+	private CornerTouchHLimitSeekbar mCornerTouchHLimit;
+
 	private OperationPreference mTapPattern;
 	private TimeAndBatteryPreference mTimeAndBattery;
+
+	private boolean mNotice = false;
+	private boolean mImmEnable = false;
+	private final int mSdkVersion = android.os.Build.VERSION.SDK_INT;
 
 	public static final int[] ScaleName =
 		{ R.string.selsize00	// 元のサイズで表示
@@ -69,7 +84,12 @@ public class SetTextActivity extends PreferenceActivity implements OnSharedPrefe
 		{ R.string.rota00		// 回転あり
 		, R.string.rota01		// 縦固定
 		, R.string.rota02		// 横固定
-		, R.string.rota03 };	// 縦固定(90°回転)
+		, R.string.rota03		// 縦固定(90°回転)
+		, R.string.rota04		// 回転あり(縦上下反転)
+		, R.string.rota05		// 回転あり(横上下反転)
+		, R.string.rota06		// 回転あり(縦横上下反転)
+		, R.string.rota07		// 縦固定(上下反転)
+		, R.string.rota08 };	// 横固定(上下反転)
 	public static final int[] PaperName =
 		{ R.string.paper00		// 縦画面サイズ
 		, R.string.paper01		// 800×1280
@@ -113,6 +133,22 @@ public class SetTextActivity extends PreferenceActivity implements OnSharedPrefe
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
 
+		SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
+
+		mNotice = SetCommonActivity.getForceHideStatusBar(sharedPreferences);
+		if (mNotice) {
+			// 通知領域非表示
+			getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+		}
+		mImmEnable = SetCommonActivity.getForceHideNavigationBar(sharedPreferences);
+		if (mImmEnable && mSdkVersion >= 19) {
+			int uiOptions = getWindow().getDecorView().getSystemUiVisibility();
+				uiOptions |= View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+				uiOptions |= View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+				getWindow().getDecorView().setSystemUiVisibility(uiOptions);
+		}
+		SetCommonActivity.SetOrientationEventListener(this, sharedPreferences);
+
 		addPreferencesFromResource(R.xml.text);
 		mFontTop  = (TextFontTopSeekbar)getPreferenceScreen().findPreference(DEF.KEY_TX_FONTTOP);
 		mFontBody = (TextFontBodySeekbar)getPreferenceScreen().findPreference(DEF.KEY_TX_FONTBODY);
@@ -144,6 +180,8 @@ public class SetTextActivity extends PreferenceActivity implements OnSharedPrefe
 		mPageSel = (ListPreference)getPreferenceScreen().findPreference(DEF.KEY_TX_PAGESELECT);
 
 		mTimeAndBattery = (TimeAndBatteryPreference) getPreferenceScreen().findPreference(DEF.KEY_TIMEANDBATTERY);
+		mCornerTouchLimitEnable = (CheckBoxPreference) findPreference(DEF.KEY_CORNERTOUCHLIMITENABLE);
+		mCornerTouchHLimit = (CornerTouchHLimitSeekbar)getPreferenceScreen().findPreference(DEF.KEY_CORNERTOUCHHLIMIT);
 
 
 		mResources = getResources();
@@ -192,6 +230,9 @@ public class SetTextActivity extends PreferenceActivity implements OnSharedPrefe
 		mFontName.setEntryValues(values);
 		mFontName.setDefaultValue(values[0]);
 
+		// ListViewの位置を元に戻す
+		ListViewScrollUtils.restorePosition(this, getListView());
+
 		// 項目選択
 		PreferenceScreen onlineHelp = (PreferenceScreen) findPreference(DEF.KEY_TEXTHELP);
 		onlineHelp.setOnPreferenceClickListener(new OnPreferenceClickListener() {
@@ -208,6 +249,134 @@ public class SetTextActivity extends PreferenceActivity implements OnSharedPrefe
 				return true;
 			}
 		});
+
+		if (!getCornerTouchLimitEnable(sharedPreferences)) {
+			mCornerTouchHLimit.setEnabled(false);
+		}
+		mCornerTouchLimitEnable.setOnPreferenceChangeListener(new android.preference.Preference.OnPreferenceChangeListener() {
+			@Override
+			public boolean onPreferenceChange(android.preference.Preference preference, Object newValue) {
+				// newValue には新しいチェック状態(Boolean)が入ってくる
+				boolean isChecked = (Boolean) newValue;
+				mCornerTouchHLimit.setEnabled(isChecked);
+				// trueを返すと設定値が保存される
+				return true;
+			}
+		});
+		ButtonPreferenceCategory displaystatusatstartupCategory = (ButtonPreferenceCategory) findPreference("displaystatusatstartup_category");
+		if (displaystatusatstartupCategory != null) {
+			displaystatusatstartupCategory.setOnButtonClickListener(() -> {
+				// 初期設定に戻す
+				SharedPreferences.Editor ed = sharedPreferences.edit();
+				ed.putString(DEF.KEY_TX_INISCALE, "2");
+				ed.putString(DEF.KEY_TX_INITVIEW, "2");
+				ed.putString(DEF.KEY_TX_PAPER, "0");
+				ed.apply();
+				// アクティビティを再起動
+				ListViewScrollUtils.restartActivityWithPosition(this, getListView());
+			});
+		}
+		ButtonPreferenceCategory displayrelatedCategory = (ButtonPreferenceCategory) findPreference("displayrelated_category");
+		if (displayrelatedCategory != null) {
+			displayrelatedCategory.setOnButtonClickListener(() -> {
+				// 初期設定に戻す
+				SharedPreferences.Editor ed = sharedPreferences.edit();
+				ed.putString(DEF.KEY_TX_PICSIZE, "0");
+				ed.putBoolean(DEF.KEY_TX_NOTICE, true);
+				ed.putBoolean(DEF.KEY_TX_NOSLEEP, false);
+				ed.putString(DEF.KEY_TX_VIEWROTA, "0");
+				ed.putBoolean(DEF.KEY_TX_CMARGIN, true);
+				ed.putBoolean(DEF.KEY_TX_CSHADOW, false);
+				ed.putBoolean(DEF.KEY_TX_EFFECT, true);
+				ed.putInt(DEF.KEY_TX_SCRLRNGW, DEF.DEFAULT_TX_SCRLRNGW);
+				ed.putInt(DEF.KEY_TX_SCRLRNGH, DEF.DEFAULT_TX_SCRLRNGH);
+				ed.putString(DEF.KEY_VIEWPT , "0");
+				ed.putBoolean(DEF.KEY_PREVREV, true);
+				ed.putBoolean(DEF.KEY_TIMEDISP, DEF.DEFAULT_TIMEDISP);
+				ed.putInt(DEF.KEY_TIMEFORMAT, DEF.DEFAULT_TIMEFORMAT);
+				ed.putInt(DEF.KEY_TIMEPOS, DEF.DEFAULT_TIMEPOS);
+				ed.putInt(DEF.KEY_TIMESIZE, DEF.DEFAULT_TIMESIZE);
+				ed.putInt(DEF.KEY_TIMECOLOR, DEF.DEFAULT_TIMECOLOR);
+				ed.putBoolean(DEF.KEY_REDUCED, false);
+				ed.apply();
+				// アクティビティを再起動
+				ListViewScrollUtils.restartActivityWithPosition(this, getListView());
+			});
+		}
+		ButtonPreferenceCategory operationrelatedCategory = (ButtonPreferenceCategory) findPreference("operationrelated_category");
+		if (operationrelatedCategory != null) {
+			operationrelatedCategory.setOnButtonClickListener(() -> {
+				// 初期設定に戻す
+				SharedPreferences.Editor ed = sharedPreferences.edit();
+				ed.putBoolean(DEF.KEY_RETURNKLISTVIEW, true);
+				ed.putBoolean(DEF.KEY_CONFIRMBACK, true);
+				ed.putString(DEF.KEY_LASTPAGE, "1");
+				ed.putInt(DEF.KEY_TAPPATTERN, DEF.DEFAULT_TAPPATTERN);
+				ed.putBoolean(DEF.KEY_CHGPAGE, DEF.DEFAULT_CHGPAGE);
+				ed.putBoolean(DEF.KEY_VIBFLAG, false);
+				ed.putString(DEF.KEY_VOLKEY, "1");
+				ed.putBoolean(DEF.KEY_TAPSCRL, false);
+				ed.putBoolean(DEF.KEY_FLICKPAGE, true);
+				ed.putBoolean(DEF.KEY_FLICKEDGE, true);
+				ed.putBoolean(DEF.KEY_CHGFLICK, false);
+				ed.putString(DEF.KEY_TX_PAGESELECT, "1");
+				ed.putBoolean(DEF.KEY_CHGPAGEKEY, DEF.DEFAULT_CHGPAGEKEY);
+				ed.putBoolean(DEF.KEY_SORTCHGPAGE, DEF.DEFAULT_SORTCHGPAGE);
+				ed.putBoolean(DEF.KEY_DISABLEPAGEBUTTON, false);
+				ed.putBoolean(DEF.KEY_TX_DISABLETEXTINFO, false);
+				ed.putBoolean(DEF.KEY_CORNERTOUCHLIMITENABLE, false);
+				ed.putInt(DEF.KEY_CORNERTOUCHHLIMIT, DEF.DEFAULT_CORNERTOUCHHLIMIT);
+				ed.apply();
+				// アクティビティを再起動
+				ListViewScrollUtils.restartActivityWithPosition(this, getListView());
+			});
+		}
+		ButtonPreferenceCategory fontsettingCategory = (ButtonPreferenceCategory) findPreference("fontsetting_category");
+		if (fontsettingCategory != null) {
+			fontsettingCategory.setOnButtonClickListener(() -> {
+				// 初期設定に戻す
+				SharedPreferences.Editor ed = sharedPreferences.edit();
+				ed.putString(DEF.KEY_TX_FONTNAME, "");
+				ed.putInt(DEF.KEY_TX_FONTTOP, DEF.DEFAULT_TX_FONTTOP);
+				ed.putInt(DEF.KEY_TX_FONTBODY, DEF.DEFAULT_TX_FONTBODY);
+				ed.putInt(DEF.KEY_TX_FONTRUBI, DEF.DEFAULT_TX_FONTRUBI);
+				ed.putInt(DEF.KEY_TX_FONTINFO, DEF.DEFAULT_TX_FONTINFO);
+				ed.putInt(DEF.KEY_TX_SPACEW, DEF.DEFAULT_TX_SPACEW);
+				ed.putInt(DEF.KEY_TX_SPACEH, DEF.DEFAULT_TX_SPACEH);
+				ed.putInt(DEF.KEY_TX_MARGINW, DEF.DEFAULT_TX_MARGINW);
+				ed.putInt(DEF.KEY_TX_MARGINH, DEF.DEFAULT_TX_MARGINH);
+				ed.apply();
+				// アクティビティを再起動
+				ListViewScrollUtils.restartActivityWithPosition(this, getListView());
+			});
+		}
+		// 画面の描画準備が終わった直後に画面内の全タイトル部品を探して制限を解除する
+		PreferenceHelper.enableMultilineTitles(getWindow().getDecorView());
+		// ダイアログから渡された target_key を受け取る
+		String targetKey = getIntent().getStringExtra("target_key");
+		if (targetKey != null && !targetKey.isEmpty()) {
+			// リストの描画が完了した後に該当の位置までスクロールさせる
+			getListView().post(() -> {
+				scrollToPreferenceInActivity(targetKey);
+			});
+		}
+	}
+	// PreferenceActivityのListViewからKeyを探してスクロールする
+	private void scrollToPreferenceInActivity(String targetKey) {
+		ListAdapter adapter = getListView().getAdapter();
+		if (adapter != null) {
+			for (int i = 0; i < adapter.getCount(); i++) {
+				Object item = adapter.getItem(i);
+				if (item instanceof Preference) {
+					Preference pref = (Preference) item;
+					if (targetKey.equals(pref.getKey())) {
+						// 一致するKeyが見つかったらその位置へスクロール
+						getListView().setSelection(i);
+						break;
+					}
+				}
+			}
+		}
 	}
 
 	@Override
@@ -243,6 +412,8 @@ public class SetTextActivity extends PreferenceActivity implements OnSharedPrefe
 		mLastPage.setSummary(SetImageText.getLastPageSummary(mResources, sharedPreferences));	// 確認メッセージ
 		mPageSel.setSummary(SetImageText.getTxPageSelectSummary(mResources, sharedPreferences));		// ページ選択方法
 		mTimeAndBattery.setSummary(getTimeSummary(sharedPreferences));	// 時刻と充電表示
+		mCornerTouchHLimit.setSummary(getCornerTouchHLimitSummary(sharedPreferences));
+		SetCommonActivity.SetOrientationEventListenerEnable(sharedPreferences);
 
 	}
 
@@ -250,6 +421,8 @@ public class SetTextActivity extends PreferenceActivity implements OnSharedPrefe
 	protected void onPause() {
 		super.onPause();
 		getPreferenceScreen().getSharedPreferences().unregisterOnSharedPreferenceChangeListener(this);
+		SharedPreferences sharedPreferences = getPreferenceScreen().getSharedPreferences();
+		SetCommonActivity.SetOrientationEventListenerDisable(sharedPreferences);
 
 	}
 
@@ -342,6 +515,9 @@ public class SetTextActivity extends PreferenceActivity implements OnSharedPrefe
 		else if(key.equals(DEF.KEY_TIMEDISP) || key.equals(DEF.KEY_TIMEFORMAT) || key.equals(DEF.KEY_TIMEPOS) || key.equals(DEF.KEY_TIMESIZE) || key.equals(DEF.KEY_TIMECOLOR)){
 			//
 			mTimeAndBattery.setSummary(getTimeSummary(sharedPreferences));
+		}
+		else if(key.equals(DEF.KEY_CORNERTOUCHHLIMIT)){
+			mCornerTouchHLimit.setSummary(getCornerTouchHLimitSummary(sharedPreferences));
 		}
 	}
 
@@ -511,6 +687,35 @@ public class SetTextActivity extends PreferenceActivity implements OnSharedPrefe
 		return val;
 	}
 
+	public static boolean getDisablePageButton(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_DISABLEPAGEBUTTON, false);
+		return flag;
+	}
+
+	public static boolean getReduced(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_REDUCED, false);
+		return flag;
+	}
+
+	public static boolean getDisableTextInfo(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_TX_DISABLETEXTINFO, false);
+		return flag;
+	}
+
+	public static boolean getCornerTouchLimitEnable(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_CORNERTOUCHLIMITENABLE, false);
+		return flag;
+	}
+
+	public static int getCornerTouchHLimit(SharedPreferences sharedPreferences){
+		int num =  DEF.getInt(sharedPreferences, DEF.KEY_CORNERTOUCHHLIMIT, DEF.DEFAULT_CORNERTOUCHHLIMIT);
+		return num;
+	}
+
 	// 設定の読込(定義変更中)
 	private String getViewRotaSummary(SharedPreferences sharedPreferences){
 		int val = getViewRota(sharedPreferences);
@@ -658,5 +863,12 @@ public class SetTextActivity extends PreferenceActivity implements OnSharedPrefe
 			summ = res.getString(R.string.pnumnodisp);
 		}
 		return summ;
+	}
+
+	private String getCornerTouchHLimitSummary(SharedPreferences sharedPreferences){
+		int size = getCornerTouchHLimit(sharedPreferences);
+		Resources res = getResources();
+		String summ1 = res.getString(R.string.srngSumm2);
+		return	DEF.getMarginStr(size, summ1);
 	}
 }

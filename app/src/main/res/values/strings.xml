@@ -9,9 +9,9 @@
     <string name="aboutText">about.html</string>
     <string name="topMenu">Customized Menu</string>
     <string name="tguide00">Screen direction</string>
-    <string name="tguide01">Cut Margin</string>
-    <string name="tguide02">Facing Pages</string>
-    <string name="tguide03">Display Size</string>
+    <string name="tguide01">Remove white space</string>
+    <string name="tguide02">Double-page spread mode</string>
+    <string name="tguide03">How to adjust the size</string>
     <string name="selalgo00">Nearest Neighbor</string>
     <string name="selalgo01">Bi-Linear</string>
     <string name="selalgo02">Bi-Linear(2 Step)</string>
@@ -74,6 +74,8 @@
     <string name="readxref">Loading XRef</string>
     <string name="readpage">Loading Page Object</string>
     <string name="download">Downloading File</string>
+    <string name="sortlist">Sorting list</string>
+    <string name="searchfile">Searching for files</string>
     <string name="imageParsing">Image Parsing</string>
     <string name="loaderr">Image Load Error.</string>
     <string name="localStrage">Local Storage</string>
@@ -106,6 +108,7 @@
     <string name="marker">Marker</string>
     <string name="addBookmarkMenu">Add Favorite</string>
     <string name="selBookmarkMenu">Select Favorite</string>
+    <string name="selContentsMenu">Select Table of Contents</string>
     <string name="selDirTreeMenu">Select Sub Directory</string>
     <string name="selChapterMenu">Select Chapter</string>
     <string name="searchTextMenu">Set Search Text</string>
@@ -118,9 +121,30 @@
     <string name="exitMenu">Exit</string>
     <string name="noticeMenu">Notice</string>
     <string name="aboutMenu">About</string>
+    <string name="tapPatternMenu">Pattern of tap operation</string>
+    <string name="tapClickMenu">Type of tap operation</string>
+    <string name="tapClick00">Single tap</string>
+    <string name="tapClick01">Double tap</string>
+    <string name="tapClick02">Long press</string>
+    <string name="tapSettingMenu">Setup of tap operation</string>
+    <string name="CustonkeySettingMenu">Setup of custon key</string>
+    <string name="FloatingIconSettingMenu">Setup of floating icon</string>
+    <string name="ZoomLevelSettingMenu">Setting the zoom level</string>
+    <string name="ZoomLevelUpdate">Display update</string>
+    <string name="ZoomLevelDecision">Save settings</string>
+    <string name="ZoomLevelReset">reset</string>
+    <string name="ZoomLevelUndo">undo</string>
+    <string name="ZoomReset">Zoom reset</string>
     <string name="downloadCountMenu">Number of Downloads</string>
+    <string name="everythingSearchMenu">Everything Search</string>
+    <string name="everythingSearchTitle">Search with Everything</string>
+    <string name="everythingSearchHint">Enter search keyword</string>
+    <string name="everythingSearchNoServer">No matching SMB server is registered for this host. Add it in the server list first.</string>
+    <string name="everythingSearchNoResult">No results found.</string>
+    <string name="everythingSearchPrompt">Tap to search with Everything</string>
     <string name="licenseMenu">License</string>
     <string name="noiseMenu">Operation by noise</string>
+    <string name="HorizontalWriting">Change to horizontal display</string>
     <string name="playMenu">Auto Play</string>
     <string name="thumbMenu">Delete Thumbnail Cache</string>
     <string name="shareMenu">Share</string>
@@ -131,21 +155,73 @@
     <string name="rotateMenu">Screen direction</string>
     <string name="pageselMenu">Select page</string>
     <string name="sharpenMenu">Sharpen image</string>
+    <string name="initMenu">Reset settings to default</string>
     <string name="invertMenu">Invert color</string>
     <string name="grayMenu">Gray scale</string>
     <string name="colorizeSettingsMenu">AI colorize settings…</string>
+    <string name="ccmUpdateMenu">Check for a new version</string>
     <string name="ccmAiMenu">AI coloring and motion (models, on/off)</string>
     <string name="colorizeMenu">AI colorize</string>
     <string name="coloringMenu">Auto Coloring</string>
+    <string name="extfiltergMenu">Extended filter</string>
+    <string name="extprefiltergMenu">Before image interpolation</string>
+    <string name="extpostfiltergMenu">After image interpolation</string>
+    <string name="spinnerextfilter1">Statistics and Sorting</string>
+    <string name="spinnerextfilter2">Edge-preserving smoothing system</string>
+    <string name="spinnerextfilter3">Morphological operation system</string>
+    <string name="spinnerextfilter4"></string>
+    <string name="radiusMenu">Search range (radius) for neighboring pixels(%)</string>
+    <string name="sigmaspatialMenu">Spread (standard deviation) of the Gaussian distribution in the spatial direction(%)</string>
+    <string name="sigmarangeMenu">Spread (standard deviation) of the Gaussian distribution regarding the difference in values ​​(luminance/color)(%)</string>
+    <string name="guidedrMenu">Filter radius(%)</string>
+    <string name="guidedepsMenu">Regularization parameter(%)</string>
+    <string name="aditerationsMenu">Number of processing repetitions (number of iterations)(%)</string>
+    <string name="adkMenu">Threshold sensitivity for edge preservation(%)</string>
+    <string name="adlambdaMenu">Diffusion strength per step (step size/time step)(%)</string>
+    <string name="nlmsearchwindowMenu">Search window size(%)</string>
+    <string name="nlmpatchsizeMenu">Similarity comparison patch size(%)</string>
+    <string name="nlmhMenu">Filter strength parameter(%)</string>
+    <string name="waveletthresholdMenu">Threshold for removing or suppressing high-frequency components (detail/noise components)(%)</string>
+    <string name="scurvecutoffMenu">Cutoff/Center Point(%)</string>
+    <string name="scurvegainMenu">Gain/Slope and Contrast Strength(%)</string>
+    <string name="adaptivewindowsizeMenu">Size (width and height) of the neighborhood region (block) surrounding the pixel of interest.(%)</string>
+    <string name="adaptivecMenu">A constant used to adjust the amount subtracted from the average luminance of the neighborhood region (i.e., how much to lower the threshold).(%)</string>
     <string name="moireMenu">Moire mitigation</string>
     <string name="topsingleMenu">Single show the first page</string>
     <string name="brightMenu">Brightness(%)</string>
     <string name="gammaMenu">Gamma compensation(%)</string>
+    <string name="contrastMenu">Contrast(%)</string>
+    <string name="hueMenu">Hue(%)</string>
+    <string name="saturationMenu">Saturation(%)</string>
+    <string name="kelvinMenu">Color temperature(%)</string>
+    <string name="rgblevelMenu">Manually set RGB levels</string>
+    <string name="redlevelMenu">Red level(%)</string>
+    <string name="greenlevelMenu">Green level(%)</string>
+    <string name="bluelevelMenu">Blue level(%)</string>
     <string name="bklightMenu">Backlight(%)</string>
-    <string name="mgnCutMenu">Remove white margin</string>
+    <string name="mgnCutMenu">Remove white space</string>
     <string name="mgnCutColorMenu">Color to remove margin</string>
+    <string name="DisplayPositionMenu">Display position on screen</string>
+    <string name="AnimationPause">Stop/resume animation playback</string>
+    <string name="ScrollDirectionMenu">Scrolling to select vertical or horizontal page movement</string>
+    <string name="SelectContentsMenu">Table of contents selection</string>
     <string name="imgRotaMenu">Image Rotate</string>
     <string name="imgConfMenu">Image Config</string>
+    <string name="Profile1">Profile1</string>
+    <string name="Profile2">Profile2</string>
+    <string name="Profile3">Profile3</string>
+    <string name="Profile4">Profile4</string>
+    <string name="Profile5">Profile5</string>
+    <string name="Profile6">Profile6</string>
+    <string name="Profile7">Profile7</string>
+    <string name="Profile8">Profile8</string>
+    <string name="Profile9">Profile9</string>
+    <string name="Profile10">Profile10</string>
+    <string name="SwitchingScreenOrientation">Switching the display orientation</string>
+    <string name="SetProfileMenu">Register Profile</string>
+    <string name="DelProfileMenu">Delete Profile</string>
+    <string name="DelProfileName">Delete %s</string>
+    <string name="undefineprofile"> : Undefined</string>
     <string name="txtConfMenu">Text Config</string>
     <string name="algoriMenu">Interpolation</string>
     <string name="picSize">Illustrations Size</string>
@@ -168,6 +244,8 @@
     <string name="downErrorMsg">The file could not be downloaded.</string>
     <string name="scTitle">Create Shortcut</string>
     <string name="scMsg">Create a shortcut on the home screen\nEnter shortcut name</string>
+    <string name="pfMsg">Set the title for this profile.\nEnter this title to display.</string>
+    <string name="delPfMsg">Are you sure to delete?</string>
     <string name="mkTitle">Set Marker</string>
     <string name="mkMsg">To coloring the items that contain the input string in the file name.</string>
     <string name="renTitle">Rename</string>
@@ -182,10 +260,13 @@
     <string name="svHostTitle">Host (Server/Shared Folder)</string>
     <string name="svUserTitle">Account Name (Anonymous is blank, guest is guest)</string>
     <string name="svPassTitle">Password</string>
+    <string name="svPortTitle">Port Number(Default is blank)</string>
+    <string name="svPasvTitle">Passive mode</string>
     <string name="svProviderTitle">URL</string>
     <string name="svNameHist">Comics Server</string>
     <string name="svHostHist">192.168.1.120/comics (Example)</string>
     <string name="svUserHist">Domain;User</string>
+    <string name="svPortHist">21/990/22</string>
     <string name="svPassHist">Password</string>
     <string name="svProviderUnselected">Please select</string>
     <string name="svProviderSelected">Selected</string>
@@ -204,6 +285,7 @@
     <string name="btnRevert">Revert</string>
     <string name="btnClear">Clear</string>
     <string name="btnCancel">Cancel</string>
+    <string name="btnInit">Init</string>
     <string name="opLabel">Please select a location pattern tap page turning.</string>
     <string name="opReverse">Reversing the direction by tapping</string>
     <string name="opCheck">Check</string>
@@ -232,6 +314,7 @@
     <string name="rsMsg">Want to open the file that was last displayed?</string>
     <string name="rsBtnYes">Yes</string>
     <string name="rsBtnNo">No</string>
+    <string name="tabMsg">*The contents of the tab will be overwritten with the new file list.</string>
     <string name="noticeTitle">Notes of ComittoNxX</string>
     <string name="aboutDonate">Donate</string>
     <string name="aboutOK">OK</string>
@@ -241,12 +324,14 @@
     <string name="addBmOK">OK</string>
     <string name="addBmCancel">Cancel</string>
     <string name="dlTitle">Download</string>
+    <string name="sortListTitle">Sorting the list</string>
+    <string name="searchTitle">Search for files</string>
     <string name="rmTitle">Remove</string>
     <string name="exportLabel">File name</string>
     <string name="opeTitle">Operations</string>
     <string name="ope00">Set to Unread</string>
     <string name="ope01">Set to Read</string>
-    <string name="ope02">Show Image of Directory</string>
+    <string name="ope02">Open the last page read</string>
     <string name="ope03">Delete</string>
     <string name="ope04">Download</string>
     <string name="ope05">Expand File</string>
@@ -256,6 +341,9 @@
     <string name="ope09">Delete thumbnail cache</string>
     <string name="ope10">Open first page</string>
     <string name="ope11">Show Text viewer</string>
+    <string name="ope12">Delete file list cache</string>
+    <string name="ope13">Regenerate and open the file list</string>
+    <string name="ope14">Removing the password from a compressed file</string>
     <string name="lmTitle">List Mode</string>
     <string name="listmode00">List View (Thumbnail ON)</string>
     <string name="listmode01">List View (Thumbnail OFF)</string>
@@ -275,8 +363,10 @@
     <string name="bm00">Open Folder</string>
     <string name="bm01">Edit Name</string>
     <string name="bm02">Delete Favorite</string>
+    <string name="bm02History">Delete from History</string>
     <string name="bmTitle">Favorite List</string>
     <string name="bmNotFound">There are no bookmarks.</string>
+    <string name="contentsNotFound">There are no table of contents.</string>
     <string name="bmSort0">Path</string>
     <string name="bmSort1">Name</string>
     <string name="bmSort2">Date</string>
@@ -287,6 +377,8 @@
     <string name="flSort2">Name</string>
     <string name="flSort3">Date(D)</string>
     <string name="flSort4">Date</string>
+    <string name="flSort5">Shuffle(D)</string>
+    <string name="flSort6">Shuffle</string>
     <string name="pixSumm1">No Limit</string>
     <string name="pixSumm2">pixels</string>
     <string name="scrlSumm1">x</string>
@@ -304,8 +396,8 @@
     <string name="mSizeSumm1">MBytes</string>
     <string name="mSizeSumm2">No Cache</string>
     <string name="mPageSumm1">Pages</string>
-    <string name="mmentSumm1">Not inertial scrolling</string>
-    <string name="mmentSumm2">Not slow down</string>
+    <string name="mmentSumm1">Not slow down</string>
+    <string name="mmentSumm2">Not inertial scrolling</string>
     <string name="preset00">Custom</string>
     <string name="preset01">Standard (Black)</string>
     <string name="preset02">Standard (White)</string>
@@ -322,6 +414,8 @@
     <string name="lsort04">New Date (Separate Dir)</string>
     <string name="lsort05">Old Date (Marge Dir)</string>
     <string name="lsort06">Old Date (Separate Dir)</string>
+    <string name="lsort07">Shuffle (Marge Dir)</string>
+    <string name="lsort08">Shuffle (Separate Dir)</string>
     <string name="rsort00">Path(Ascending)</string>
     <string name="rsort01">Path(Descending)</string>
     <string name="rsort02">Name(Ascending)</string>
@@ -360,6 +454,21 @@
     <string name="rota01">Portrait</string>
     <string name="rota02">Landscape</string>
     <string name="rota03">Portrait(Rotated 90deg)</string>
+    <string name="rota04">Auto Rotate(Vertical upside down)</string>
+    <string name="rota05">Auto Rotate(Horizontal upside down)</string>
+    <string name="rota06">Auto Rotate(Vertical,horizontal,upside down)</string>
+    <string name="rota07">Portrait(Upside down)</string>
+    <string name="rota08">Landscape(Upside down)</string>
+    <string name="direction00">Vertical Text</string>
+    <string name="direction01">Lateral Text</string>
+    <string name="rotaall00">Auto Rotate</string>
+    <string name="rotaall01">Portrait</string>
+    <string name="rotaall02">Landscape</string>
+    <string name="rotaall03">Auto Rotate(Vertical upside down)</string>
+    <string name="rotaall04">Auto Rotate(Horizontal upside down)</string>
+    <string name="rotaall05">Auto Rotate(Vertical,horizontal,upside down)</string>
+    <string name="rotaall06">Portrait(Upside down)</string>
+    <string name="rotaall07">Landscape(Upside down)</string>
     <string name="loupe00">Original x1.0</string>
     <string name="loupe01">Original x2.0</string>
     <string name="loupe02">Original x3.0</string>
@@ -370,6 +479,18 @@
     <string name="bkmode00">Exit ComittoNxX</string>
     <string name="bkmode01">Parent Directory</string>
     <string name="bkmode02">History Back</string>
+    <string name="serverlist00">None</string>
+    <string name="serverlist01">Local</string>
+    <string name="serverlist02">Server Setting 1</string>
+    <string name="serverlist03">Server Setting 2</string>
+    <string name="serverlist04">Server Setting 3</string>
+    <string name="serverlist05">Server Setting 4</string>
+    <string name="serverlist06">Server Setting 5</string>
+    <string name="serverlist07">Server Setting 6</string>
+    <string name="serverlist08">Server Setting 7</string>
+    <string name="serverlist09">Server Setting 8</string>
+    <string name="serverlist10">Server Setting 9</string>
+    <string name="serverlist11">Server Setting 10</string>
     <string name="volkey00">No Use</string>
     <string name="volkey01">Vol-Up:Prev / Down:Next</string>
     <string name="volkey02">Vol-Up:Next / Down:Prev</string>
@@ -391,8 +512,18 @@
     <string name="mgncut04">Special</string>
     <string name="mgncut05">Overkill</string>
     <string name="mgncut06">Ignore Aspect Ratio</string>
+    <string name="mgncut07">Custom Setting</string>
     <string name="mgncutcolor00">Black and White</string>
     <string name="mgncutcolor01">All colors</string>
+    <string name="displayposition00">Center</string>
+    <string name="displayposition01">Top</string>
+    <string name="displayposition02">Bottom</string>
+    <string name="displayposition03">Left</string>
+    <string name="displayposition04">Right</string>
+    <string name="displayposition05">Top left</string>
+    <string name="displayposition06">Top right</string>
+    <string name="displayposition07">Bottom left</string>
+    <string name="displayposition08">Bottom right</string>
     <string name="effect00">None</string>
     <string name="effect01">Flip</string>
     <string name="effect02">Fade In</string>
@@ -440,12 +571,37 @@
     <string name="toolbar03">Marker</string>
     <string name="toolbar04">Add</string>
     <string name="toolbar05">Exit</string>
+    <string name="toolbar06">Sync</string>
+    <string name="toolbar07">Web sharing</string>
+    <string name="toolbar08">Search settings</string>
+    <string name="readPositionSyncDone">Synced read position for %1$d file(s)</string>
+    <string name="readPositionSyncUnavailable">Bookmark sync server is not configured, or this is a local file list</string>
     <string name="listname00">File</string>
     <string name="listname01">Directory</string>
     <string name="listname02">Server</string>
     <string name="listname03">Favorite</string>
     <string name="listname04">History</string>
     <string name="listname05">Menu</string>
+    <string name="listname06">Search</string>
+    <string name="listname07">Library</string>
+    <string name="libraryTapToSearch">Tap to search Library titles</string>
+    <string name="libraryVolumeCount">%1$d volume(s)</string>
+    <string name="libraryReadSummary">Read: %1$d/%2$d (%3$d%%)</string>
+    <string name="librarySyncDone">Library updated: %1$d new item(s)</string>
+    <string name="libraryMenuPull">Update library and read positions</string>
+    <string name="libraryMenuReadPositionSync">Update read position</string>
+    <string name="libraryMenuSearch">Search by title</string>
+    <string name="libraryMenuClearFilter">Clear filter</string>
+    <string name="libraryMenuImportError">Failed to import Library data</string>
+    <string name="libraryMenuVerify">Check existence and remove missing volumes</string>
+    <string name="libraryVerifyStart">Checking files on the server...</string>
+    <string name="libraryVerifyDone">Checked %1$d volume(s), removed %2$d missing</string>
+    <string name="libraryVerifyError">Could not verify (server unreachable?). Nothing was removed.</string>
+    <string name="libraryMenuDeleteSmb">Delete from SMB</string>
+    <string name="libraryDeleteSmbMsg">Delete this file on the server? This cannot be undone.\n\n%1$s</string>
+    <string name="libraryDeleteSmbDone">Deleted %1$s</string>
+    <string name="libraryFilterTitle">Search Library</string>
+    <string name="libraryFilterHint">Enter part of a title</string>
     <string name="maxthread00">Auto</string>
     <string name="maxthread01">1 therad</string>
     <string name="maxthread02">2 threads</string>
@@ -455,10 +611,49 @@
     <string name="maxthread06">6 threads</string>
     <string name="maxthread07">7 threads</string>
     <string name="maxthread08">8 threads</string>
+    <string name="memcache00">System Settings</string>
+    <string name="memcache01">Under 90%%</string>
+    <string name="memcache02">Under 80%%</string>
+    <string name="memcache03">Under 70%%</string>
+    <string name="memcache04">Under 60%%</string>
+    <string name="memcache05">Under 50%%</string>
+    <string name="memcache06">Under 40%%</string>
+    <string name="memcache07">Under 30%%</string>
+    <string name="memcache08">Under 20%%</string>
+    <string name="memcache09">Under 10%%</string>
+    <string name="pattern00">System settings</string>
+    <string name="pattern01">Pattern1</string>
+    <string name="pattern02">Pattern2</string>
+    <string name="pattern03">Pattern3</string>
+    <string name="pattern04">Pattern4</string>
+    <string name="pattern05">Pattern5</string>
+    <string name="pattern06">Pattern6</string>
+    <string name="pattern07">Pattern7</string>
+    <string name="pattern08">Pattern8</string>
+    <string name="pattern09">Pattern9</string>
     <string name="Cancel">Cancel</string>
     <string name="desc"></string>
     <string name="none">None</string>
     <string name="auto">Default</string>
+    <string name="degree">degrees</string>
+    <string name="loadpage">Loading a page</string>
+    <string name="cancelloadpage">The page load has been canceled.</string>
+    <string name="expandcompTitle">File expansion</string>
+    <string name="expandingcompTitle">in progress...</string>
+    <string name="cancelexpandcompTitle">The file expansion has been canceled.</string>
+    <string name="abortimageviewer">Image viewer was forced to close.</string>
+    <string name="readerror">Loading error</string>
+    <string name="readerrormessage">There was a problem parsing the image.\nThis may be fixed by deleting the file list cache or regenerating and opening the file list.</string>
+    <string name="fileerrormessage">An error occurred while reading the file.\nThe file may be corrupted or an unsupported compression file.</string>
+    <string name="loadfilelist">Loading a file list</string>
+    <string name="loadingfilelist">Loading...</string>
+    <string name="updatefilelist">Update a file list</string>
+    <string name="updatingfilelist">Updating...</string>
+    <string name="cancelupdatefilelist">The file list update has been canceled.</string>
+    <string name="cancelloadfilelist">The file list loading has been canceled.</string>
+    <string name="canceldownload">The download has been canceled.</string>
+    <string name="deletesiori">Delete Bookmark</string>
+    <string name="deletingsiori">Delating...</string>
     <string name="selectFile">Select File.</string>
     <string name="selectOrEnterFile">Select or enter a file.</string>
     <string name="SaveConfig">Save settings to file.</string>
@@ -466,6 +661,10 @@
     <string name="exportWriteError">Could not write the file.</string>
     <string name="exportCloseError">Could not finish writing the file.</string>
     <string name="LoadConfig">Load setting from file.</string>
+    <string name="LoadConfigError">Could not read the setting file. The settings were not changed.</string>
+    <string name="SaveServerCode">Saved to the local folder.</string>
+    <string name="SaveErrorServerCode">Failed to save.</string>
+    <string name="LoadErrorServerCode">Failed to load.</string>
     <string name="FileNotExist">File not exist.</string>
 
     <string name="fontdlMsg">You text file for display setting to download the font.\nRun Download If you have selected more than once downloaded, the existing file is overwritten.</string>
@@ -501,6 +700,8 @@
 
     <string name="mkChk1">Filter</string>
     <string name="mkChk2">Apply to directory</string>
+    <string name="mkChk3">Files only</string>
+    <string name="mkChk4">Folders only</string>
     <string name="ope100">Set as thumbnail of parent directory</string>
     <string name="ope101">Crop first page and set to thumbnail</string>
     <string name="cMargin">Center Margin</string>
@@ -542,8 +743,135 @@
     <string name="ToolbarControl">Image/Text Config</string>
     <string name="ToolbarMenu">Open Menu</string>
     <string name="ToolbarConfig">Open Settings</string>
+    <string name="ToolbarPulldownMenu">Open Pulldown Menu</string>
     <string name="ToolbarEditToolbar">Edit Toolbar</string>
     <string name="ToolbarSize">Toolbar Size(%)</string>
+    <string name="Toolbardisplayposition00">Move toward the center</string>
+    <string name="Toolbardisplayposition01">Move up</string>
+    <string name="Toolbardisplayposition02">Move down</string>
+    <string name="Toolbardisplayposition03">Move left</string>
+    <string name="Toolbardisplayposition04">Move right</string>
+    <string name="Toolbardisplayposition05">Move to the top left</string>
+    <string name="Toolbardisplayposition06">Move to the top right</string>
+    <string name="Toolbardisplayposition07">Move to the bottom left</string>
+    <string name="Toolbardisplayposition08">Move to the bottom right</string>
+    <string name="ToolbarNextScroll">Scroll to the next page</string>
+    <string name="ToolbarPrevScroll">Scroll back to the previous page </string>
+    <string name="ToolbarPinchScaleUp">Zoom In</string>
+    <string name="ToolbarPinchScaleDown">Zoom Out</string>
+    <string name="ToolbarExitViewer">Exit viewer</string>
+    <string name="ToolbarReload">Reload image</string>
+    <string name="DownloadImage">Save image</string>
+    <string name="Toolbarpicsize00">Original Size</string>
+    <string name="Toolbarpicsize01">Original x1</string>
+    <string name="Toolbarpicsize02">Original x2</string>
+    <string name="Toolbarpicsize03">Original x3</string>
+    <string name="Toolbarpicsize04">Fit Screen</string>
+    <string name="Toolbarpicsize05">Fit Screen\n(Ignore margins)</string>
+    <string name="Toolbarpicsize06">Fit Screen\n(for Spread)</string>
+    <string name="Toolbarpicsize07">Fit Screen\n(for Spread, Ignore margins)</string>
+    <string name="Toolbarascmode00">Vertical</string>
+    <string name="Toolbarascmode01">Horizontal</string>
+    <string name="Toolbarascmode02">Blend</string>
+    <string name="ToolbarProfile1">Profile1</string>
+    <string name="ToolbarProfile2">Profile2</string>
+    <string name="ToolbarProfile3">Profile3</string>
+    <string name="ToolbarProfile4">Profile4</string>
+    <string name="ToolbarProfile5">Profile5</string>
+    <string name="ToolbarProfile6">Profile6</string>
+    <string name="ToolbarProfile7">Profile7</string>
+    <string name="ToolbarProfile8">Profile8</string>
+    <string name="ToolbarProfile9">Profile9</string>
+    <string name="ToolbarProfile10">Profile10</string>
+    <string name="ToolbarPageMovementBar">Page Movement Bar</string>
+
+    <string name="TapTOC">Select Chapter</string>
+    <string name="TapSearch">Set Search Text</string>
+    <string name="TapThumbSlider">Thumbnail/Slider switching</string>
+    <string name="TapDirTree">Select Directory</string>
+    <string name="TapShare">Share</string>
+    <string name="TapRotateImage">Image Rotate</string>
+    <string name="TapSelectThum">Set as thumbnail</string>
+    <string name="TapTrimThumb">Crop and set as thumbnail</string>
+    <string name="Tapascmode00">Vertical</string>
+    <string name="Tapascmode01">Horizontal</string>
+    <string name="Tapascmode02">Blend</string>
+
+    <string name="hardwarekey00">System Setting</string>
+    <string name="hardwarekey01">No response</string>
+    <string name="hardwarekey02">Back</string>
+    <string name="hardwarekey03">Decision</string>
+    <string name="hardwarekey04">Move left</string>
+    <string name="hardwarekey05">Move right</string>
+    <string name="hardwarekey06">Move up</string>
+    <string name="hardwarekey07">Move down</string>
+    <string name="hardwarekey08">Go to top</string>
+    <string name="hardwarekey09">Go to bottom</string>
+    <string name="hardwarekey10">Change to parent directory</string>
+    <string name="hardwarekey11">List selection</string>
+    <string name="hardwarekey12">Move up list</string>
+    <string name="hardwarekey13">Move down list</string>
+    <string name="hardwarekey14">Update list display</string>
+    <string name="hardwarekey15">Toggle list mode</string>
+    <string name="hardwarekey16">Exiting the app</string>
+    <string name="hardwarekey17">Switching display direction</string>
+
+    <string name="imageviwerhardwarekeytitle">Image Viewer hardware key assignment"</string>
+    <string name="textviewerhardwarekeytitle">Text Viewer hardware key assignment</string>
+    <string name="epubviewerhardwarekeytitle">WebベースのEPUBビューアのハードウェアキーの割り当て</string>
+    <string name="filelisthardwarekeytitle">File list ardware key assignment</string>
+
+    <string name="hardwarekeytitle00">Back key assignment</string>
+    <string name="hardwarekeytitle01">Volume up button assignment</string>
+    <string name="hardwarekeytitle02">Volume down button assignment</string>
+    <string name="hardwarekeytitle03">Camera button assignment</string>
+    <string name="hardwarekeytitle04">Focus button assignment</string>
+    <string name="hardwarekeytitle05">Menu button assignment</string>
+    <string name="hardwarekeytitle06">Cursor left key assignment</string>
+    <string name="hardwarekeytitle07">Cursor right key assignment</string>
+    <string name="hardwarekeytitle08">Cursor up key assignment</string>
+    <string name="hardwarekeytitle09">Cursor down key assignment</string>
+    <string name="hardwarekeytitle10">Enter button assignment</string>
+    <string name="hardwarekeytitle11">Enter key assignment</string>
+    <string name="hardwarekeytitle12">Backspace key assignment</string>
+    <string name="hardwarekeytitle13">Delete Key assignment</string>
+    <string name="hardwarekeytitle14">Spacebar assignment</string>
+    <string name="hardwarekeytitle15">Search button assignment</string>
+    <string name="hardwarekeytitle16">Page up button assignment</string>
+    <string name="hardwarekeytitle17">Page down button assignment</string>
+    <string name="hardwarekeytitle18">Escape key assignment</string>
+    <string name="hardwarekeytitle19">Home key assignment</string>
+    <string name="hardwarekeytitle20">End key assignment</string>
+    <string name="hardwarekeytitle21">Forward button assignment</string>
+    <string name="hardwarekeytitle22">L1 button assignment</string>
+    <string name="hardwarekeytitle23">L2 button assignment</string>
+    <string name="hardwarekeytitle24">L3 button assignment</string>
+    <string name="hardwarekeytitle25">R1 button assignment</string>
+    <string name="hardwarekeytitle26">R2 button assignment</string>
+    <string name="hardwarekeytitle27">R3 button assignment</string>
+    <string name="hardwarekeytitle28">A button assignment</string>
+    <string name="hardwarekeytitle29">B button assignment</string>
+    <string name="hardwarekeytitle30">X button assignment</string>
+    <string name="hardwarekeytitle31">Y button assignment</string>
+    <string name="hardwarekeytitle32">Select button assignment</string>
+    <string name="hardwarekeytitle33">Start button assignment</string>
+    <string name="hardwarekeytitle34">Skip button assignment</string>
+    <string name="hardwarekeytitle35">Previous button assignment</string>
+    <string name="hardwarekeytitle36">Play/Pause button assignment</string>
+    <string name="hardwarekeytitle37">Custom Key 1 assignment</string>
+    <string name="hardwarekeytitle38">Custom Key 2 assignment</string>
+    <string name="hardwarekeytitle39">Custom Key 3 assignment</string>
+    <string name="hardwarekeytitle40">Custom Key 4 assignment</string>
+    <string name="hardwarekeytitle41">Custom Key 5 assignment</string>
+    <string name="hardwarekeytitle42">Custom Key 6 assignment</string>
+    <string name="hardwarekeytitle43">Custom Key 7 assignment</string>
+    <string name="hardwarekeytitle44">Custom Key 8 assignment</string>
+    <string name="hardwarekeytitle45">Custom Key 9 assignment</string>
+    <string name="hardwarekeytitle46">Custom Key 10 assignment</string>
+
+    <string name="nohardwarekeytitle">Title not set</string>
+
+    <string name="noselect">No reaction</string>
 
     <string name="ChapMenuFile">File</string>
     <string name="ChapMenuTOC">TOC</string>
@@ -560,6 +888,10 @@
     <string name="serverTypeSMB">SMB</string>
     <string name="serverTypeSAF">Storage Access Framework</string>
     <string name="serverTypePicker">File Picker</string>
+    <string name="serverTypeWebDAV">WebDAV</string>
+    <string name="serverTypeFTP">FTP</string>
+    <string name="serverTypeFTPS">FTPS</string>
+    <string name="serverTypeSFTP">SFTP</string>
     <string name="SafChooseTitle">Select a folder.</string>
     <string name="permissionDenied">Permission denied.</string>
     <string name="noResponseProvider">No response from content provider.</string>
@@ -583,5 +915,382 @@
 
     <string name="UnknownArchiveFormat">Unknown Archive Format.</string>
     <string name="ErrorNoPages">There are no pages to display.</string>
+    <string name="title_activity_settings">SettingsActivity</string>
 
+    <string name="DetectHardwareKey">Hardware key detection</string>
+    <string name="WaitHardwareKey">Waiting for key detection</string>
+    <string name="FoundHardwareKey">Key detected. Code：</string>
+    <string name="HintHardwareKey">Enter title here</string>
+    <string-array name="customkeylist">
+        <item>Custom key 1</item>
+        <item>Custom key 2</item>
+        <item>Custom key 3</item>
+        <item>Custom key 4</item>
+        <item>Custom key 5</item>
+        <item>Custom key 6</item>
+        <item>Custom key 7</item>
+        <item>Custom key 8</item>
+        <item>Custom key 9</item>
+        <item>Custom key 10</item>
+    </string-array>
+    <string name="BtnTitleEnter">Title input decision</string>
+    <string name="BtnTitleCansel">Cancel title input</string>
+    <string name="ViewCodeData">Stored key code</string>
+    <string name="MesTapHelpMes">Tap to set up the dialog, then press the back key to exit</string>
+    <string name="SettingTapClick">Type of tap operation</string>
+    <string name="MesUpscaling">Screen updating</string>
+    <string name="BookShelf00">No selection</string>
+    <string name="BookShelf01">Bookshelf 1</string>
+    <string name="BookShelf02">Bookshelf 2</string>
+    <string name="BookShelf03">Bookshelf 3</string>
+    <string name="BookShelf04">Bookshelf 4</string>
+    <string name="BookShelf05">Bookshelf 5</string>
+    <string name="BookShelf06">Bookshelf 6</string>
+    <string name="BookShelf07">Bookshelf 7</string>
+    <string name="BookShelf08">Bookshelf 8</string>
+    <string name="BookShelfcustom1">Custom Image 1</string>
+    <string name="BookShelfcustom2">Custom Image 2</string>
+    <string name="BookShelfcustom3">Custom Image 3</string>
+    <string name="BookShelfcustom4">Custom Image 4</string>
+    <string name="BookShelfcustom5">Custom Image 5</string>
+    <string name="BookShelfcustom6">Custom Image 6</string>
+    <string name="BookShelfcustom7">Custom Image 7</string>
+    <string name="BookShelfcustom8">Custom Image 8</string>
+    <string name="kidoku">Done</string>
+    <string name="ErrorSaveCustomFile">Failed to save custom image</string>
+    <string name="SaveCustomFile">Custom image saved</string>
+    <string name="SaveCustomFileStart">Saving custom image</string>
+    <string name="ErrorCustomFile">Custom image failed to load</string>    <string name="ErrorDeleteCustomFile">Custom image deletion failed</string>
+    <string name="DeleteCustomFile">Custom images removed</string>
+    <string name="LoadingBookShelfFile">Loading images</string>
+
+    <string name="BookShelf000">No sele</string>
+    <string name="BookShelf001">ction</string>
+    <string name="BookShelfcustom00">Custom</string>
+    <string name="BookShelfcustom01">Image 1</string>
+    <string name="BookShelfcustom02">Image 2</string>
+    <string name="BookShelfcustom03">Image 3</string>
+    <string name="BookShelfcustom04">Image 4</string>
+    <string name="BookShelfcustom05">Image 5</string>
+    <string name="BookShelfcustom06">Image 6</string>
+    <string name="BookShelfcustom07">Image 7</string>
+    <string name="BookShelfcustom08">Image 8</string>
+
+    <string name="CornerEndTitle">Assigning touch operations (highest priority from top</string>
+
+    <string name="CornerEndTitle00">Single tap on the top left corner</string>
+    <string name="CornerEndTitle01">Single tap on the top right corner</string>
+    <string name="CornerEndTitle02">Single tap on the bottom left corner</string>
+    <string name="CornerEndTitle03">Single tap on the bottom right corner</string>
+    <string name="CornerEndTitle04">Single tap on the left edge</string>
+    <string name="CornerEndTitle05">Single tap on the right edge</string>
+    <string name="CornerEndTitle06">Single tap on the top edge</string>
+    <string name="CornerEndTitle07">Single tap on the bottom edge</string>
+    <string name="CornerEndTitle08">Double tap</string>
+    <string name="CornerEndTitle09">Single tap on the top left</string>
+    <string name="CornerEndTitle10">Single tap on the top right</string>
+    <string name="CornerEndTitle11">Single tap on the bottom left</string>
+    <string name="CornerEndTitle12">Single tap on the bottom right</string>
+    <string name="CornerEndTitle13">Single tap</string>
+
+    <string name="selectEncryption">Encrypt the contents of the configuration file</string>
+    <string name="selectIgnoreReadInfo">Ignore read information</string>
+    <string name="selectJsonFormat">Output in JSON format</string>
+
+    <string name="ssort00">Follow the sort display settings</string>
+    <string name="ssort01">File name (ascending)</string>
+    <string name="ssort02">File name (descending)</string>
+    <string name="ssort03">New Date</string>
+    <string name="ssort04">Old Date</string>
+    <string name="ssort05">Shuffle</string>
+    <string name="ssort06">Most frequently reading</string>
+    <string name="ssort07">Lowest percentage of reading</string>
+
+    <string name="sorttop00">None</string>
+    <string name="sorttop01">Directory</string>
+    <string name="sorttop02">Compressed file</string>
+    <string name="sorttop03">Image file</string>
+    <string name="sorttop04">PDF file</string>
+    <string name="sorttop05">EPUB file</string>
+    <string name="sorttop06">Text file</string>
+    <string name="sorttop07">Other files</string>
+
+    <string name="readtext00">Normal display</string>
+    <string name="readtext01">Not displayed</string>
+    <string name="readtext02">Displayed after the date size</string>
+
+    <string name="readstyle00">Donut chart</string>
+    <string name="readstyle01">Progress bar</string>
+
+    <string name="readprogresspos00">Same coordinates as the doughnut chart</string>
+    <string name="readprogresspos01">Upper side</string>
+    <string name="readprogresspos02">Lower side</string>
+
+    <string name="enablefloatingicon">Enable Floating Toolbar</string>
+    <string name="editfloatingicon">Edit item</string>
+    <string name="directionfloatingicon">Icon connection direction</string>
+    <string name="cursorfloatingicon">Specify the coordinates of the floating icon directly</string>
+    <string name="sizefloatingicon">Size(%)</string>
+    <string name="horizontalfloatingicon">Horizontal position(%)</string>
+    <string name="verticalfloatingicon">Vertical position(%)</string>
+    <string name="transparencyfloatingicon">Background Transparency(%)</string>
+    <string name="enablebargrip">Enable the grip(drag handle).</string>
+    <string name="enablewrap">Enable automatic line wrapping at the screen edge</string>
+    <string name="wrapdirectionfloatingicon">Wrapping direction at the screen edge</string>
+    <string name="toolchip">Enable tooltip display</string>
+
+    <string name="floatingicondir00">Vertical direction</string>
+    <string name="floatingicondir01">Horizontal direction</string>
+    <string name="floatingdot">dot</string>
+    <string name="floatingiconwraphdir00">Expand downward</string>
+    <string name="floatingiconwraphdir01">Expand upward</string>
+    <string name="floatingiconwrapvdir00">Expand to the right</string>
+    <string name="floatingiconwrapvdir01">Expand to the left</string>
+
+    <string name="openfloatingiconsetting">Open settings dialog</string>
+    <string name="openfloatingiconcursor">Show cross icon</string>
+    <string name="SettingCursorClick">Tap to move the cross icon, then press the back key to exit</string>
+
+    <string name="SettingArrowUp">⬆</string>
+    <string name="SettingArrowDown">⬇</string>
+
+    <string name="scrollmode00">Horizontal scroll</string>
+    <string name="scrollmode01">Vertical scroll</string>
+
+    <string name="buffsize00">System settings</string>
+    <string name="buffsize01">2x the system setting</string>
+    <string name="buffsize02">4x the system setting</string>
+    <string name="buffsize03">8x the system setting</string>
+    <string name="buffsize04">16x the system setting</string>
+
+    <string name="pulldowntappos00">top center</string>
+    <string name="pulldowntappos01">upper left</string>
+    <string name="pulldowntappos02">upper right</string>
+
+    <string name="readprogressbarwidth00">Fit to thumbnail image</string>
+    <string name="readprogressbarwidth01">Fit to thumbnail display area</string>
+    <string name="kelvin00">Daylight/Flash(center)</string>
+    <string name="kelvin01">light bulb</string>
+    <string name="kelvin02">Warm white/fluorescent</string>
+    <string name="kelvin03">Daylight/Sunlight</string>
+    <string name="kelvin04">Daylight/Flash</string>
+    <string name="kelvin05">cloudy sky</string>
+    <string name="kelvin06">Shade/Blue Sky</string>
+
+    <string name="searchwordsetting">Search string settings</string>
+    <string name="searchwordinput">Enter your search string here.</string>
+    <string name="searchwordok">decision</string>
+    <string name="searchwordcansel">cansel</string>
+    <string name="searchwordclear">search clear</string>
+    <string name="searchwordprev2">previous chapter</string>
+    <string name="searchwordnext2">next chapter</string>
+    <string name="searchwordprev1">previous search</string>
+    <string name="searchwordnext1">next search</string>
+    <string name="searchwordchapter">chapter</string>
+    <string-array name="searchdialogpositionlist">
+        <item>center</item>
+        <item>top</item>
+        <item>bottom</item>
+        <item>left</item>
+        <item>right</item>
+        <item>upper left</item>
+        <item>upper right</item>
+        <item>lower left</item>
+        <item>lower right</item>
+    </string-array>
+    <string name="selepubview01">Single page display</string>
+    <string name="selepubview02">Spread display (left and right)</string>
+    <string name="selepubview03">Spread display (top and bottom)</string>
+    <string name="selepubview04">Spread display (top, bottom, left and right)</string>
+    <string name="fontEpubBody">Body font enlargement rate(%)</string>
+    <string name="fontEpubText">Text dot pitch scaling(%)</string>
+    <string name="selecttheme00">light mode</string>
+    <string name="selecttheme01">dark mode</string>
+    <string name="selecttheme02">Follow system settings</string>
+    <string name="themepreset00">System settings</string>
+    <string name="themepreset01">Theme 1</string>
+    <string name="themepreset02">Theme 2</string>
+    <string name="themepreset03">Theme 3</string>
+    <string name="themepreset04">Theme 4</string>
+    <string name="themepreset05">Theme 5</string>
+    <string name="themepreset06">Theme 6</string>
+    <string name="themepreset07">Theme 7</string>
+    <string name="themepreset08">Theme 8</string>
+
+    <string-array name="extfilterlist1">
+        <item>None</item>
+        <item>3x3 Gaussian filter</item>
+        <item>5x5 Gaussian filter</item>
+        <item>7x7 Gaussian filter</item>
+        <item>3x3 Median filter</item>
+        <item>5x5 Median filter</item>
+        <item>7x7 Median filter</item>
+        <item>3x3 Maximum value filter</item>
+        <item>5x5 Maximum value filter</item>
+        <item>3x3 Minimum value filter</item>
+        <item>5x5 Minimum value filter</item>
+    </string-array>
+    <string-array name="extfilterlist2">
+        <item>None</item>
+        <item>Bilateral filter</item>
+        <item>Guided filter</item>
+        <item>Anisotropic diffusion filter</item>
+        <item>NL-Means filter</item>
+        <item>Wavelet filter</item>
+    </string-array>
+    <string-array name="extfilterlist3">
+        <item>None</item>
+        <item>Opening filter</item>
+        <item>Closing filter</item>
+        <item>Top-hat filter</item>
+        <item>Black-hat filter</item>
+    </string-array>
+    <string-array name="extfilterlist4">
+        <item>None</item>
+        <item>S-curve filter</item>
+        <item>Adaptive binarization filter</item>
+        <item>Otsus binarization filter</item>
+    </string-array>
+
+    <string name="selectsmblib00">Auto(SMBJ->JCIFS-NG)</string>
+    <string name="selectsmblib01">JCIFS-NG only</string>
+    <string name="selectsmblib02">SMBJ only</string>
+    <string name="tab">Tab </string>
+    <string name="tabstyle00">Web browser style</string>
+    <string name="tabstyle01">+X button layout style</string>
+    <string name="tablayout00">Top of screen</string>
+    <string name="tablayout01">Bottom of screen</string>
+    <string name="initbutton">Initialize</string>
+
+    <string name="ExitImageViewer">Exiting the image viewer</string>
+    <string name="ExitImageViewerEnding">Ending...</string>
+
+　　<string name="SetValue">\nSetting value: </string>
+    <string name="BookmarkSyncHost">Bookmark Sync Server IP Address</string>
+    <string name="BookmarkSyncPort">Bookmark Sync Server Port Number</string>
+    <string name="BookmarkSyncUser">Username for HTTP Auth (optional)</string>
+    <string name="BookmarkSyncPass">Password for HTTP Auth (optional)</string>
+
+    <string name="EverythingHost">Everything Server IP Address</string>
+    <string name="EverythingPort">Everything HTTP API Port Number</string>
+    <string name="EverythingUser">Username for HTTP Auth (optional)</string>
+    <string name="EverythingPass">Password for HTTP Auth (optional)</string>
+    <string name="EverythingReplaceFrom">Local path prefix on the Everything server to be replaced (e.g., /srv/share/)</string>
+    <string name="EverythingReplaceTo">SMB path prefix (e.g., smb://192.168.1.10/share/)</string>
+
+    <string name="ValidIPaddress">Please enter a valid IP address (e.g., 192.168.1.1).</string>
+    <string name="ValidPortaddress">Please enter a port number in the range of 1024 to 65535.</string>
+
+    <string name="ValidDirectory">Please select a valid directory.</string>
+    <string name="ValidFilename">Please enter a valid file name</string>
+    <string name="ReturnStorageList">[Return to storage list]</string>
+    <string name="StorageSelection">Select storage</string>
+    <string name="InternalStorage">Internal storage</string>
+    <string name="ExternalSDcard">External SD card</string>
+    <string name="SelectDirectory">Select this directory</string>
+    <string name="StartWebServer">Web sharing has started in the background.</string>
+    <string name="StopWebServer">Web sharing has been stopped.</string>
+    <string name="SelectedPath">Selected directory path: </string>
+    <string name="StartService">Start sharing</string>
+    <string name="StopService">Stop sharing</string>
+    <string name="IPaddrtess">IP Addrtess : </string>
+    <string name="PortNumber">Port Number : </string>
+    <string name="inoperation">In Operation</string>
+    <string name="Stopped">Stopped</string>
+    <string name="notificationWebServerTitle">ComittoNxX Web Sharing Service</string>
+    <string name="notificationWebServerText">Currently sharing on the web</string>
+    <string name="notificationChannel">Web Share Service Channel</string>
+    <string name="notificationWebServer">Web sharing in the background</string>
+    <string name="WebShareDialogTitle">Start/Stop Web Sharing</string>
+
+    <string name="webserverauth00">none</string>
+    <string name="webserverauth01">Basic authentication</string>
+    <string name="webserverauth02">Digest authentication</string>
+
+    <string name="searchPreferenceScanner">Enter search string</string>
+    <string name="untitle">Untitled</string>
+    <string name="notfound">not found</string>
+    <string name="history">History</string>
+    <string name="clearhistory">Clear history</string>
+    <string name="listPreferenceScanner">Searching and Listing Settings Items</string>
+    <string name="closePreferenceScanner">close</string>
+    <string name="search_summary">Include the summary in the search results.</string>
+
+    <string name="filelist">Settings for File List</string>
+    <string name="sort"></string>
+    <string name="recorder">Settings for Recoder</string>
+    <string name="filecolor">Color Settings for File List</string>
+    <string name="bookshelf">Bookshelf management</string>
+    <string name="themecolor">Switching themes</string>
+    <string name="image">Settings for Image Viewer</string>
+    <string name="margincut">Advanced settings for remove the margin</string>
+    <string name="cornerendimage">Assign actions to the corners or edges as tap areas(Image Viewer)</string>
+    <string name="imagedetail">Detail Settings for Image Viewer</string>
+    <string name="text">Settings for Text Viewer</string>
+    <string name="cornerendtext">Assign actions to the corners or edges as tap areas(Text Viewer)</string>
+    <string name="epub">Settings for EPUB</string>
+    <string name="cornerendepub">Assign actions to the corners or edges as tap areas(EPUB)</string>
+    <string name="imagetextdetail">Detail Settings for Image &amp; Text</string>
+    <string name="imagetextcolor">Color Settings for Image &amp; Text</string>
+    <string name="common">Settings for Common Operation</string>
+    <string name="noise">Settings for Noise Operation</string>
+    <string name="cache">Settings for memory cache</string>
+    <string name="customurlscheme">Setting for custom URL scheme</string>
+    <string name="setservermessageblock">Setting for SMB(Server Message Block)</string>
+    <string name="seteverything">Setting for Everything Search</string>
+    <string name="setbookmarksync">Setting for Bookmark Sync</string>
+    <string name="sethardwareselectkey">Managing hardware keys</string>
+    <string name="webview">Webview screen settings</string>
+    <string name="webserver">Setting for Web Sharing</string>
+    <string name="config">Setting</string>
+
+    <string name="loadfile">Load file</string>
+    <string name="loadingfile">Loading...</string>
+    <string name="loadfileerror">File loading failed.</string>
+    <string name="launchviewer">Starting the viewer</string>
+    <string name="startingviewer">Starting...</string>
+    <string name="loaded">KB Loaded</string>
+    <string name="timeout">A timeout has occurred.</string>
+
+    <string name="inputpassword">Password input</string>
+    <string name="inputpasswordnext">The password is incorrect.\nType it again.</string>
+    <string name="inputpasswordfirst">A password is required because it is encrypted.</string>
+    <string name="inputpasswordabort">The process was terminated due to repeated incorrect password entries.</string>
+    <string name="passwordclear">The password for the compressed file has been removed.</string>
+    <string name="fileerror">An error has occurred</string>
+    <string name="SaveImageSuccess">The image file has been saved.</string>
+    <string name="SaveImageError">Image file saving failed.</string>
+
+    <string name="imagedownloadformat00">JPEG</string>
+    <string name="imagedownloadformat01">PNG</string>
+
+    <!-- Preference Titles -->
+    <string name="messages_header">Messages</string>
+    <string name="sync_header">Sync</string>
+
+    <!-- Messages Preferences -->
+    <string name="signature_title">Your signature</string>
+    <string name="reply_title">Default reply action</string>
+
+    <!-- Sync Preferences -->
+    <string name="sync_title">Sync email periodically</string>
+    <string name="attachment_title">Download incoming attachments</string>
+    <string name="attachment_summary_on">Automatically download attachments for incoming emails
+    </string>
+    <string name="attachment_summary_off">Only download attachments when manually requested</string>
+
+    <string name="ope14on">Add to no-history folders</string>
+    <string name="ope14off">Remove from no-history folders</string>
+    <string name="noHistoryAdded">Registered as a no-history folder</string>
+    <string name="noHistoryRemoved">Removed from no-history folders</string>
+    <string name="noHistoryDeleteConfirm">%1$d item(s) of this folder are in this device\'s history. Delete them from the history? (Server history and read positions are not changed.)</string>
+    <string name="noHistoryDelete">Delete</string>
+    <string name="noHistoryKeep">Keep</string>
+    <string name="noHistoryFolders">No-history folders</string>
+    <string name="noHistoryFoldersSummary">Books in these folders are not added to history</string>
+    <string name="noHistoryListEmpty">No folders registered</string>
+    <string name="noHistoryListTitle">No-history folders (tap to remove)</string>
+    <string name="noHistoryAddPath">Add path</string>
+    <string name="noHistoryAddHint">Folder path, e.g. /comics</string>
+    <string name="noHistoryRemoveConfirm">Remove this folder from the list?</string>
 </resources>

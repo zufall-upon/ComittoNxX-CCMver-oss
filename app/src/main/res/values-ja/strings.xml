@@ -9,15 +9,15 @@
     <string name="aboutText">about.html</string>
     <string name="topMenu">カスタマイズメニュー</string>
     <string name="tguide00">画面方向切替</string>
-    <string name="tguide01">余白削除</string>
-    <string name="tguide02">見開き設定</string>
-    <string name="tguide03">表示サイズ</string>
+    <string name="tguide01">余白の削除</string>
+    <string name="tguide02">見開きモード</string>
+    <string name="tguide03">サイズ調整方法</string>
     <string name="selalgo00">最近傍補間</string>
     <string name="selalgo01">双一次補間</string>
     <string name="selalgo02">双一次補間(二段階)</string>
     <string name="selalgo03">双三次補間</string>
     <string name="selalgo04">双三次補間(二段階)</string>
-    <string name="selalgo05">Lanczos3(未実装)</string>
+    <string name="selalgo05">Lanczos3</string>
     <string name="selrota00">回転無しで表示</string>
     <string name="selrota01">90°回転して表示</string>
     <string name="selrota02">180°回転して表示</string>
@@ -74,6 +74,8 @@
     <string name="readxref">XREF読込中</string>
     <string name="readpage">Page構造読込中</string>
     <string name="download">ダウンロード中</string>
+    <string name="sortlist">リストのソート中</string>
+    <string name="searchfile">ファイルの検索中</string>
     <string name="imageParsing">画像解析中</string>
     <string name="loaderr">画像の読込みに失敗しました</string>
     <string name="localStrage">ローカル</string>
@@ -100,12 +102,13 @@
     <string name="addDirMenu">ディレクトリ登録</string>
     <string name="listModeMenu">表示モードの選択</string>
     <string name="shortCut">ショートカット作成</string>
-    <string name="selectSv">サーバ選択</string>
+    <string name="selectSv">サーバー選択</string>
     <string name="refresh">リストを更新</string>
     <string name="delMenu">しおり削除</string>
     <string name="marker">マーカー</string>
     <string name="addBookmarkMenu">ブックマーク追加</string>
     <string name="selBookmarkMenu">ブックマーク選択</string>
+    <string name="selContentsMenu">目次の選択</string>
     <string name="selDirTreeMenu">ディレクトリ選択</string>
     <string name="selChapterMenu">見出し選択</string>
     <string name="searchTextMenu">検索文字列設定</string>
@@ -118,9 +121,30 @@
     <string name="exitMenu">終了</string>
     <string name="noticeMenu">ComittoNxXについて</string>
     <string name="aboutMenu">バージョン情報</string>
+    <string name="tapPatternMenu">タップ操作のパターン</string>
+    <string name="tapClickMenu">タップ操作の種類</string>
+    <string name="tapClick00">シングルタップ</string>
+    <string name="tapClick01">ダブルタップ</string>
+    <string name="tapClick02">長押しタップ</string>
+    <string name="tapSettingMenu">タップ操作の設定</string>
+    <string name="CustonkeySettingMenu">カスタムキーの設定</string>
+    <string name="FloatingIconSettingMenu">フローティングアイコンの設定</string>    <string name="ZoomLevelSettingMenu">ズームレベルの設定</string>
+    <string name="ZoomLevelUpdate">表示更新</string>
+    <string name="ZoomLevelDecision">設定保存</string>
+    <string name="ZoomLevelReset">リセット</string>
+    <string name="ZoomLevelUndo">元に戻す</string>
+    <string name="ZoomReset">ズームリセット</string>
+
     <string name="downloadCountMenu">ダウンロード数</string>
+    <string name="everythingSearchMenu">Everything検索</string>
+    <string name="everythingSearchTitle">Everythingで検索</string>
+    <string name="everythingSearchHint">検索キーワードを入力してください</string>
+    <string name="everythingSearchNoServer">該当するホストのSMBサーバーが登録されていません。先にサーバー一覧に追加してください。</string>
+    <string name="everythingSearchNoResult">検索結果がありませんでした。</string>
+    <string name="everythingSearchPrompt">タップしてEverythingで検索</string>
     <string name="licenseMenu">ライセンス情報</string>
     <string name="noiseMenu">音での操作</string>
+    <string name="HorizontalWriting">横書き表示に変更</string>
     <string name="playMenu">自動再生</string>
     <string name="thumbMenu">サムネイルキャッシュ削除</string>
     <string name="shareMenu">共有</string>
@@ -131,21 +155,73 @@
     <string name="rotateMenu">画面方向切替</string>
     <string name="pageselMenu">ページ選択</string>
     <string name="sharpenMenu">画像シャープ化(%)</string>
+    <string name="initMenu">設定を初期状態に戻す</string>
     <string name="invertMenu">色反転</string>
     <string name="grayMenu">グレースケール化</string>
     <string name="colorizeSettingsMenu">AI着色の設定…</string>
+    <string name="ccmUpdateMenu">新しい版を確かめる</string>
     <string name="ccmAiMenu">AI着色・動き（モデル・オンオフ）</string>
     <string name="colorizeMenu">AI着色</string>
     <string name="coloringMenu">自動着色</string>
+    <string name="extfiltergMenu">拡張フィルタ</string>
+    <string name="extprefiltergMenu">画像補間前</string>
+    <string name="extpostfiltergMenu">画像補間後</string>
+    <string name="spinnerextfilter1">統計・ソート系</string>
+    <string name="spinnerextfilter2">エッジ保存平滑化系</string>
+    <string name="spinnerextfilter3">モルフォロジー演算系</string>
+    <string name="spinnerextfilter4">階調変換系</string>
+    <string name="radiusMenu">近傍ピクセルの探索範囲(半径)(%)</string>
+    <string name="sigmaspatialMenu">空間方向のガウス分布の広がり(標準偏差)(%)</string>
+    <string name="sigmarangeMenu">値(輝度・色)の差に関するガウス分布の広がり(標準偏差)(%)</string>
+    <string name="guidedrMenu">フィルターの半径(%)</string>
+    <string name="guidedepsMenu">正則化パラメータ(%)</string>
+    <string name="aditerationsMenu">処理の繰り返し回数(反復回数)(%)</string>
+    <string name="adkMenu">エッジ(境界)を保存するためのしきい値感度(%)</string>
+    <string name="adlambdaMenu">1回あたりの拡散の強さ(ステップサイズ/タイムステップ)(%)</string>
+    <string name="nlmsearchwindowMenu">探索窓サイズ(%)</string>
+    <string name="nlmpatchsizeMenu">類似度比較パッチサイズ(%)</string>
+    <string name="nlmhMenu">フィルター強度パラメータ(%)</string>
+    <string name="waveletthresholdMenu">高周波成分(ディテール・ノイズ成分)を除去・抑制するためのしきい値(%)</string>
+    <string name="scurvecutoffMenu">カットオフ/中心点(%)</string>
+    <string name="scurvegainMenu">ゲイン/傾き・コントラストの強さ(%)</string>
+    <string name="adaptivewindowsizeMenu">注目画素の周囲にある近傍領域(ブロック)のサイズ(幅・高さ)(%)</string>
+    <string name="adaptivecMenu">近傍領域の平均輝度からどれだけ値を引くか(閾値をどれだけ下げるか)の調整用定数(%)</string>
     <string name="moireMenu">モアレ軽減</string>
     <string name="topsingleMenu">先頭ページを単独表示</string>
     <string name="brightMenu">明るさ補正(%)</string>
     <string name="gammaMenu">ガンマ補正(%)</string>
+    <string name="contrastMenu">コントラスト(%)</string>
+    <string name="hueMenu">色相(%)</string>
+    <string name="saturationMenu">彩度(%)</string>
+    <string name="kelvinMenu">色温度(%)</string>
+    <string name="rgblevelMenu">RGBレベルをマニュアル設定</string>
+    <string name="redlevelMenu">赤レベル(%)</string>
+    <string name="greenlevelMenu">緑レベル(%)</string>
+    <string name="bluelevelMenu">青レベル(%)</string>
     <string name="bklightMenu">バックライト(%)</string>
-    <string name="mgnCutMenu">余白削除</string>
-    <string name="mgnCutColorMenu">余白削除の色</string>
+    <string name="mgnCutMenu">余白の削除</string>
+    <string name="mgnCutColorMenu">余白の削除対象の色</string>
+    <string name="DisplayPositionMenu">画面の表示位置</string>
+    <string name="AnimationPause">アニメ再生の停止/再開</string>
+    <string name="ScrollDirectionMenu">スクロール操作によるページ移動の縦横選択</string>
+    <string name="SelectContentsMenu">目次の選択</string>
     <string name="imgRotaMenu">画像の回転</string>
     <string name="imgConfMenu">画像表示設定</string>
+    <string name="Profile1">プロファイル1</string>
+    <string name="Profile2">プロファイル2</string>
+    <string name="Profile3">プロファイル3</string>
+    <string name="Profile4">プロファイル4</string>
+    <string name="Profile5">プロファイル5</string>
+    <string name="Profile6">プロファイル6</string>
+    <string name="Profile7">プロファイル7</string>
+    <string name="Profile8">プロファイル8</string>
+    <string name="Profile9">プロファイル9</string>
+    <string name="Profile10">プロファイル10</string>
+    <string name="SwitchingScreenOrientation">表示方向の切り替え</string>
+    <string name="SetProfileMenu">プロファイルの登録</string>
+    <string name="DelProfileMenu">プロファイルの削除</string>
+    <string name="DelProfileName">%sの削除</string>
+    <string name="undefineprofile"> : 未定義</string>
     <string name="txtConfMenu">テキスト表示設定</string>
     <string name="algoriMenu">画像補間方式</string>
     <string name="picSize">挿絵サイズ</string>
@@ -168,28 +244,33 @@
     <string name="downErrorMsg">ダウンロードできませんでした。</string>
     <string name="scTitle">ショートカットの作成</string>
     <string name="scMsg">ホーム画面にこのディレクトリへのショートカットを作成します。\n表示するショートカット名を入力してください。</string>
+    <string name="pfMsg">プロファイルにタイトルを付けます。\n表示するタイトルを入力してください。</string>
+    <string name="delPfMsg">削除してよろしいですか？</string>
     <string name="mkTitle">マーカー設定</string>
     <string name="mkMsg">入力した文字列をファイル名に含む項目を色分けします。</string>
     <string name="renTitle">名称変更</string>
     <string name="renMsg">変更後のファイル名を入力してください。(拡張子は除く)</string>
     <string name="backEnd">もう一度押すと終了します</string>
     <string name="flTitle">ファイル一覧</string>
-    <string name="saTitle1">サーバの選択</string>
-    <string name="saTitle2">項目を長押ししてサーバ情報を設定</string>
+    <string name="saTitle1">サーバーの選択</string>
+    <string name="saTitle2">項目を長押ししてサーバー情報を設定</string>
     <string name="compTitle">ファイル展開</string>
-    <string name="svTitle">サーバ設定</string>
+    <string name="svTitle">サーバー設定</string>
     <string name="svNameTitle">表示名</string>
-    <string name="svHostTitle">ホスト情報 （サーバ/共有フォルダ）</string>
+    <string name="svHostTitle">ホスト情報 （サーバー/共有フォルダ）</string>
     <string name="svUserTitle">アカウント名（匿名は空欄、ゲストはguest）</string>
     <string name="svPassTitle">パスワード</string>
+    <string name="svPortTitle">ポート番号（デフォルトは空欄）</string>
+    <string name="svPasvTitle">パッシブモード</string>
     <string name="svProviderTitle">URL</string>
     <string name="svNameHist">Comics Server</string>
     <string name="svHostHist">192.168.1.120/comics (例)</string>
     <string name="svUserHist">Domain;User</string>
     <string name="svPassHist">Password</string>
+    <string name="svPortHist">21/990/22</string>
     <string name="svProviderUnselected">選択してください</string>
     <string name="svProviderSelected">選択済</string>
-    <string name="svNotFound">指定されたサーバは登録されていません。</string>
+    <string name="svNotFound">指定されたサーバーは登録されていません。</string>
     <string name="resetLocal">保存済みのフォルダの場所をリセットします。</string>
     <string name="psAdd100">+100</string>
     <string name="psAdd10">+10</string>
@@ -204,6 +285,7 @@
     <string name="btnRevert">戻す</string>
     <string name="btnClear">クリア</string>
     <string name="btnCancel">キャンセル</string>
+    <string name="btnInit">初期化</string>
     <string name="opLabel">タップのパターンを選択してください。\nメニューの「操作確認」で確認できます。</string>
     <string name="opReverse">反転する</string>
     <string name="opCheck">確認</string>
@@ -232,6 +314,7 @@
     <string name="rsMsg">前回表示していたファイルを開きますか？</string>
     <string name="rsBtnYes">はい</string>
     <string name="rsBtnNo">いいえ</string>
+    <string name="tabMsg">※タブの内容が新しいファイル一覧で上書きされます</string>
     <string name="noticeTitle">ComittoNxXについて</string>
     <string name="aboutDonate">寄付Ver.</string>
     <string name="aboutOK">OK</string>
@@ -241,12 +324,14 @@
     <string name="addBmOK">OK</string>
     <string name="addBmCancel">キャンセル</string>
     <string name="dlTitle">ダウンロード</string>
+    <string name="sortListTitle">リストのソート</string>
+    <string name="searchTitle">ファイルの検索</string>
     <string name="rmTitle">削除</string>
     <string name="exportLabel">出力ファイル名</string>
     <string name="opeTitle">操作選択</string>
     <string name="ope00">未読にする</string>
     <string name="ope01">既読にする</string>
-    <string name="ope02">ディレクトリ内のイメージ表示</string>
+    <string name="ope02">最後に読んだページを開く</string>
     <string name="ope03">ファイル削除</string>
     <string name="ope04">ダウンロード</string>
     <string name="ope05">ファイルの展開</string>
@@ -256,6 +341,9 @@
     <string name="ope09">サムネイルキャッシュ削除</string>
     <string name="ope10">先頭ページを開く</string>
     <string name="ope11">テキストビュワーで表示</string>
+    <string name="ope12">ファイルリストのキャッシュ削除</string>
+    <string name="ope13">ファイルリストを再生成して開く</string>
+    <string name="ope14">圧縮ファイルのパスワードの消去</string>
     <string name="lmTitle">表示モード</string>
     <string name="listmode00">リスト表示 (サムネイルON)</string>
     <string name="listmode01">リスト表示 (サムネイルOFF)</string>
@@ -266,7 +354,7 @@
     <string name="siori01">ファイルが存在しないしおり</string>
     <string name="siori02">このディレクトリのしおり</string>
     <string name="siori03_1">ローカルファイルのしおり</string>
-    <string name="siori03_2">このサーバのしおり</string>
+    <string name="siori03_2">このサーバーのしおり</string>
     <string name="dirTitle">ディレクトリ選択</string>
     <string name="dir00">ディレクトリ内のイメージ表示</string>
     <string name="dir01">ディレクトリを削除</string>
@@ -275,8 +363,10 @@
     <string name="bm00">ディレクトリを開く</string>
     <string name="bm01">名前の変更</string>
     <string name="bm02">ブックマークを削除</string>
+    <string name="bm02History">履歴から削除</string>
     <string name="bmTitle">ブックマーク一覧</string>
     <string name="bmNotFound">ブックマークはありません。</string>
+    <string name="contentsNotFound">目次はありません。</string>
     <string name="bmSort0">Path</string>
     <string name="bmSort1">Name</string>
     <string name="bmSort2">Date</string>
@@ -287,6 +377,8 @@
     <string name="flSort2">Name</string>
     <string name="flSort3">Date(D)</string>
     <string name="flSort4">Date</string>
+    <string name="flSort5">Shuffle(D)</string>
+    <string name="flSort6">Shuffle</string>
     <string name="pixSumm1">制限なし</string>
     <string name="pixSumm2">ドット</string>
     <string name="scrlSumm1"></string>
@@ -304,8 +396,8 @@
     <string name="mSizeSumm1">MBytes</string>
     <string name="mSizeSumm2">キャッシュしない</string>
     <string name="mPageSumm1">ページ</string>
-    <string name="mmentSumm1">減速しない</string>
-    <string name="mmentSumm2">慣性なし</string>
+    <string name="mmentSumm1">慣性なし</string>
+    <string name="mmentSumm2">減速しない</string>
     <string name="preset00">カスタム</string>
     <string name="preset01">標準（黒）</string>
     <string name="preset02">標準（白）</string>
@@ -322,6 +414,8 @@
     <string name="lsort04">新しい順(ディレクトリ分離)</string>
     <string name="lsort05">古い順(ディレクトリ混在)</string>
     <string name="lsort06">古い順(ディレクトリ分離)</string>
+    <string name="lsort07">シャッフル(ディレクトリ混在)</string>
+    <string name="lsort08">シャッフル(ディレクトリ分離)</string>
     <string name="rsort00">パス(昇順)</string>
     <string name="rsort01">パス(降順)</string>
     <string name="rsort02">名前(昇順)</string>
@@ -331,7 +425,7 @@
     <string name="showmenu00">表示しない</string>
     <string name="showmenu01">表示する</string>
     <string name="showmenu02">ローカルのみ表示</string>
-    <string name="showmenu03">サーバのみ表示</string>
+    <string name="showmenu03">サーバーのみ表示</string>
     <string name="thumbcache00">保持しない</string>
     <string name="thumbcache01">最大100ファイル</string>
     <string name="thumbcache02">最大500ファイル</string>
@@ -360,6 +454,21 @@
     <string name="rota01">縦固定</string>
     <string name="rota02">横固定</string>
     <string name="rota03">縦固定(90°回転)</string>
+    <string name="rota04">回転あり(縦上下反転)</string>
+    <string name="rota05">回転あり(横上下反転)</string>
+    <string name="rota06">回転あり(縦横上下反転)</string>
+    <string name="rota07">縦固定(上下反転)</string>
+    <string name="rota08">横固定(上下反転)</string>
+    <string name="direction00">縦書きテキスト</string>
+    <string name="direction01">横書きテキスト</string>
+    <string name="rotaall00">回転あり</string>
+    <string name="rotaall01">縦固定</string>
+    <string name="rotaall02">横固定</string>
+    <string name="rotaall03">回転あり(縦上下反転)</string>
+    <string name="rotaall04">回転あり(横上下反転)</string>
+    <string name="rotaall05">回転あり(縦横上下反転)</string>
+    <string name="rotaall06">縦固定(上下反転)</string>
+    <string name="rotaall07">横固定(上下反転)</string>
     <string name="loupe00">元画像サイズ</string>
     <string name="loupe01">元画像サイズの2倍</string>
     <string name="loupe02">元画像サイズの3倍</string>
@@ -370,6 +479,18 @@
     <string name="bkmode00">ComittoNxXの終了</string>
     <string name="bkmode01">親ディレクトリに移動</string>
     <string name="bkmode02">前のディレクトリに戻る</string>
+    <string name="serverlist00">なし</string>
+    <string name="serverlist01">ローカル</string>
+    <string name="serverlist02">サーバー設定1</string>
+    <string name="serverlist03">サーバー設定2</string>
+    <string name="serverlist04">サーバー設定3</string>
+    <string name="serverlist05">サーバー設定4</string>
+    <string name="serverlist06">サーバー設定5</string>
+    <string name="serverlist07">サーバー設定6</string>
+    <string name="serverlist08">サーバー設定7</string>
+    <string name="serverlist09">サーバー設定8</string>
+    <string name="serverlist10">サーバー設定9</string>
+    <string name="serverlist11">サーバー設定10</string>
     <string name="volkey00">使用しない</string>
     <string name="volkey01">Vol-Up:前ページ/Down:次ページ</string>
     <string name="volkey02">Vol-Up:次ページ/Down:前ページ</string>
@@ -391,8 +512,18 @@
     <string name="mgncut04">特上</string>
     <string name="mgncut05">最強</string>
     <string name="mgncut06">縦横比無視</string>
+    <string name="mgncut07">カスタム設定</string>
     <string name="mgncutcolor00">白と黒</string>
     <string name="mgncutcolor01">全ての色</string>
+    <string name="displayposition00">中心</string>
+    <string name="displayposition01">上</string>
+    <string name="displayposition02">下</string>
+    <string name="displayposition03">左</string>
+    <string name="displayposition04">右</string>
+    <string name="displayposition05">左上</string>
+    <string name="displayposition06">右上</string>
+    <string name="displayposition07">左下</string>
+    <string name="displayposition08">右下</string>
     <string name="effect00">なし</string>
     <string name="effect01">フリップ</string>
     <string name="effect02">フェードイン</string>
@@ -440,12 +571,37 @@
     <string name="toolbar03">マーク</string>
     <string name="toolbar04">登録</string>
     <string name="toolbar05">終了</string>
+    <string name="toolbar06">同期</string>
+    <string name="toolbar07">Web共有</string>
+    <string name="toolbar08">設定を検索</string>
+    <string name="readPositionSyncDone">%1$d件の既読位置を同期しました</string>
+    <string name="readPositionSyncUnavailable">栞同期の設定が未設定か、ローカルのファイル一覧です</string>
     <string name="listname00">ファイル</string>
     <string name="listname01">ディレクトリ</string>
-    <string name="listname02">サーバ</string>
+    <string name="listname02">サーバー</string>
     <string name="listname03">ブックマーク</string>
     <string name="listname04">履歴</string>
     <string name="listname05">メニュー</string>
+    <string name="listname06">検索</string>
+    <string name="listname07">書庫管理</string>
+    <string name="libraryTapToSearch">タップして書庫管理を検索</string>
+    <string name="libraryVolumeCount">%1$d巻</string>
+    <string name="libraryReadSummary">既読: %1$d/%2$d (%3$d%%)</string>
+    <string name="librarySyncDone">書庫一覧を更新しました: 新規%1$d件</string>
+    <string name="libraryMenuPull">書庫と既読位置を更新</string>
+    <string name="libraryMenuReadPositionSync">既読位置を更新</string>
+    <string name="libraryMenuSearch">タイトルで検索</string>
+    <string name="libraryMenuClearFilter">絞り込みを解除</string>
+    <string name="libraryMenuImportError">書庫管理データの読み込みに失敗しました</string>
+    <string name="libraryMenuVerify">存在確認して実在しない巻を削除</string>
+    <string name="libraryVerifyStart">サーバー上のファイルを確認しています...</string>
+    <string name="libraryVerifyDone">%1$d巻を確認し、実在しない%2$d巻を削除しました</string>
+    <string name="libraryVerifyError">確認できませんでした(サーバーに接続できない可能性があります)。何も削除していません.</string>
+    <string name="libraryMenuDeleteSmb">SMBから削除</string>
+    <string name="libraryDeleteSmbMsg">サーバー上のファイルを削除します。元に戻せません。\n\n%1$s</string>
+    <string name="libraryDeleteSmbDone">%1$s を削除しました</string>
+    <string name="libraryFilterTitle">書庫管理を検索</string>
+    <string name="libraryFilterHint">タイトルの一部を入力してください</string>
     <string name="maxthread00">自動</string>
     <string name="maxthread01">1 スレッド</string>
     <string name="maxthread02">2 スレッド</string>
@@ -455,10 +611,49 @@
     <string name="maxthread06">6 スレッド</string>
     <string name="maxthread07">7 スレッド</string>
     <string name="maxthread08">8 スレッド</string>
+    <string name="memcache00">システム設定</string>
+    <string name="memcache01">90%%以下</string>
+    <string name="memcache02">80%%以下</string>
+    <string name="memcache03">70%%以下</string>
+    <string name="memcache04">60%%以下</string>
+    <string name="memcache05">50%%以下</string>
+    <string name="memcache06">40%%以下</string>
+    <string name="memcache07">30%%以下</string>
+    <string name="memcache08">20%%以下</string>
+    <string name="memcache09">10%%以下</string>
+    <string name="pattern00">システム設定</string>
+    <string name="pattern01">パターン1</string>
+    <string name="pattern02">パターン2</string>
+    <string name="pattern03">パターン3</string>
+    <string name="pattern04">パターン4</string>
+    <string name="pattern05">パターン5</string>
+    <string name="pattern06">パターン6</string>
+    <string name="pattern07">パターン7</string>
+    <string name="pattern08">パターン8</string>
+    <string name="pattern09">パターン9</string>
     <string name="Cancel">キャンセル</string>
     <string name="desc"></string>
     <string name="none">なし</string>
     <string name="auto">既定</string>
+    <string name="degree">度</string>
+    <string name="loadpage">ページの読み込み</string>
+    <string name="cancelloadpage">ページの読み込みがキャンセルされました.</string>
+    <string name="abortimageviewer">イメージビューアを強制終了しました.</string>
+    <string name="readerror">読み込みエラー</string>
+    <string name="readerrormessage">画像の解析中に問題が発生しました.\nファイルリストのキャッシュ削除、またはファイルリストを再生成して開くと直る可能性があります.</string>
+    <string name="fileerrormessage">ファイルの読み込み中にエラーが発生しました.\nファイルが破損しているか、または未対応の圧縮ファイルの可能性があります.</string>
+    <string name="expandcompTitle">ファイルの展開</string>
+    <string name="expandingcompTitle">展開中...</string>
+    <string name="cancelexpandcompTitle">ファイルの展開がキャンセルされました.</string>
+    <string name="loadfilelist">ファイルリストの読み込み</string>
+    <string name="loadingfilelist">読み込み中...</string>
+    <string name="updatefilelist">ファイルリストの更新</string>
+    <string name="updatingfilelist">更新中...</string>
+    <string name="cancelupdatefilelist">ファイルリストの更新がキャンセルされました.</string>
+    <string name="cancelloadfilelist">ファイルリストの読み込みがキャンセルされました.</string>
+    <string name="canceldownload">ダウンロードがキャンセルされました.</string>
+    <string name="deletesiori">しおりの削除</string>
+    <string name="deletingsiori">削除中...</string>
     <string name="selectFile">ファイルを選択してください.</string>
     <string name="selectOrEnterFile">ファイルを選択または入力してください.</string>
     <string name="SaveConfig">設定を保存しました.</string>
@@ -466,6 +661,10 @@
     <string name="exportWriteError">ファイル書き込みエラー</string>
     <string name="exportCloseError">ファイルクローズエラー</string>
     <string name="LoadConfig">設定ファイルを適用しました.</string>
+    <string name="LoadConfigError">設定ファイルを読み込めませんでした. 設定は変更していません.</string>
+    <string name="SaveServerCode">ローカルフォルダに保存しました.</string>
+    <string name="SaveErrorServerCode">保存に失敗しました.</string>
+    <string name="LoadErrorServerCode">読み込みに失敗しました.</string>
     <string name="FileNotExist">ファイルが存在しません.</string>
 
     <string name="fontdlMsg">フォントをダウンロードしてテキストファイルの表示に使用します。\n複数回ダウンロードを選択した場合もダウンロードは実行し、既存ファイルが上書きされます。</string>
@@ -501,6 +700,8 @@
 
     <string name="mkChk1">フィルタ</string>
     <string name="mkChk2">ディレクトリにも適用する</string>
+    <string name="mkChk3">ファイルのみ表示</string>
+    <string name="mkChk4">フォルダのみ表示</string>
     <string name="ope100">親ディレクトリのサムネイルに設定</string>
     <string name="ope101">範囲選択してサムネイルに設定</string>
     <string name="cMargin">中央に余白を表示</string>
@@ -542,8 +743,137 @@
     <string name="ToolbarControl">画像/テキスト表示設定</string>
     <string name="ToolbarMenu">メニューを開く</string>
     <string name="ToolbarConfig">設定画面を開く</string>
+    <string name="ToolbarPulldownMenu">プルダウンメニューを開く</string>
     <string name="ToolbarEditToolbar">ツールバーを編集</string>
     <string name="ToolbarSize">ツールバーサイズ(%)</string>
+
+    <string name="Toolbardisplayposition00">中心へ移動</string>
+    <string name="Toolbardisplayposition01">上へ移動</string>
+    <string name="Toolbardisplayposition02">下へ移動</string>
+    <string name="Toolbardisplayposition03">左へ移動</string>
+    <string name="Toolbardisplayposition04">右へ移動</string>
+    <string name="Toolbardisplayposition05">左上へ移動</string>
+    <string name="Toolbardisplayposition06">右上へ移動</string>
+    <string name="Toolbardisplayposition07">左下へ移動</string>
+    <string name="Toolbardisplayposition08">右下へ移動</string>
+    <string name="ToolbarNextScroll">次のページへスクロール</string>
+    <string name="ToolbarPrevScroll">前のページへスクロール</string>
+    <string name="ToolbarPinchScaleUp">ズームイン</string>
+    <string name="ToolbarPinchScaleDown">ズームアウト</string>
+    <string name="ToolbarExitViewer">ビューアの終了</string>
+    <string name="ToolbarReload">画像の再読込み</string>
+    <string name="DownloadImage">画像を保存</string>
+
+    <string name="Toolbarpicsize00">元画像サイズ(テキストビュワーのみ)</string>
+    <string name="Toolbarpicsize01">元画像サイズの2倍(テキストビュワーのみ)</string>
+    <string name="Toolbarpicsize02">元画像サイズの3倍(テキストビュワーのみ)</string>
+    <string name="Toolbarpicsize03">元画像サイズの4倍(テキストビュワーのみ)</string>
+    <string name="Toolbarpicsize04">画面サイズに拡大(テキストビュワーのみ)</string>
+    <string name="Toolbarpicsize05">画面サイズに拡大\n(余白無視)(テキストビュワーのみ)</string>
+    <string name="Toolbarpicsize06">画面サイズに拡大\n(見開き対応)(テキストビュワーのみ)</string>
+    <string name="Toolbarpicsize07">画面サイズに拡大\n(見開き対応:余白無視)(テキストビュワーのみ)</string>
+    <string name="Toolbarascmode00">縦表示(テキストビュワーのみ)</string>
+    <string name="Toolbarascmode01">横表示(回転)(テキストビュワーのみ)</string>
+    <string name="Toolbarascmode02">縦/横併用(テキストビュワーのみ)</string>
+    <string name="ToolbarProfile1">プロファイル1</string>
+    <string name="ToolbarProfile2">プロファイル2</string>
+    <string name="ToolbarProfile3">プロファイル3</string>
+    <string name="ToolbarProfile4">プロファイル4</string>
+    <string name="ToolbarProfile5">プロファイル5</string>
+    <string name="ToolbarProfile6">プロファイル6</string>
+    <string name="ToolbarProfile7">プロファイル7</string>
+    <string name="ToolbarProfile8">プロファイル8</string>
+    <string name="ToolbarProfile9">プロファイル9</string>
+    <string name="ToolbarProfile10">プロファイル10</string>
+    <string name="ToolbarPageMovementBar">ページ移動バー</string>
+
+    <string name="TapTOC">見出し選択</string>
+    <string name="TapSearch">検索文字列設定</string>
+    <string name="TapThumbSlider">サムネイル/スライダー切り替え</string>
+    <string name="TapDirTree">ディレクトリ選択</string>
+    <string name="TapShare">共有</string>
+    <string name="TapRotateImage">画像の回転</string>
+    <string name="TapSelectThum">サムネイルに設定</string>
+    <string name="TapTrimThumb">範囲選択してサムネイルに設定</string>
+    <string name="Tapascmode00">縦表示</string>
+    <string name="Tapascmode01">横表示(回転)</string>
+    <string name="Tapascmode02">縦/横併用</string>
+
+    <string name="hardwarekey00">システム設定</string>
+    <string name="hardwarekey01">無反応</string>
+    <string name="hardwarekey02">戻る</string>
+    <string name="hardwarekey03">決定</string>
+    <string name="hardwarekey04">左移動</string>
+    <string name="hardwarekey05">右移動</string>
+    <string name="hardwarekey06">上移動</string>
+    <string name="hardwarekey07">下移動</string>
+    <string name="hardwarekey08">先頭へ移動</string>
+    <string name="hardwarekey09">末尾へ移動</string>
+    <string name="hardwarekey10">親ディレクトリへ移動</string>
+    <string name="hardwarekey11">リスト選択</string>
+    <string name="hardwarekey12">リスト上移動</string>
+    <string name="hardwarekey13">リスト下移動</string>
+    <string name="hardwarekey14">リスト表示更新</string>
+    <string name="hardwarekey15">リストモード切替</string>
+    <string name="hardwarekey16">アプリ終了</string>
+    <string name="hardwarekey17">表示方向の切り替え</string>
+
+    <string name="imageviwerhardwarekeytitle">イメージビューアのハードウェアキーの割り当て</string>
+    <string name="textviewerhardwarekeytitle">テキストビューアのハードウェアキーの割り当て</string>
+    <string name="epubviewerhardwarekeytitle">WebベースのEPUBビューアのハードウェアキーの割り当て</string>
+    <string name="filelisthardwarekeytitle">ファイルリストのハードウェアキーの割り当て</string>
+
+    <string name="hardwarekeytitle00">バックキーの割り当て</string>
+    <string name="hardwarekeytitle01">ボリュームUPボタンの割り当て</string>
+    <string name="hardwarekeytitle02">ボリュームDownボタンの割り当て</string>
+    <string name="hardwarekeytitle03">カメラボタンの割り当て</string>
+    <string name="hardwarekeytitle04">フォーカスボタンの割り当て</string>
+    <string name="hardwarekeytitle05">メニューボタンの割り当て</string>
+    <string name="hardwarekeytitle06">カーソル左キーの割り当て</string>
+    <string name="hardwarekeytitle07">カーソル右キーの割り当て</string>
+    <string name="hardwarekeytitle08">カーソル上キーの割り当て</string>
+    <string name="hardwarekeytitle09">カーソル下キーの割り当て</string>
+    <string name="hardwarekeytitle10">決定ボタンの割り当て</string>
+    <string name="hardwarekeytitle11">エンターキーの割り当て</string>
+    <string name="hardwarekeytitle12">Backspaceキーの割り当て</string>
+    <string name="hardwarekeytitle13">Deleteキーの割り当て</string>
+    <string name="hardwarekeytitle14">スペースキーの割り当て</string>
+    <string name="hardwarekeytitle15">検索ボタンの割り当て</string>
+    <string name="hardwarekeytitle16">ページUPボタンの割り当て</string>
+    <string name="hardwarekeytitle17">ページDownボタンの割り当て</string>
+    <string name="hardwarekeytitle18">エスケープキーの割り当て</string>
+    <string name="hardwarekeytitle19">ホームキーの割り当て</string>
+    <string name="hardwarekeytitle20">エンドキーの割り当て</string>
+    <string name="hardwarekeytitle21">フォワードボタンの割り当て</string>
+    <string name="hardwarekeytitle22">L1ボタンの割り当て</string>
+    <string name="hardwarekeytitle23">L2ボタンの割り当て</string>
+    <string name="hardwarekeytitle24">L3ボタンの割り当て</string>
+    <string name="hardwarekeytitle25">R1ボタンの割り当て</string>
+    <string name="hardwarekeytitle26">R2ボタンの割り当て</string>
+    <string name="hardwarekeytitle27">R3ボタンの割り当て</string>
+    <string name="hardwarekeytitle28">Aボタンの割り当て</string>
+    <string name="hardwarekeytitle29">Bボタンの割り当て</string>
+    <string name="hardwarekeytitle30">Xボタンの割り当て</string>
+    <string name="hardwarekeytitle31">Yボタンの割り当て</string>
+    <string name="hardwarekeytitle32">SELECTボタンの割り当て</string>
+    <string name="hardwarekeytitle33">STARTボタンの割り当て</string>
+    <string name="hardwarekeytitle34">曲送りボタンの割り当て</string>
+    <string name="hardwarekeytitle35">曲戻しボタンの割り当て</string>
+    <string name="hardwarekeytitle36">再生/一時停止ボタンの割り当て</string>
+    <string name="hardwarekeytitle37">カスタムキー1の割り当て</string>
+    <string name="hardwarekeytitle38">カスタムキー2の割り当て</string>
+    <string name="hardwarekeytitle39">カスタムキー3の割り当て</string>
+    <string name="hardwarekeytitle40">カスタムキー4の割り当て</string>
+    <string name="hardwarekeytitle41">カスタムキー5の割り当て</string>
+    <string name="hardwarekeytitle42">カスタムキー6の割り当て</string>
+    <string name="hardwarekeytitle43">カスタムキー7の割り当て</string>
+    <string name="hardwarekeytitle44">カスタムキー8の割り当て</string>
+    <string name="hardwarekeytitle45">カスタムキー9の割り当て</string>
+    <string name="hardwarekeytitle46">カスタムキー10の割り当て</string>
+
+    <string name="nohardwarekeytitle">タイトル未設定</string>
+
+    <string name="noselect">無反応</string>
 
     <string name="ChapMenuFile">ファイル</string>
     <string name="ChapMenuTOC">目次</string>
@@ -560,6 +890,10 @@
     <string name="serverTypeSMB">SMB</string>
     <string name="serverTypeSAF">ストレージ アクセス フレームワーク</string>
     <string name="serverTypePicker">ファイル ピッカー</string>
+    <string name="serverTypeWebDAV">WebDAV</string>
+    <string name="serverTypeFTP">FTP</string>
+    <string name="serverTypeFTPS">FTPS</string>
+    <string name="serverTypeSFTP">SFTP</string>
     <string name="SafChooseTitle">フォルダを選択してください.</string>
     <string name="permissionDenied">権限がありません.</string>
     <string name="noResponseProvider">コンテンツプロバイダからの応答がありません.</string>
@@ -582,5 +916,364 @@
 
     <string name="UnknownArchiveFormat">圧縮形式が不明です.</string>
     <string name="ErrorNoPages">表示するページがありません.</string>
+
+    <string name="DetectHardwareKey">ハードウェアキーの検出</string>
+    <string name="WaitHardwareKey">キーの検出を待っています</string>
+    <string name="FoundHardwareKey">キーを検出しました。コード：</string>
+    <string name="HintHardwareKey">ここにタイトルを入力</string>
+    <string-array name="customkeylist">
+        <item>カスタムキー1</item>
+        <item>カスタムキー2</item>
+        <item>カスタムキー3</item>
+        <item>カスタムキー4</item>
+        <item>カスタムキー5</item>
+        <item>カスタムキー6</item>
+        <item>カスタムキー7</item>
+        <item>カスタムキー8</item>
+        <item>カスタムキー9</item>
+        <item>カスタムキー10</item>
+    </string-array>
+    <string name="BtnTitleEnter">タイトル入力決定</string>
+    <string name="BtnTitleCansel">タイトル入力キャンセル</string>
+    <string name="ViewCodeData">保存されているキーのコード</string>
+    <string name="MesTapHelpMes">タップしてダイアログから設定を行い、バックキーで終了</string>
+    <string name="SettingTapClick">タップ操作の種類</string>
+    <string name="MesUpscaling">画面更新中</string>
+    <string name="BookShelf00">選択なし</string>
+    <string name="BookShelf01">本棚1</string>
+    <string name="BookShelf02">本棚2</string>
+    <string name="BookShelf03">本棚3</string>
+    <string name="BookShelf04">本棚4</string>
+    <string name="BookShelf05">本棚5</string>
+    <string name="BookShelf06">本棚6</string>
+    <string name="BookShelf07">本棚7</string>
+    <string name="BookShelf08">本棚8</string>
+    <string name="BookShelfcustom1">カスタム画像1</string>
+    <string name="BookShelfcustom2">カスタム画像2</string>
+    <string name="BookShelfcustom3">カスタム画像3</string>
+    <string name="BookShelfcustom4">カスタム画像4</string>
+    <string name="BookShelfcustom5">カスタム画像5</string>
+    <string name="BookShelfcustom6">カスタム画像6</string>
+    <string name="BookShelfcustom7">カスタム画像7</string>
+    <string name="BookShelfcustom8">カスタム画像8</string>
+    <string name="kidoku">既読</string>
+    <string name="ErrorSaveCustomFile">カスタム画像の保存に失敗しました</string>
+    <string name="SaveCustomFile">カスタム画像を保存しました</string>
+    <string name="SaveCustomFileStart">カスタム画像を保存中です</string>
+    <string name="ErrorCustomFile">カスタム画像の読み込みに失敗しました</string>    <string name="ErrorDeleteCustomFile">カスタム画像の削除に失敗しました</string>
+    <string name="DeleteCustomFile">カスタム画像を削除しました</string>
+    <string name="LoadingBookShelfFile">画像の読み込み中です</string>
+
+    <string name="BookShelf000">選択</string>
+    <string name="BookShelf001">なし</string>
+    <string name="BookShelfcustom00">カスタム</string>
+    <string name="BookShelfcustom01">画像1</string>
+    <string name="BookShelfcustom02">画像2</string>
+    <string name="BookShelfcustom03">画像3</string>
+    <string name="BookShelfcustom04">画像4</string>
+    <string name="BookShelfcustom05">画像5</string>
+    <string name="BookShelfcustom06">画像6</string>
+    <string name="BookShelfcustom07">画像7</string>
+    <string name="BookShelfcustom08">画像8</string>
+
+    <string name="CornerEndTitle">タップ操作の割り当て(上から順に優先順位が高い)</string>
+
+    <string name="CornerEndTitle00">左上隅をシングルタップ</string>
+    <string name="CornerEndTitle01">右上隅をシングルタップ</string>
+    <string name="CornerEndTitle02">左下隅をシングルタップ</string>
+    <string name="CornerEndTitle03">右下隅をシングルタップ</string>
+    <string name="CornerEndTitle04">左端をシングルタップ</string>
+    <string name="CornerEndTitle05">右端をシングルタップ</string>
+    <string name="CornerEndTitle06">上端をシングルタップ</string>
+    <string name="CornerEndTitle07">下端をシングルタップ</string>
+    <string name="CornerEndTitle08">ダブルタップ</string>
+    <string name="CornerEndTitle09">左上をシングルタップ</string>
+    <string name="CornerEndTitle10">右上をシングルタップ</string>
+    <string name="CornerEndTitle11">左下をシングルタップ</string>
+    <string name="CornerEndTitle12">右下をシングルタップ</string>
+    <string name="CornerEndTitle13">シングルタップ</string>
+
+    <string name="selectEncryption">設定ファイルの中身を暗号化する</string>
+    <string name="selectIgnoreReadInfo">既読情報を無視する</string>
+    <string name="selectJsonFormat">JSON形式で出力する</string>
+
+    <string name="ssort00">ソート表示の設定に従う</string>
+    <string name="ssort01">ファイル名(昇順)</string>
+    <string name="ssort02">ファイル名(降順)</string>
+    <string name="ssort03">新しい順</string>
+    <string name="ssort04">古い順</string>
+    <string name="ssort05">シャッフル</string>
+    <string name="ssort06">読書中の割合が多い順</string>
+    <string name="ssort07">読書中の割合が少ない順</string>
+
+    <string name="sorttop00">指定なし</string>
+    <string name="sorttop01">ディレクトリ</string>
+    <string name="sorttop02">圧縮ファイル</string>
+    <string name="sorttop03">画像ファイル</string>
+    <string name="sorttop04">PDFファイル</string>
+    <string name="sorttop05">EPUBファイル</string>
+    <string name="sorttop06">テキストファイル</string>
+    <string name="sorttop07">その他のファイル</string>
+
+    <string name="readtext00">通常表示</string>
+    <string name="readtext01">表示しない</string>
+    <string name="readtext02">日付サイズの後へ表示</string>
+
+    <string name="readstyle00">ドーナツチャート</string>
+    <string name="readstyle01">進捗バー</string>
+
+    <string name="readprogresspos00">ドーナツチャートと同じ座標</string>
+    <string name="readprogresspos01">上側</string>
+    <string name="readprogresspos02">下側</string>
+
+    <string name="enablefloatingicon">フローティングアイコンを有効</string>
+    <string name="editfloatingicon">項目を編集</string>
+    <string name="directionfloatingicon">アイコンの連結の向き</string>
+    <string name="cursorfloatingicon">フローティングアイコンの座標を直接指定</string>
+    <string name="sizefloatingicon">サイズ(%)</string>
+    <string name="horizontalfloatingicon">横の位置(%)</string>
+    <string name="verticalfloatingicon">縦の位置(%)</string>
+    <string name="transparencyfloatingicon">背景の透明度(%)</string>
+    <string name="enablebargrip">グリップ(ドラッグハンドル)を有効</string>
+    <string name="enablewrap">画面端の自動折り返しを有効</string>
+    <string name="wrapdirectionfloatingicon">画面端の折り返し方向</string>
+    <string name="toolchip">ツールチップ表示を有効</string>
+
+    <string name="floatingicondir00">縦方向</string>
+    <string name="floatingicondir01">横方向</string>
+    <string name="floatingdot">ドット</string>
+    <string name="floatingiconwraphdir00">下へ展開</string>
+    <string name="floatingiconwraphdir01">上へ展開</string>
+    <string name="floatingiconwrapvdir00">右へ展開</string>
+    <string name="floatingiconwrapvdir01">左へ展開</string>
+
+    <string name="openfloatingiconsetting">設定ダイアログを開く</string>
+    <string name="openfloatingiconcursor">十字アイコンを表示</string>
+    <string name="SettingCursorClick">タップして十字アイコン移動、バックキーで終了</string>
+
+    <string name="SettingArrowUp">⬆</string>
+    <string name="SettingArrowDown">⬇</string>
+
+    <string name="scrollmode00">横スクロール</string>
+    <string name="scrollmode01">縦スクロール</string>
+
+    <string name="buffsize00">システム設定</string>
+    <string name="buffsize01">システム設定の2倍</string>
+    <string name="buffsize02">システム設定の4倍</string>
+    <string name="buffsize03">システム設定の8倍</string>
+    <string name="buffsize04">システム設定の16倍</string>
+
+    <string name="pulldowntappos00">中央上</string>
+    <string name="pulldowntappos01">左上</string>
+    <string name="pulldowntappos02">右上</string>
+
+    <string name="readprogressbarwidth00">サムネイル画像に合わせる</string>
+    <string name="readprogressbarwidth01">サムネイル表示エリアに合わせる</string>
+    <string name="kelvin00">昼光色/フラッシュ(中央)</string>
+    <string name="kelvin01">電球</string>
+    <string name="kelvin02">温白色/蛍光灯</string>
+    <string name="kelvin03">昼白色/太陽光</string>
+    <string name="kelvin04">昼光色/フラッシュ</string>
+    <string name="kelvin05">曇天</string>
+    <string name="kelvin06">日陰/青空</string>
+
+    <string name="searchwordsetting">検索文字列設定</string>
+    <string name="searchwordinput">ここに検索文字列を入力</string>
+    <string name="searchwordok">決定</string>
+    <string name="searchwordcansel">キャンセル</string>
+    <string name="searchwordclear">検索クリア</string>
+    <string name="searchwordprev2">前の章</string>
+    <string name="searchwordnext2">次の章</string>
+    <string name="searchwordprev1">前検索</string>
+    <string name="searchwordnext1">次検索</string>
+    <string name="searchwordchapter">章</string>
+    <string-array name="searchdialogpositionlist">
+        <item>中央</item>
+        <item>上</item>
+        <item>下</item>
+        <item>左</item>
+        <item>右</item>
+        <item>左上</item>
+        <item>右上</item>
+        <item>左下</item>
+        <item>右下</item>
+    </string-array>
+    <string name="selepubview01">単ページ表示</string>
+    <string name="selepubview02">見開き表示(左右)</string>
+    <string name="selepubview03">見開き表示(上下)</string>
+    <string name="selepubview04">見開き表示(上下左右)</string>
+    <string name="fontEpubBody">本文フォントの拡大率(%)</string>
+    <string name="fontEpubText">テキストのドットピッチ拡大率(%)</string>
+    <string name="selecttheme00">ライトモード</string>
+    <string name="selecttheme01">ダークモード</string>
+    <string name="selecttheme02">システム設定に従う</string>
+    <string name="themepreset00">システム設定</string>
+    <string name="themepreset01">テーマ1</string>
+    <string name="themepreset02">テーマ2</string>
+    <string name="themepreset03">テーマ3</string>
+    <string name="themepreset04">テーマ4</string>
+    <string name="themepreset05">テーマ5</string>
+    <string name="themepreset06">テーマ6</string>
+    <string name="themepreset07">テーマ7</string>
+    <string name="themepreset08">テーマ8</string>
+
+    <string-array name="extfilterlist1">
+        <item>無し</item>
+        <item>3×3ガウシアンフィルター</item>
+        <item>5×5ガウシアンフィルター</item>
+        <item>7×7ガウシアンフィルター</item>
+        <item>3×3メディアンフィルター</item>
+        <item>5×5メディアンフィルター</item>
+        <item>7×7メディアンフィルター</item>
+        <item>3×3最大値フィルター</item>
+        <item>5×5最大値フィルター</item>
+        <item>3×3最小値フィルター</item>
+        <item>5×5最小値フィルター</item>
+    </string-array>
+    <string-array name="extfilterlist2">
+        <item>無し</item>
+        <item>バイラテラルフィルター</item>
+        <item>ガイデッドフィルター</item>
+        <item>異方性拡散フィルター</item>
+        <item>NL-Meansフィルター</item>
+        <item>ウェーブレットフィルター</item>
+    </string-array>
+    <string-array name="extfilterlist3">
+        <item>無し</item>
+        <item>オープニングフィルター</item>
+        <item>クロージングフィルター</item>
+        <item>Top-Hatフィルター</item>
+        <item>Black-Hatフィルター</item>
+    </string-array>
+    <string-array name="extfilterlist4">
+        <item>無し</item>
+        <item>S字カーブフィルター</item>
+        <item>適応的二値化フィルター</item>
+        <item>大津の二値化フィルター</item>
+    </string-array>
+
+    <string name="selectsmblib00">自動(SMBJ→JCIFS-NG)</string>
+    <string name="selectsmblib01">JCIFS-NGのみ</string>
+    <string name="selectsmblib02">SMBJのみ</string>
+    <string name="tab">タブ </string>
+    <string name="tabstyle00">Webブラウザスタイル</string>
+    <string name="tabstyle01">+×ボタン配置スタイル</string>
+    <string name="tablayout00">画面上側</string>
+    <string name="tablayout01">画面下側</string>
+    <string name="initbutton">初期化</string>
+
+    <string name="ExitImageViewer">イメージビューアの終了</string>
+    <string name="ExitImageViewerEnding">終了中...</string>
+
+　　<string name="SetValue">\n設定値: </string>
+    <string name="BookmarkSyncHost">栞同期サーバーのIPアドレス</string>
+    <string name="BookmarkSyncPort">栞同期サーバーのポート番号</string>
+    <string name="BookmarkSyncUser">HTTP認証用ユーザー名(任意)</string>
+    <string name="BookmarkSyncPass">HTTP認証用パスワード(任意)</string>
+
+    <string name="EverythingHost">EverythingサーバーのIPアドレス</string>
+    <string name="EverythingPort">EverythingのHTTP APIのポート番号</string>
+    <string name="EverythingUser">HTTP認証用ユーザー名(任意)</string>
+    <string name="EverythingPass">HTTP認証用パスワード(任意)</string>
+    <string name="EverythingReplaceFrom">Everythingサーバー上で置換対象となるローカルパスのプレフィックス(例: /srv/share/)</string>
+    <string name="EverythingReplaceTo">SMBパスのプレフィックス(例: smb://192.168.1.10/share/)</string>
+
+    <string name="ValidIPaddress">有効なIPアドレスを入力してください(例: 192.168.1.1)</string>
+    <string name="ValidPortaddress">ポート番号は1024～65535の範囲で入力してください</string>
+    <string name="ValidDirectory">有効なディレクトリを選択してください</string>
+    <string name="ValidFilename">有効なファイル名を入力してください</string>
+    <string name="ReturnStorageList">[ストレージ一覧へ戻る]</string>
+    <string name="StorageSelection">ストレージ選択</string>
+    <string name="InternalStorage">内蔵ストレージ</string>
+    <string name="ExternalSDcard">外部SDカード</string>
+    <string name="SelectDirectory">このディレクトリを選択</string>
+    <string name="StartWebServer">バックグラウンドでWeb共有を開始しました</string>
+    <string name="StopWebServer">Web共有を停止しました</string>
+    <string name="SelectedPath">選択されたディレクトリパス: </string>
+    <string name="StartService">共有を開始</string>
+    <string name="StopService">共有を停止</string>
+    <string name="IPaddrtess">IPアドレス : </string>
+    <string name="PortNumber">ポート番号 : </string>
+    <string name="inoperation">共有中</string>
+    <string name="Stopped">停止中</string>
+    <string name="notificationWebServerTitle">ComittoNxX Web共有サービス</string>
+    <string name="notificationWebServerText">Web共有中です</string>
+    <string name="notificationChannel">Web Share Service Channel</string>
+    <string name="notificationWebServer">バックグラウンドでWeb共有中</string>
+    <string name="WebShareDialogTitle">Web共有の開始・停止</string>
+
+    <string name="webserverauth00">無し</string>
+    <string name="webserverauth01">Basic認証</string>
+    <string name="webserverauth02">Digest認証</string>
+
+    <string name="searchPreferenceScanner">検索文字列を入力</string>
+    <string name="untitle">タイトルなし</string>
+    <string name="notfound">見つかりません</string>
+    <string name="history">履歴</string>
+    <string name="clearhistory">履歴クリア</string>
+    <string name="listPreferenceScanner">設定の項目の検索・一覧</string>
+    <string name="closePreferenceScanner">閉じる</string>
+    <string name="search_summary">概要も検索対象にする</string>
+
+    <string name="filelist">ファイル選択画面の設定</string>
+    <string name="sort">ソート表示のパラメータ設定</string>
+    <string name="recorder">記録系リストの設定</string>
+    <string name="filecolor">ファイル選択画面の色設定</string>
+    <string name="bookshelf">本棚の管理</string>
+    <string name="themecolor">テーマの切り替え</string>
+    <string name="image">イメージ表示画面の設定</string>
+    <string name="margincut">余白の削除の詳細設定</string>
+    <string name="cornerendimage">四隅と端をタップエリアにして動作を割り当て(イメージ表示画面)</string>
+    <string name="imagedetail">イメージ表示画面の詳細設定</string>
+    <string name="text">テキスト表示画面の設定</string>
+    <string name="cornerendtext">四隅と端をタップエリアにして動作を割り当て(テキスト表示画面)</string>
+    <string name="epub">EPubの設定</string>
+    <string name="cornerendepub">四隅と端をタップエリアにして動作を割り当て(EPub)</string>
+    <string name="imagetextdetail">共通の表示詳細設定</string>
+    <string name="imagetextcolor">共通の色設定</string>
+    <string name="common">共通の操作設定</string>
+    <string name="noise">音操作の設定</string>
+    <string name="cache">メモリキャッシュの設定</string>
+    <string name="customurlscheme">カスタムURLスキームの設定</string>
+    <string name="setservermessageblock">SMB(Server Message Block)の設定</string>
+    <string name="seteverything">Everything検索の設定</string>
+    <string name="setbookmarksync">栞(ブックマーク)同期の設定</string>
+    <string name="sethardwareselectkey">ハードウェアキーの管理</string>
+    <string name="webview">Webview画面の設定</string>
+    <string name="webserver">Web共有の設定</string>
+    <string name="config">設定</string>
+
+    <string name="ope14on">閲覧履歴を残さないフォルダに追加</string>
+    <string name="ope14off">閲覧履歴を残さないフォルダから外す</string>
+    <string name="noHistoryAdded">閲覧履歴を残さないフォルダに登録しました</string>
+    <string name="noHistoryRemoved">閲覧履歴を残さないフォルダから外しました</string>
+    <string name="noHistoryDeleteConfirm">このフォルダの本が、この端末の履歴に%1$d件あります。履歴から消しますか?(サーバーの履歴・既読位置は変わりません)</string>
+    <string name="noHistoryDelete">消す</string>
+    <string name="noHistoryKeep">残す</string>
+    <string name="noHistoryFolders">閲覧履歴を残さないフォルダ</string>
+    <string name="noHistoryFoldersSummary">登録したフォルダの本は履歴に記録しません</string>
+    <string name="noHistoryListEmpty">登録されているフォルダはありません</string>
+    <string name="noHistoryListTitle">履歴を残さないフォルダ(タップで外す)</string>
+    <string name="noHistoryAddPath">パスを追加</string>
+    <string name="noHistoryAddHint">フォルダのパス 例: /漫画</string>
+    <string name="noHistoryRemoveConfirm">このフォルダを一覧から外しますか?</string>
+    <string name="loadfile">ファイルの読み込み</string>
+    <string name="loadingfile">読み込み中...</string>
+    <string name="loadfileerror">ファイルの読み込みに失敗しました</string>
+    <string name="launchviewer">ビューアの起動</string>
+    <string name="startingviewer">起動中...</string>
+    <string name="loaded">KB 読み込みました</string>
+    <string name="timeout">タイムアウトが発生しました</string>
+
+    <string name="inputpassword">パスワード入力</string>
+    <string name="inputpasswordnext">パスワードが正しくありません。\nもう一度入力してください。</string>
+    <string name="inputpasswordfirst">暗号化されているためパスワードが必要です。</string>
+    <string name="inputpasswordabort">パスワードの入力ミスが続いたため、処理を中止しました。</string>
+    <string name="passwordclear">圧縮ファイルのパスワードを消去しました</string>    <string name="fileerror">エラーが発生しました</string>
+    <string name="SaveImageSuccess">画像ファイルを保存しました.</string>
+    <string name="SaveImageError">画像ファイルの保存に失敗しました.</string>
+
+    <string name="imagedownloadformat00">JPEG</string>
+    <string name="imagedownloadformat01">PNG</string>
 
 </resources>

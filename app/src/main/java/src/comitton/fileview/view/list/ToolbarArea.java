@@ -2,6 +2,7 @@ package src.comitton.fileview.view.list;
 
 import src.comitton.common.DEF;
 import src.comitton.common.ImageAccess;
+import src.comitton.fileview.FileSelectActivity;
 import src.comitton.fileview.view.DrawNoticeListener;
 import jp.dip.muracoro.comittonx.R;
 import android.content.Context;
@@ -17,19 +18,13 @@ import android.graphics.Typeface;
 import android.view.MotionEvent;
 
 public class ToolbarArea {
-	private final int BUTTON_NUM = 7;
-	/** 7番目: AI先読み（アイコンはコードで描く） */
-	private static final int CCM_INDEX = 6;
+	private static final int BUTTON_NUM = 6;
+
+	// ComiColorMate: 末尾の「AI先読み」ボタン（アイコンはコードで描く）
 	private int mCcmDone = 0;
 	private int mCcmTotal = 0;
 	private boolean mCcmRunning = false;
 	private Paint mCcmPaint;
-
-	private final int[] ICON_ID =
-	{
-			R.drawable.toolbar_back, R.drawable.toolbar_refresh, R.drawable.toolbar_mode, R.drawable.toolbar_search, R.drawable.add_directory, R.drawable.toolbar_exit
-	};
-	private final int[] TEXT_ID = { R.string.toolbar00, R.string.toolbar01, R.string.toolbar02, R.string.toolbar03, R.string.toolbar04, R.string.toolbar05 };
 
 	private Bitmap[] mBitmap;
 	private int mTouchIndex;
@@ -62,13 +57,8 @@ public class ToolbarArea {
 	public ToolbarArea(Context context, DrawNoticeListener listener) {
 		mContext = context;
 		Resources res = mContext.getResources();
-
 		// ボタン名称をリソースから読み込み
-		mNameText = new String[BUTTON_NUM];
-		for (int i = 0; i < TEXT_ID.length; i++) {
-			mNameText[i] = res.getString(TEXT_ID[i]);
-		}
-		mNameText[CCM_INDEX] = src.comitton.dialog.CcmMotionDialog.t("AI先読み", "Prefetch", "AI预读");
+		loadNames(res);
 		mCcmPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
 		mTouchIndex = -1;
@@ -85,6 +75,16 @@ public class ToolbarArea {
 		mDrawNoticeListener = listener;
 	}
 
+	// ボタン名称（表示するボタンは設定で増減するので、表示の設定のたびに読み直す）
+	private void loadNames(Resources res) {
+		int[] listtype = getToolbartext();
+		mNameText = new String[listtype.length];
+		for (int i = 0; i < listtype.length; i++) {
+			mNameText[i] = listtype[i] != 0 ? res.getString(listtype[i])
+					: src.comitton.dialog.CcmMotionDialog.t("AI先読み", "Prefetch", "AI预读");
+		}
+	}
+
 	protected void drawArea(Canvas canvas, int baseX, int baseY) {
 		if (!mShowToolbar) {
 			return;
@@ -92,13 +92,15 @@ public class ToolbarArea {
 
 		int cx = mAreaWidth;
 		int cy = mAreaHeight;
+		int[] drawarea = getToolbarTypes();
+		int button_num = drawarea.length;
 
 		// グラデーション幅算出
-		int[] bmp_x = new int[BUTTON_NUM];
-		int[] bmp_y = new int[BUTTON_NUM];
+		int[] bmp_x = new int[button_num];
+		int[] bmp_y = new int[button_num];
 		int line1, line2;
 
-		for (int i = 0; i < BUTTON_NUM; i++) {
+		for (int i = 0; i < button_num; i++) {
 			boolean btnDown = false;
 			if (mTouchIndex == i) {
 				btnDown = true;
@@ -111,21 +113,21 @@ public class ToolbarArea {
 				mFillPaint.setColor(mBakColor);
 			}
 			if (cx > cy) {
-				line1 = baseX + cx * i / BUTTON_NUM;
-				line2 = baseX + cx * (i + 1) / BUTTON_NUM;
+				line1 = baseX + cx * i / button_num;
+				line2 = baseX + cx * (i + 1) / button_num;
 
-				bmp_x[i] = baseX + cx * (i * 2 + 1) / (BUTTON_NUM * 2) - mSizeBitmap / 2;
+				bmp_x[i] = baseX + cx * (i * 2 + 1) / (button_num * 2) - mSizeBitmap / 2;
 				bmp_y[i] = baseY + (cy - (mSizeBitmap + (mShowLabel ? mSizeFont + mTextMargin : 0))) / 2;
 
 				// 押されていないか押されてても違うボタン
 				canvas.drawRect(line1, baseY + 0, line2, baseY + cy, mFillPaint);
 			}
 			else {
-				line1 = baseY + cy * i / BUTTON_NUM;
-				line2 = baseY + cy * (i + 1) / BUTTON_NUM;
+				line1 = baseY + cy * i / button_num;
+				line2 = baseY + cy * (i + 1) / button_num;
 
 				bmp_x[i] = baseX + (cx - mSizeBitmap) / 2;
-				bmp_y[i] = baseY + cy * (i * 2 + 1) / (BUTTON_NUM * 2) - (mSizeBitmap + (mShowLabel ? mSizeFont + mTextMargin : 0)) / 2;
+				bmp_y[i] = baseY + cy * (i * 2 + 1) / (button_num * 2) - (mSizeBitmap + (mShowLabel ? mSizeFont + mTextMargin : 0)) / 2;
 
 				// 押されていないか押されてても違うボタン
 				canvas.drawRect(baseX + 0, line1, baseX + cx, line2, mFillPaint);
@@ -133,8 +135,8 @@ public class ToolbarArea {
 		}
 
 		// ビットマップ描画
-		for (int i = 0; i < BUTTON_NUM; i++) {
-			if (i == CCM_INDEX) {
+		for (int i = 0; i < button_num; i++) {
+			if (drawarea[i] == DEF.TOOLBAR_CCM) {
 				drawCcmIcon(canvas, bmp_x[i], bmp_y[i]);
 				continue;
 			}
@@ -143,11 +145,11 @@ public class ToolbarArea {
 		}
 
 		if (mShowLabel) {
-			for (int i = 0; i < BUTTON_NUM; i++) {
+			for (int i = 0; i < button_num; i++) {
 				int tx = bmp_x[i] + mSizeBitmap / 2;
 				int ty = bmp_y[i] + mSizeBitmap + mTextMargin + mTextAscent;
 				String label = mNameText[i];
-				if (i == CCM_INDEX && mCcmTotal > 0) {
+				if (drawarea[i] == DEF.TOOLBAR_CCM && mCcmTotal > 0) {
 					label = mCcmDone + "/" + mCcmTotal;
 				}
 				canvas.drawText(label, tx, ty, mTextPaint);
@@ -187,6 +189,8 @@ public class ToolbarArea {
 		int index;
 		boolean inArea;
 		int ret = -1;
+		int[] drawarea = getToolbarTypes();
+		int button_num = drawarea.length;
 
 		// エリア内かを求める
 		if (0 <= x && x < cx && 0 <= y && y <= cy) {
@@ -201,10 +205,10 @@ public class ToolbarArea {
 			index = -1;
 		}
 		else if (cx > cy) {
-			index = x * BUTTON_NUM / cx;
+			index = x * button_num / cx;
 		}
 		else {
-			index = y * BUTTON_NUM / cy;
+			index = y * button_num / cy;
 		}
 
 		// イベント処理
@@ -235,12 +239,6 @@ public class ToolbarArea {
 		return ret;
 	}
 
-//	public void setThumbnail(boolean thumb) {
-//		mThumbnail = thumb;
-//		invalidate();
-//		return;
-//	}
-
 	public void setDisplay(boolean show, int size, boolean label, int drawcolor, int bakcolor) {
 		mShowToolbar = show;
 		if (show) {
@@ -266,10 +264,14 @@ public class ToolbarArea {
 
 		// ビットマップリソースを読み込み
 		Resources res = mContext.getResources();
-		mBitmap = new Bitmap[ICON_ID.length];
+		loadNames(res);
+		int[] listtype = getToolbaricon();
+		mBitmap = new Bitmap[listtype.length];
 		if (mShowToolbar) {
-			for (int i = 0; i < ICON_ID.length; i++) {
-				mBitmap[i] = ImageAccess.createIcon(res, ICON_ID[i], mSizeBitmap, drawcolor);
+			for (int i = 0; i < listtype.length; i++) {
+				if (listtype[i] != 0) {
+					mBitmap[i] = ImageAccess.createIcon(res, listtype[i], mSizeBitmap, drawcolor);
+				}
 			}
 			mTextPaint.setColor(drawcolor);
 		}
@@ -333,6 +335,116 @@ public class ToolbarArea {
 			tri.close();
 			canvas.drawPath(tri, p);
 		}
+	}
+
+	private int[] getToolbartext() {
+		int listnum = BUTTON_NUM;
+		boolean mReadPositionSyncSet = FileSelectActivity.getReadPositionSyncSet();
+		boolean mWebServerIconSet = FileSelectActivity.getWebServerIcon();
+		boolean mSearchSettingIcon = FileSelectActivity.getSearchSettingIcon();
+		listnum = (mReadPositionSyncSet) ? (listnum + 1) : listnum;
+		listnum = (mWebServerIconSet) ? (listnum + 1) : listnum;
+		listnum = (mSearchSettingIcon) ? (listnum + 1) : listnum;
+		int[] listtype = new int[listnum + 1];	// 最後の 0 は AI先読み
+		int index = 0;
+		listtype[index] = R.string.toolbar00;
+		index++;
+		listtype[index] = R.string.toolbar01;
+		index++;
+		listtype[index] = R.string.toolbar02;
+		index++;
+		listtype[index] = R.string.toolbar03;
+		index++;
+		if (mReadPositionSyncSet) {
+			listtype[index] = R.string.toolbar06;
+			index++;
+		}
+		if (mWebServerIconSet) {
+			listtype[index] = R.string.toolbar07;
+			index++;
+		}
+		if (mSearchSettingIcon) {
+			listtype[index] = R.string.toolbar08;
+			index++;
+		}
+		listtype[index] = R.string.toolbar04;
+		index++;
+		listtype[index] = R.string.toolbar05;
+		return listtype;
+	}
+
+	private int[] getToolbaricon() {
+		int listnum = BUTTON_NUM;
+		boolean mReadPositionSyncSet = FileSelectActivity.getReadPositionSyncSet();
+		boolean mWebServerIconSet = FileSelectActivity.getWebServerIcon();
+		boolean mSearchSettingIcon = FileSelectActivity.getSearchSettingIcon();
+		listnum = (mReadPositionSyncSet) ? (listnum + 1) : listnum;
+		listnum = (mWebServerIconSet) ? (listnum + 1) : listnum;
+		listnum = (mSearchSettingIcon) ? (listnum + 1) : listnum;
+		int[] listtype = new int[listnum + 1];	// 最後の 0 は AI先読み（コードで描く）
+		int index = 0;
+		listtype[index] = R.drawable.toolbar_back;
+		index++;
+		listtype[index] = R.drawable.toolbar_refresh;
+		index++;
+		listtype[index] = R.drawable.toolbar_mode;
+		index++;
+		listtype[index] = R.drawable.toolbar_search;
+		index++;
+		if (mReadPositionSyncSet) {
+			listtype[index] = R.drawable.toolbar_sync;
+			index++;
+		}
+		if (mWebServerIconSet) {
+			listtype[index] = R.drawable.websharingicon;
+			index++;
+		}
+		if (mSearchSettingIcon) {
+			listtype[index] = android.R.drawable.ic_menu_search;
+			index++;
+		}
+		listtype[index] = R.drawable.add_directory;
+		index++;
+		listtype[index] = R.drawable.toolbar_exit;
+		return listtype;
+	}
+
+	public static int[] getToolbarTypes() {
+		int listnum = BUTTON_NUM;
+		boolean mReadPositionSyncSet = FileSelectActivity.getReadPositionSyncSet();
+		boolean mWebServerIconSet = FileSelectActivity.getWebServerIcon();
+		boolean mSearchSettingIcon = FileSelectActivity.getSearchSettingIcon();
+		listnum = (mReadPositionSyncSet) ? (listnum + 1) : listnum;
+		listnum = (mWebServerIconSet) ? (listnum + 1) : listnum;
+		listnum = (mSearchSettingIcon) ? (listnum + 1) : listnum;
+		int[] listtype = new int[listnum + 1];
+		int index = 0;
+		listtype[index] = DEF.TOOLBAR_PARENT;
+		index++;
+		listtype[index] = DEF.TOOLBAR_REFRESH;
+		index++;
+		listtype[index] = DEF.TOOLBAR_THUMBNAIL;
+		index++;
+		listtype[index] = DEF.TOOLBAR_MARKER;
+		index++;
+		if (mReadPositionSyncSet) {
+			listtype[index] = DEF.TOOLBAR_UPDATE_READPOSITION;
+			index++;
+		}
+		if (mWebServerIconSet) {
+			listtype[index] = DEF.TOOLBAR_WEB_SHARING;
+			index++;
+		}
+		if (mSearchSettingIcon) {
+			listtype[index] = DEF.TOOLBAR_SEARCHSETTING;
+			index++;
+		}
+		listtype[index] = DEF.TOOLBAR_ADDDIR;
+		index++;
+		listtype[index] = DEF.TOOLBAR_EXIT;
+		index++;
+		listtype[index] = DEF.TOOLBAR_CCM;
+		return listtype;
 	}
 
 	private void update() {

@@ -7,6 +7,7 @@
         <item>Bi-Linear(2 Step)</item>
         <item>Bi-Cubic</item>
         <item>Bi-Cubic(2 Step)</item>
+        <item>Lanczos3</item>
     </string-array>
     <string-array name="algomode_value_list">
         <item>0</item>
@@ -14,6 +15,7 @@
         <item>2</item>
         <item>3</item>
         <item>4</item>
+        <item>5</item>
     </string-array>
     <string-array name="backmode_name_list">
         <item>Exit ComittoN</item>
@@ -29,23 +31,63 @@
         <item>Auto Rotate</item>
         <item>Portrait</item>
         <item>Landscape</item>
+        <item>Auto Rotate(Vertical upside down)</item>
+        <item>Auto Rotate(Horizontal upside down)</item>
+        <item>Auto Rotate(Vertical,horizontal,upside down)</item>
+        <item>Portrait(Upside down)</item>
+        <item>Landscape(Upside down)</item>
     </string-array>
     <string-array name="file_rotavalue_list">
         <item>0</item>
         <item>1</item>
         <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
     </string-array>
     <string-array name="rotate_name_list">
         <item>Auto Rotate</item>
         <item>Portrait</item>
         <item>Landscape</item>
         <item>Portrait(Rotated 90deg)</item>
+        <item>Auto Rotate(Vertical upside down)</item>
+        <item>Auto Rotate(Horizontal upside down)</item>
+        <item>Auto Rotate(Vertical,horizontal,upside down)</item>
+        <item>Portrait(Upside down)</item>
+        <item>Landscape(Upside down)</item>
     </string-array>
     <string-array name="rotate_value_list">
         <item>0</item>
         <item>1</item>
         <item>2</item>
         <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+    </string-array>
+    <string-array name="rotateall_name_list">
+        <item>Auto Rotate</item>
+        <item>Portrait</item>
+        <item>Landscape</item>
+        <item>Auto Rotate(Vertical upside down)</item>
+        <item>Auto Rotate(Horizontal upside down)</item>
+        <item>Auto Rotate(Vertical,horizontal,upside down)</item>
+        <item>Portrait(Upside down)</item>
+        <item>Landscape(Upside down)</item>
+    </string-array>
+    <string-array name="rotateall_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
     </string-array>
     <string-array name="zipsort_name_list">
         <item>None</item>
@@ -55,6 +97,8 @@
         <item>New Date (Separate Dir)</item>
         <item>Old Date (Marge Dir)</item>
         <item>Old Date (Separate Dir)</item>
+        <item>Shuffle (Marge Dir)</item>
+        <item>Shuffle (Separate Dir)</item>
     </string-array>
     <string-array name="zipsort_value_list">
         <item>0</item>
@@ -64,6 +108,8 @@
         <item>4</item>
         <item>5</item>
         <item>6</item>
+        <item>7</item>
+        <item>8</item>
     </string-array>
     <string-array name="thumsize_name_list">
         <item>Tiny</item>
@@ -235,9 +281,7 @@
         <item>3</item>
     </string-array>
     <string-array name="zoomsize_name_list">
-        <item>Original x1.0</item>
-        <item>Original x2.0</item>
-        <item>Original x3.0</item>
+        <item>Display x1.0</item>
         <item>Display x1.5</item>
         <item>Display x2.0</item>
         <item>Display x2.5</item>
@@ -245,8 +289,6 @@
     </string-array>
     <string-array name="zoomsize_value_list">
         <item>0</item>
-        <item>1</item>
-        <item>2</item>
         <item>3</item>
         <item>4</item>
         <item>5</item>
@@ -308,6 +350,7 @@
         <item>Special</item>
         <item>Overkill</item>
         <item>Ignore Aspect Ratio</item>
+        <item>Custom Setting</item>
     </string-array>
     <string-array name="mgncut_value_list">
         <item>0</item>
@@ -317,6 +360,7 @@
         <item>4</item>
         <item>5</item>
         <item>6</item>
+        <item>7</item>
     </string-array>
     <string-array name="mgncut_color_name_list">
         <item>Black and White</item>
@@ -325,6 +369,28 @@
     <string-array name="mgncut_color_value_list">
         <item>0</item>
         <item>1</item>
+    </string-array>
+    <string-array name="display_position_name_list">
+        <item>Center</item>
+        <item>Top</item>
+        <item>Bottom</item>
+        <item>Left</item>
+        <item>Right</item>
+        <item>Top left</item>
+        <item>Top right</item>
+        <item>Bottom left</item>
+        <item>Bottom right</item>
+    </string-array>
+    <string-array name="display_position_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
     </string-array>
     <string-array name="txscale_name_list">
         <item>Original Size</item>
@@ -609,6 +675,350 @@
         <item>0</item>
         <item>1</item>
         <item>2</item>
+    </string-array>
+    <string-array name="memcachestart_name_list">
+        <item>System Settings</item>
+        <item>Under 90%</item>
+        <item>Under 80%</item>
+        <item>Under 70%</item>
+        <item>Under 60%</item>
+        <item>Under 50%</item>
+        <item>Under 40%</item>
+        <item>Under 30%</item>
+        <item>Under 20%</item>
+        <item>Under 10%</item>
+    </string-array>
+    <string-array name="memcachestart_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+    </string-array>
+    <string-array name="startserver_name_list">
+        <item>None</item>
+        <item>Local</item>
+        <item>ServerSetting 1</item>
+        <item>ServerSetting 2</item>
+        <item>ServerSetting 3</item>
+        <item>ServerSetting 4</item>
+        <item>ServerSetting 5</item>
+        <item>ServerSetting 6</item>
+        <item>ServerSetting 7</item>
+        <item>ServerSetting 8</item>
+        <item>ServerSetting 9</item>
+        <item>ServerSetting 10</item>
+    </string-array>
+    <string-array name="startserver_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+        <item>10</item>
+        <item>11</item>
+    </string-array>
+    <string-array name="hardwarekey_name_list">
+        <item>System Setting</item>
+        <item>Back</item>
+        <item>Next Page</item>
+        <item>Prev Page</item>
+        <item>Next Page Shift</item>
+        <item>Prev Page Shift</item>
+        <item>Next Scroll Page</item>
+        <item>Prev Scroll Page</item>
+        <item>Rotate</item>
+        <item>Pulldown Menu</item>
+    </string-array>
+    <string-array name="hardwarekey_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+    </string-array>
+    <string-array name="margincustominit_name_list">
+        <item>No overwrite</item>
+        <item>Weak Override</item>
+        <item>Medium Override</item>
+        <item>Strong Override</item>
+        <item>Special Override</item>
+        <item>Overkill Override</item>
+    </string-array>
+    <string-array name="margincustominit_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+    </string-array>
+    <string-array name="sortfile_name_list">
+        <item>Follow the sort display settings</item>
+        <item>File name (ascending)</item>
+        <item>File name (descending)</item>
+        <item>New Date</item>
+        <item>Old Date</item>
+        <item>Shuffle</item>
+        <item>Most frequently reading</item>
+        <item>Lowest percentage of reading</item>
+    </string-array>
+    <string-array name="sortfile_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+    </string-array>
+    <string-array name="sorttop_name_list">
+        <item>None</item>
+        <item>Directory</item>
+        <item>Compressed file</item>
+        <item>Image file</item>
+        <item>PDF file</item>
+        <item>EPUB file</item>
+        <item>Text file</item>
+        <item>Other files</item>
+    </string-array>
+    <string-array name="sorttop_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+    </string-array>
+    <string-array name="readtextsetting_name_list">
+        <item>Normal display</item>
+        <item>Not displayed</item>
+        <item>Displayed after the date size</item>
+    </string-array>
+    <string-array name="readtextsetting_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="scrollmode_name_list">
+        <item>Horizontal scroll</item>
+        <item>Vertical scroll</item>
+    </string-array>
+    <string-array name="scrollmode_value_list">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
+    <string-array name="buffsize_name_list">
+        <item>System settings</item>
+        <item>2x the system setting</item>
+        <item>4x the system setting</item>
+        <item>8x the system setting</item>
+        <item>16x the system setting</item>
+    </string-array>
+    <string-array name="buffsize_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+    </string-array>
+    <string-array name="readstylesetting_name_list">
+        <item>Donut chart</item>
+        <item>Progress bar</item>
+    </string-array>
+    <string-array name="readstylesetting_value_list">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
+    <string-array name="readprogressbarpos_name_list">
+        <item>Same coordinates as the doughnut chart</item>
+        <item>Upper side</item>
+        <item>Lower side</item>
+    </string-array>
+    <string-array name="readprogressbarpos_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="pulldowntap_name_list">
+        <item>top center</item>
+        <item>upper left</item>
+        <item>upper right</item>
+    </string-array>
+    <string-array name="pulldowntap_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="readprogressbarwidth_name_list">
+        <item>Fit to thumbnail image</item>
+        <item>Fit to thumbnail display area</item>
+    </string-array>
+    <string-array name="readprogressbarwidth_value_list">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
+    <string-array name="epubinitview_name_list">
+        <item>Single page display</item>
+        <item>Spread display (left and right)</item>
+        <item>Spread display (top and bottom)</item>
+        <item>Spread display (top, bottom, left and right)</item>
+    </string-array>
+    <string-array name="epubinitview_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+    <string-array name="thumbgridv_name_list">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+    </string-array>
+    <string-array name="thumbgridv_value_list">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+    </string-array>
+    <string-array name="thumbgridh_name_list">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+        <item>10</item>
+        <item>11</item>
+        <item>12</item>
+        <item>13</item>
+        <item>14</item>
+        <item>15</item>
+        <item>16</item>
+    </string-array>
+    <string-array name="thumbgridh_value_list">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+        <item>10</item>
+        <item>11</item>
+        <item>12</item>
+        <item>13</item>
+        <item>14</item>
+        <item>15</item>
+        <item>16</item>
+    </string-array>
+    <string-array name="theme_name_list">
+        <item>light mode</item>
+        <item>dark mode</item>
+        <item>Follow system settings</item>
+    </string-array>
+    <string-array name="theme_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="themepreset_name_list">
+        <item>System settings</item>
+        <item>Theme 1</item>
+        <item>Theme 2</item>
+        <item>Theme 3</item>
+        <item>Theme 4</item>
+        <item>Theme 5</item>
+        <item>Theme 6</item>
+        <item>Theme 7</item>
+        <item>Theme 8</item>
+    </string-array>
+    <string-array name="themepreset_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+    </string-array>
+    <string-array name="selectsmblib_name_list">
+        <item>Auto(SMBJ->JCIFS-NG)</item>
+        <item>JCIFS-NG only</item>
+        <item>SMBJ only</item>
+    </string-array>
+    <string-array name="selectsmblib_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="tabstyle_name_list">
+        <item>Web browser style</item>
+        <item>+X button layout style</item>
+    </string-array>
+    <string-array name="tabstyle_value_list">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
+    <string-array name="tablayout_name_list">
+        <item>Top of screen</item>
+        <item>Bottom of screen</item>
+    </string-array>
+    <string-array name="tablayout_value_list">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
+    <string-array name="webserverauth_name_list">
+        <item>none</item>
+        <item>Basic authentication</item>
+        <item>Digest authentication</item>
+    </string-array>
+    <string-array name="webserverauth_value_list">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="imagedownloadformat_name_list">
+        <item>JPEG</item>
+        <item>PNG</item>
+    </string-array>
+    <string-array name="imagedownloadformat_value_list">
+        <item>0</item>
+        <item>1</item>
     </string-array>
 
 </resources>

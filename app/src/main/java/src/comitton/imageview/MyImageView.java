@@ -21,11 +21,14 @@ import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.GradientDrawable.Orientation;
 import android.graphics.drawable.PaintDrawable;
+import android.graphics.PixelFormat;
 import android.os.Handler;
 import android.os.Handler.Callback;
 import android.os.Message;
 import android.os.SystemClock;
 import android.util.Log;
+import android.view.Choreographer;
+import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 
@@ -46,9 +49,22 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 
 	private final int HMSG_ATTENUATE = 4002;
 	private final int HMSG_MOMENTIUM = 4003;
+	private final int HMSG_PREVNEXTPAGE = 4004;
+
+	private final int PREVPAGE = 0;
+	private final int NEXTPAGE = 1;
 
 	private final int ATTENUATE_TERM = 10;
 	private final int MOMENTIUM_TERM = 10;
+
+	private final int POS_TOP = 1;
+	private final int POS_BOTTOM = 2;
+	private final int POS_LEFT = 3;
+	private final int POS_RIGHT = 4;
+	private final int POS_TOP_LEFT = 5;
+	private final int POS_TOP_RIGHT = 6;
+	private final int POS_BOTTOM_LEFT = 7;
+	private final int POS_BOTTOM_RIGHT = 8;
 
 	private int mMgnColor;
 	private int mCenColor;
@@ -64,6 +80,8 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	private int mScrlRangeW;
 	private int mScrlRangeH;
 	private int mEffect;
+	private int mDisplayPosition;
+	private int mScrollMode;
 	private boolean mPrevRev  = false;
 	private boolean mIsMargin = false;	// 中央のすき間あり
 	private boolean mIsShadow = false;
@@ -72,13 +90,17 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	private boolean mScrlNextStop = false;
 	private boolean mViewNext  = false;
 	private boolean mNextFilter = true;
+	private boolean mTateyomi = false;
+	private boolean mReduced = false;
 
 	private int mDispWidth  = 0;
 	private int mDispHeight = 0;
 
 	private int mAttenuateCount = 0;
 	private int mOverScrollX = 0;
+	private int mOverScrollY = 0;
 	private int mLastOverScrollX = 0;
+	private int mLastOverScrollY = 0;
 	private int mOverScrollMax = 0;
 	private float mMomentiumX;
 	private float mMomentiumY;
@@ -99,6 +121,10 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	private Bitmap mCanvasBitmap;
 
 	private Point[] mScrollPos;
+	private int[] mScrollMove;
+	private int mScrollWait;
+	private int mScrollWaitOld;
+	private boolean mScrollWaitReset = false;
 	private Point mScrollPoint;
 	private Point mScrollStartPos = new Point();
 	private long mScrollStart;
@@ -119,6 +145,18 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	private final SurfaceHolder mHolder;
 	private Thread mUpdateThread;
 	private boolean mIsRunning;
+	private boolean mIsScrolling = false;
+	private int mScrollCount = 0;
+
+	// 静止画表示中の無駄な毎フレーム再描画を抑制するための時刻管理。
+	// updateNotify()の直後しばらくは毎フレーム(60fps相当)再描画し、それ以降は
+	// 何も変化が無い間は低頻度(IDLE_REDRAW_INTERVAL_MS間隔)に落とす。
+	// (何も変わっていないのに毎フレーム描画し続けると、一部端末で可変リフレッシュレート制御と
+	// 干渉して画面がちらつく不具合が確認されたため)
+	private static final long ACTIVE_REDRAW_WINDOW_MS = 500;
+	private static final long IDLE_REDRAW_INTERVAL_MS = 100;
+	private volatile long mLastNotifyTime = 0;
+	private long mLastRedrawTime = 0;
 
 	// イメージ更新処理
 	private boolean mIsPageBack = false;
@@ -130,7 +168,10 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	private int mDrawWidthSum  = 0;
 	private int mDrawHeightMax = 0;
 	private int mCurrentPage = 0;
+	private int mOldPage = -1;
+	private boolean mMove = false;
 	private boolean mPageLock = false;
+	private boolean mInertiaScroll = false;
 
 	private int mThreadWaitLoop = 0;
 
@@ -151,6 +192,42 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	// 一時保存画像で描画すべき状態
 	private boolean mIsBackDraw = false;
 
+	private boolean mViewTapSw = false;
+	private boolean mViewSw = false;
+	private boolean mViewFloatingIconSw = false;
+	private boolean mInitalizeHeight = false;
+	private boolean mInitalizeWidth = false;
+	private float mHDrawLeft;
+	private float mHDrawTop;
+	private float mVDrawLeft;
+	private float mVDrawTop;
+
+	private final Object mThreadLock = new Object();
+	private volatile boolean mHasDrawRequest = false;
+	private final Object mBitmapLock = new Object();
+
+	private Canvas mWorkCanvas;
+	private Bitmap mWorkCanvasBitmap;
+
+	private final Paint mLoupeFramePaint = new Paint();
+	private final PaintDrawable mPrevMaskDrawable = new PaintDrawable();
+	private final PaintDrawable mNextMaskDrawable = new PaintDrawable();
+
+	private GradientDrawable mPrevGradDrawable;
+	private GradientDrawable.Orientation mPrevGradOrientation;
+	private GradientDrawable mNextGradDrawable;
+	private GradientDrawable.Orientation mNextGradOrientation;
+	private int mCachedGradBaseColor = 0;
+	private int[] mCachedPageGradColors;
+
+	private final GradientDrawable[] mCenterShadowGrads = new GradientDrawable[2];
+	private final GradientDrawable[] mOverScrollGrads = new GradientDrawable[4];
+	private int mCachedOverScrollBaseColor = 0;
+	private int[] mCachedOverScrollColors;
+
+	private final RectF mZoomSrcRect = new RectF();
+	private int mMomentiumGeneration = 0;
+
 	public MyImageView(Activity activity) {
 		super(activity);
 		mActivity = activity;
@@ -159,9 +236,14 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		mDrawRect = new Rect();
 		mWorkRect = new Rect();
 		mHandler = new Handler(this);
+		new TouchPanelView(activity, 1, mHandler);
+		mInitalizeHeight = false;
+		mInitalizeWidth = false;
 
 		requestFocus();
 		mHolder = getHolder();
+		// デフォルト設定が有効になってしまう(RGB565になる)可能性があるためRGBA_8888を設定する
+		mHolder.setFormat(PixelFormat.RGBA_8888);
 		mHolder.addCallback(this);
 	}
 
@@ -171,15 +253,82 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	@Override
 	public void surfaceCreated(SurfaceHolder holder) {
 		mIsRunning = true;
+		mLastNotifyTime = System.currentTimeMillis();
+		mLastRedrawTime = 0L;
+
+		// 可変リフレッシュレートのパネルで、静止画表示中に120Hz<->低Hzの切り替えが起きて
+		// 点滅するのを避けるため、描画面に60Hz固定の希望を伝える(Android 11以降)。
+		if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+			try {
+				holder.getSurface().setFrameRate(60.0f, android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE);
+			}
+			catch (Exception e) {
+				Logcat.w(Logcat.LOG_LEVEL_WARN, "フレームレートの指定に失敗しました.", e);
+			}
+		}
 
 		// 描画スレッド起動
-		mUpdateThread = new Thread(this);
-		mUpdateThread.setPriority(Thread.MAX_PRIORITY);
-		mUpdateThread.start();
+		startDrawThread();
+		Choreographer.getInstance().postFrameCallback(mFrameCallback);
+	}
+
+	// 座標の保存
+	private void BackupPosition(boolean update, float x, float y) {
+		if (mDispWidth > mDispHeight) {
+			// 横画面の場合
+			// 画面更新
+			if (!mInitalizeWidth) {
+				mInitalizeWidth = true;
+				// 初回起動の場合は表示座標を入れる
+				mHDrawLeft = x;
+				mHDrawTop = y;
+			}
+			else if (update) {
+				// 通常更新の場合は縦と横が反転しているので更新手前の縦画面の座標を保存
+				mVDrawLeft = mDrawLeft;
+				mVDrawTop = mDrawTop;
+			}
+			else {
+				// スクロール移動の場合は更新後の座標を保存
+				mHDrawLeft = mDrawLeft;
+				mHDrawTop = mDrawTop;
+			}
+		}
+		else {
+			// 縦画面の場合
+			// 画面更新
+			if (!mInitalizeHeight) {
+				mInitalizeHeight = true;
+				// 初回起動の場合は表示座標を入れる
+				mVDrawLeft = x;
+				mVDrawTop = y;
+			}
+			else if (update) {
+				// 通常更新の場合は縦と横が反転しているので更新手前の横画面の座標を保存
+				mHDrawLeft = mDrawLeft;
+				mHDrawTop = mDrawTop;
+			}
+			else {
+				// スクロール移動の場合は更新後の座標を保存
+				mVDrawLeft = mDrawLeft;
+				mVDrawTop = mDrawTop;
+			}
+		}
 	}
 
 	@Override
 	public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+		// 表示位置を補正する
+		if (width > height) {
+			// 横画面の場合
+			mDrawTop = mHDrawTop;
+			mDrawLeft = mHDrawLeft;
+		}
+		else if (height > width) {
+			// 縦画面の場合
+			mDrawLeft = mVDrawLeft;
+			mDrawTop = mVDrawTop;
+		}
 		// Surface の属性が変更された際にコールされる
 		updateNotify();
 	}
@@ -190,54 +339,159 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		breakThread();
 	}
 
+	private void startDrawThread() {
+		synchronized (mThreadLock) {
+			if (mUpdateThread != null && mUpdateThread.isAlive()) {
+				return;
+			}
+			mIsRunning = true;
+			mHasDrawRequest = true;
+			mUpdateThread = new Thread(this, "MyImageDrawThread");
+			mUpdateThread.setPriority(Thread.MAX_PRIORITY);
+			mUpdateThread.start();
+		}
+	}
+
 	public void breakThread() {
-		mIsRunning = false;
-		mUpdateThread.interrupt();
+		Choreographer.getInstance().removeFrameCallback(mFrameCallback);
+
+		Thread targetThread;
+		synchronized (mThreadLock) {
+			mIsRunning = false;
+			mHasDrawRequest = false;
+			targetThread = mUpdateThread;
+			mThreadLock.notifyAll();
+		}
+
+		if (targetThread != null && targetThread.isAlive() && Thread.currentThread() != targetThread) {
+			try {
+				targetThread.join(500L);
+			}
+			catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		}
+
+		synchronized (mThreadLock) {
+			if (mUpdateThread == targetThread) {
+				mUpdateThread = null;
+			}
+		}
 	}
 
 	public void updateNotify() {
 		mCcmFullGen++;
-		ccmLightNotify();
+		// 外部からの描画更新用の割り込みを実行→サーフェスビューの割り込みへ変更
+		synchronized (mThreadLock) {
+			mIsScrolling = true;
+			mHasDrawRequest = true;
+			mLastNotifyTime = SystemClock.uptimeMillis();
+			mThreadLock.notifyAll();
+		}
 	}
 
 	/**
 	 * ComiColorMate: 表示用の画像（mCanvasBitmap）を作り直さなくてよい描き直し（動きの次のコマ、ゲージの帯）。
+	 * 1回だけ描く。本家の「直後は毎フレーム描く」扱いにはしない。
 	 * ほかの描き直しの依頼がこの間に来ていれば、いつもどおり作り直す（mCcmFullGen で見分ける）。
 	 */
 	private void ccmLightNotify() {
-		if (mUpdateThread != null) {
-			mUpdateThread.interrupt();
-		}
-		else {
-			updateDraw(false);
+		synchronized (mThreadLock) {
+			mCcmLightRequest = true;
+			mHasDrawRequest = true;
+			mThreadLock.notifyAll();
 		}
 	}
+	private volatile boolean mCcmLightRequest = false;
+
+	// コールバックの実装
+	private final Choreographer.FrameCallback mFrameCallback = new Choreographer.FrameCallback() {
+		@Override
+		public void doFrame(long frameTimeNanos) {
+			// 動作フラグが true の場合のみ処理を継続
+			if (!mIsRunning) {
+				return;
+			}
+			long now = System.currentTimeMillis();
+			// updateNotify()から間もない(=何か変化があった)間は毎フレーム再描画する。
+			// それ以外(静止画表示中)は低頻度に落とし、無駄な毎フレーム再描画による
+			// 一部端末での可変リフレッシュレート制御との干渉(画面のちらつき)を避ける。
+			// updateNotify()を呼ばない経路からの変化も取りこぼさないよう、
+			// 低頻度時でもIDLE_REDRAW_INTERVAL_MSごとには必ず再描画する。
+			boolean active = (now - mLastNotifyTime) < ACTIVE_REDRAW_WINDOW_MS;
+			if (active || (now - mLastRedrawTime) >= IDLE_REDRAW_INTERVAL_MS) {
+				mLastRedrawTime = now;
+				// スレッドへ割り込みをかける(update(false)を実行させる)
+				synchronized (mThreadLock) {
+					mHasDrawRequest = true;
+					mThreadLock.notifyAll();
+				}
+			}
+			// 次のフレームの実行を予約する
+			Choreographer.getInstance().postFrameCallback(this);
+		}
+	};
 
 	@Override
 	public void run() {
+		// 描画スレッド起動時にカンストして動作しない場合があるためスレッドのループ待ちカウンタのリセットを入れる
+		mThreadWaitLoop = 0;
 		// リスト描画処理監視
 		while (true) {
 			// リストの描画が必要な時にtrue復帰
-			try {
-				Thread.sleep(3600000);
-//				update(false);
-			} catch (InterruptedException e) {
-				// 描画発生による割り込み
+			synchronized (mThreadLock) {
+				while (mIsRunning && !mHasDrawRequest && !(mReduced && mIsScrolling)) {
+					try {
+						mThreadLock.wait();
+					}
+					catch (InterruptedException e) {
+						// 描画発生による割り込み
+						if (!mIsRunning) {
+							return;
+						}
+					}
+				}
 				if (!mIsRunning) {
-					break;
+					mThreadWaitLoop = 0;
+					return;
 				}
-				else {
-					if	(mThreadWaitLoop < 1000)	{
-						mThreadWaitLoop++;
-						updateDraw(false);
-					}
-					else
-					{
-						mThreadWaitLoop = 0;
-					}
-				}
+				mHasDrawRequest = false;
 			}
-			;
+
+			// ComiColorMate: 省電力の描き方では mIsScrolling の間しか描かないので、動きのコマはここで1回描く
+			final boolean ccmLight = mCcmLightRequest;
+			mCcmLightRequest = false;
+			if (mReduced && ccmLight && !mIsScrolling) {
+				updateDraw(false);
+			}
+			if (mReduced) {
+				// 動きが必要な間だけループする
+				int loopGuard = 0;
+				while (mIsRunning && mIsScrolling && loopGuard < 30) {
+					long frameStartTime = SystemClock.uptimeMillis();
+					updateDraw(false);
+					// 省電力のためのウェイト
+					long frameTime = SystemClock.uptimeMillis() - frameStartTime;
+					// 30fps(33ms)を目標にする
+					long waitTime = 33L - frameTime;
+					if (waitTime > 0) {
+						try {
+							Thread.sleep(waitTime);
+						}
+						catch (InterruptedException ie) {
+							// 次の描画要求が来てもそのまま続行
+							if (!mIsRunning) {
+								return;
+							}
+						}
+					}
+					loopGuard++;
+				}
+				mIsScrolling = false;
+			}
+			else {
+				updateDraw(false);
+			}
 		}
 	}
 
@@ -249,12 +503,18 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 
 	private boolean mDrawLock;
 	public void lockDraw() {
-		mThreadWaitLoop = 0;
-		mDrawLock = true;
+		synchronized (mThreadLock) {
+			mThreadWaitLoop = 0;
+			mDrawLock = true;
+		}
 	}
 
 	public void unlockDraw() {
-		mDrawLock = false;
+		synchronized (mThreadLock) {
+			mDrawLock = false;
+			mHasDrawRequest = true;
+			mThreadLock.notifyAll();
+		}
 	}
 
 	public boolean update(boolean unlock) {
@@ -266,20 +526,30 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します.");
 
-		if (mDrawLock && !unlock) {
+		if (!mIsRunning) {
 			return false;
 		}
-		if (unlock) {
-			// 描画ロック解除
-			mDrawLock = false;
+
+		synchronized (mThreadLock) {
+			if (mDrawLock && !unlock) {
+				return false;
+			}
+			if (unlock) {
+				// 描画ロック解除
+				mDrawLock = false;
+			}
+		}
+
+		Surface surface = mHolder.getSurface();
+		if (surface == null || !surface.isValid()) {
+			return false;
 		}
 
 		Canvas canvas = null;
-		SurfaceHolder surfaceHolder = getHolder();
 		try {
-			canvas = surfaceHolder.lockCanvas(); // ロックして、書き込み用のcanvasを受け取る
+			canvas = mHolder.lockCanvas(); // ロックして、書き込み用のcanvasを受け取る
 			if (canvas == null) {
-				Logcat.d(logLevel, "canvasが受け取れませんでした.");
+				Logcat.w(Logcat.LOG_LEVEL_WARN, "canvasが受け取れませんでした. thread=" + Thread.currentThread().getName());
 				return false; // canvasが受け取れてなかったら抜ける
 			}
 
@@ -287,24 +557,121 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 			mCcmFrameKind = 0;
 			draw(canvas, false);
 			ccmFrameStat(System.nanoTime() - t0);
+			logDrawState();
+			return true;
 		}
 		catch (Exception e) {
-				Logcat.e(logLevel, "エラーが発生しました.", e);
+			Logcat.w(Logcat.LOG_LEVEL_WARN, "描画でエラー. thread=" + Thread.currentThread().getName(), e);
+			return false;
 		}
-        finally {
+		finally {
 			if (canvas != null) {
 				try {
-					surfaceHolder.unlockCanvasAndPost(canvas); // 例外が出て、canvas受け取ってたらロックはずす
+					mHolder.unlockCanvasAndPost(canvas); // 例外が出て、canvas受け取ってたらロックはずす
 				}
-				catch (IllegalStateException e) {
-					// Surface has already been released.
-				}
-				catch (IllegalArgumentException e) {
-					;
+				catch (IllegalStateException | IllegalArgumentException e) {
+					// Surface がすでに破棄済みまたは無効化されたケース
 				}
 			}
 		}
-		return true;
+	}
+
+	// 指定サイズの ARGB_8888 Bitmap を確保または再利用する
+	// サイズが変わらない場合は既存インスタンスを再利用し、変更時のみ差し替える
+	private Bitmap ensureBitmapSize(Bitmap current, int width, int height) {
+		if (width <= 0 || height <= 0) {
+			return current;
+		}
+		if (current != null && !current.isRecycled()
+				&& current.getWidth() == width && current.getHeight() == height) {
+			return current;
+		}
+
+		Bitmap created = null;
+		try {
+			created = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+		}
+		catch (OutOfMemoryError e) {
+			Logcat.w(Logcat.LOG_LEVEL_WARN, "Bitmap確保でOutOfMemoryError. size=" + width + "x" + height, e);
+			return current;
+		}
+		// 差し替え完了後に旧 Bitmap を破棄(描画スレッド側が掴んでいない前提で安全に解放)
+		if (current != null && current != created && !current.isRecycled()) {
+			try {
+				current.recycle();
+			}
+			catch (Exception ignored) {
+			}
+		}
+		return created;
+	}
+
+	// 描画処理から安全に参照するためのスナップショットを取得する
+	private Bitmap getCanvasBitmapSnapshot() {
+		synchronized (mBitmapLock) {
+			if (mCanvasBitmap == null || mCanvasBitmap.isRecycled()) {
+				return null;
+			}
+			return mCanvasBitmap;
+		}
+	}
+
+	private Bitmap getBackBitmapSnapshot() {
+		synchronized (mBitmapLock) {
+			if (mBackBitmap == null || mBackBitmap.isRecycled()) {
+				return null;
+			}
+			return mBackBitmap;
+		}
+	}
+
+	// 診断用: 点滅などの不具合調査のため、描画の状態を1秒ごとに(異常があるときだけ)記録する
+	private int mDbgFrames;
+	private int mDbgBlank;
+	private long mDbgLastLog;
+
+	// 診断用(PC側で DBG タグの行だけ別ファイルに分け、3時間で上書きする)。
+	// 効果中・ルーペ・ピンチ・旧ページ表示中は毎回、それ以外は1秒に1回だけ出す。
+	private long mDbgLastDrawLog;
+	private void dbgDraw(float effectRate, boolean isBackDraw, int zoomMode, int pinchsel, int drawLeft, int drawTop) {
+		long now = SystemClock.uptimeMillis();
+		boolean busy = effectRate != 0.0f || isBackDraw || zoomMode != ZOOM_NONE || pinchsel != 0 || mViewSw;
+		if (!busy && now - mDbgLastDrawLog < 1000) {
+			return;
+		}
+		mDbgLastDrawLog = now;
+		ImageData i0 = mImage[0];
+		ImageData i1 = mImage[1];
+		Logcat.w(Logcat.LOG_LEVEL_WARN, "[DBG] draw p0=" + (i0 != null ? i0.Page + ":" + i0.SclWidth + "x" + i0.SclHeight : "-")
+				+ " p1=" + (i1 != null ? i1.Page + ":" + i1.SclWidth + "x" + i1.SclHeight : "-")
+				+ " eff=" + effectRate + " back=" + isBackDraw + "/" + (mBackBitmap != null)
+				+ " zoom=" + zoomMode + " pinch=" + pinchsel + " viewSw=" + mViewSw
+				+ " pos=" + drawLeft + "," + drawTop + " touch=" + mTouchX + "," + mTouchY
+				+ " old=" + mOldPage + " view=" + getWidth() + "x" + getHeight());
+	}
+
+	private void logDrawState() {
+		mDbgFrames++;
+		boolean blank = (mImage[0] == null && mImage[1] == null) || mCanvasBitmap == null;
+		if (blank) {
+			mDbgBlank++;
+		}
+		long now = SystemClock.uptimeMillis();
+		if (now - mDbgLastLog < 1000) {
+			return;
+		}
+		boolean abnormal = mDbgBlank > 0 || mEffectRate != 0.0f || mIsBackDraw;
+		if (abnormal) {
+			Logcat.w(Logcat.LOG_LEVEL_WARN, "描画状態. frames=" + mDbgFrames + " blank=" + mDbgBlank
+					+ " effectRate=" + mEffectRate + " isBackDraw=" + mIsBackDraw
+					+ " img0=" + (mImage[0] != null) + " img1=" + (mImage[1] != null)
+					+ " canvasBmp=" + (mCanvasBitmap != null) + " backBmp=" + (mBackBitmap != null)
+					+ " drawLeft=" + mDrawLeft + " drawTop=" + mDrawTop + " drawLock=" + mDrawLock
+					+ " size=" + getWidth() + "x" + getHeight());
+		}
+		mDbgFrames = 0;
+		mDbgBlank = 0;
+		mDbgLastLog = now;
 	}
 
 	public void attenuate() {
@@ -317,8 +684,20 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	}
 
 	@SuppressLint("SuspiciousIndentation")
-    public void draw(Canvas canvas, boolean isCreateBack) {
-		int logLevel = Logcat.LOG_LEVEL_WARN;
+	public void draw(Canvas canvas, boolean isCreateBack) {
+		if (canvas == null) {
+			return;
+		}
+
+		if (mImage[0] == null && mImage[1] == null) {
+			return;
+		}
+
+		Bitmap canvasBmp = getCanvasBitmapSnapshot();
+		Bitmap backBmp = getBackBitmapSnapshot();
+		if (canvasBmp == null) {
+			return;
+		}
 
 		int drawLeft;
 		int drawTop;
@@ -337,18 +716,11 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		boolean pseLand;
 		int pinchsel;
 
-		if (canvas == null) {
-			return;
-		}
-
-		if (mImage[0] == null) {
-			return;
-		}
 		final int ccmGen = mCcmFullGen;
 
 		synchronized (this) {
-			drawLeft = (int)mDrawLeft;
-			drawTop = (int)mDrawTop;
+			drawLeft = (int) mDrawLeft;
+			drawTop = (int) mDrawTop;
 			drawWidthSum = mDrawWidthSum;
 			drawWidth0 = mDrawWidth[0];
 			drawWidth1 = mDrawWidth[1];
@@ -359,702 +731,686 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 			touchY = mTouchY;
 			isBackDraw = mIsBackDraw;
 			effectRate = mEffectRate;
+
+			if (!isCreateBack && effectRate != 0.0f && (!isBackDraw || backBmp == null)) {
+				// 診断用: 効果の最中なのに、旧ページの背景を出さずに描こうとしている
+				Logcat.w(Logcat.LOG_LEVEL_WARN, "効果中に背景なしで描画. drawRate=" + effectRate + " isBackDraw=" + isBackDraw + " backBmp=" + (backBmp != null) + " thread=" + Thread.currentThread().getName());
+			}
+			if (!isCreateBack && effectRate != 0.0f && mDbgEffectZeroAt != 0) {
+				// 診断用: 効果の割合が0になったあとに、途中の割合で描こうとしている
+				Logcat.w(Logcat.LOG_LEVEL_WARN, "効果終了後に途中の描画. drawRate=" + effectRate + " 終了から" + (SystemClock.uptimeMillis() - mDbgEffectZeroAt) + "ms thread=" + Thread.currentThread().getName());
+			}
 			zoomMode = mZoomMode;
 			pseLand = mPseLand;
 			pinchsel = mPinchSel;
 			effect = mEffect;
-
-    		int cx;
-    		int cy;
-
-			if (!pseLand) {
-    			cx = getWidth();
-    			cy = getHeight();
-    		}
-    		else {
-    			cx = getHeight();
-    			cy = getWidth();
-    		}
-
-			if (mCanvasBitmap == null) {
-				return;
+			if (!isCreateBack) {
+				dbgDraw(effectRate, isBackDraw, zoomMode, pinchsel, drawLeft, drawTop);
 			}
+		}
 
-			if (mImage[0] == null) {
-				return;
-			}
-			if (!isCreateBack && isBackDraw && mBackBitmap != null) {
-				// 次ページ読み込み中の表示
-				// ビットマップ作成ではない
-				canvas.drawBitmap(mBackBitmap, 0, 0, mDrawPaint);
-				if (effectRate == 0.0f) {
-					if (pseLand) {
-						int pos;
-						if (cx < cy) {
-							pos = cx / 2;
-						}
-						else {
-							pos = cy / 2;
-						}
-						canvas.save();
-						canvas.rotate(90.0f, pos, pos);
-					}
-					mGuideView.drawLoading(canvas, cx, cy);
-					if (pseLand) {
-						canvas.restore();
-					}
-					return;
-				}
-			}
+		int cx = !pseLand ? getWidth() : getHeight();
+		int cy = !pseLand ? getHeight() : getWidth();
 
-			Paint paint = mDrawPaint;
-
-			if (effectRate != 0.0f) {
-				// オーバースクロールが画面幅を超えるときには、1画面先のページを表示する
-				if (mOverScrollX != 0) {
-/*
-					if (mOverScrollX > mDispWidth) {
-						mDrawLeft += mDispWidth;
-						drawLeft = (int)mDrawLeft;
-						mOverScrollX -= mDispWidth;
-					}
-					else if (mOverScrollX < - mDispWidth) {
-						mDrawLeft -= mDispWidth;
-						drawLeft = (int)mDrawLeft;
-						mOverScrollX += mDispWidth;
-					}
-*/
-					mLastOverScrollX = mOverScrollX;
-					mOverScrollX = 0;
-				}
-				float tx = 0;
-				float ty = 0;
-				if (!pseLand) {
-					if(effectRate > 0) {
-						tx = Math.min(cx * effectRate * -1 + mLastOverScrollX, 0);
-						//Logcat.d(logLevel, "tx=" + tx + ", cx=" + cx + ", effectRate=" + effectRate + ", mLastOverScrollX=" + mLastOverScrollX);
-					}
-					else {
-						//Logcat.d(logLevel, "tx=" + tx + ",cx=" + cx + ", effectRate=" + effectRate + ", mLastOverScrollX=" + mLastOverScrollX);
-						tx = Math.max(cx * effectRate * -1 + mLastOverScrollX, 0);
-					}
-				} else {
-					if(effectRate > 0) {
-						//Logcat.d(logLevel, "ty=" + ty + ", cy=" + cy + ", effectRate=" + effectRate + ", mLastOverScrollX=" + mLastOverScrollX);
-						ty = Math.min(cy * effectRate * -1 + mLastOverScrollX, 0);
-					}
-					else {
-						//Logcat.d(logLevel, "ty=" + ty + ", cy=" + cy + ", effectRate=" + effectRate + ", mLastOverScrollX=" + mLastOverScrollX);
-						ty = Math.max(cy * effectRate * -1 + mLastOverScrollX, 0);
-					}
-				}
-//					if (mScrlNext == false || mOverScrollX == 0) {
-				if (effect == 1) {	// ページめくりフリップ
+		if (!isCreateBack && isBackDraw && backBmp != null) {
+			// 次ページ読み込み中の表示
+			// ビットマップ作成ではない
+			canvas.drawBitmap(backBmp, 0, 0, mDrawPaint);
+			if (effectRate == 0.0f) {
+				if (pseLand) {
+					int pos = Math.min(cx, cy) / 2;
 					canvas.save();
-					if (!pseLand) {
-						canvas.translate(tx, 0);
-					} else {
-						canvas.translate(0, ty);
-					}
+					canvas.rotate(90.0f, pos, pos);
 				}
-				if (effect == 3) {	// ページめくりスクロール
-					if (!pseLand) {
-						drawLeft += tx;
-					} else {
-						drawTop += ty;
-					}
+				if (mGuideView != null) {
+					mGuideView.drawLoading(canvas, cx, cy);
 				}
-//					}
+				if (pseLand) {
+					canvas.restore();
+				}
+				return;
 			}
-			else {
-				mLastOverScrollX = 0;
+		}
+
+		Paint paint = mDrawPaint;
+		boolean didSaveFlip = false;
+
+		if (effectRate != 0.0f) {
+			// オーバースクロールが画面幅を超えるときには、1画面先のページを表示する
+			if (mOverScrollX != 0) {
+				mLastOverScrollX = mOverScrollX;
+				mOverScrollX = 0;
 			}
-			// ピンチイン/アウト中
-			if (pinchsel > 0) {
-				// 画面の描画位置
-				mDrawRect.set(0, 0, cx, cy);
-
-				// ズームの描画
-				drawScaling(canvas, mDrawRect, cx / 2, cy / 2, pinchsel, pseLand);
-			}
-			else {
-				// ピンチイン/アウトしていない
-				// ■■■ 通常時の画面描画
-				int dl;
-				int dt;
-				int ret;
-
-				// 前後のページを淡く表示するためのグラデーション色
-				int[] colors = {
-						0x88000000 | (mMgnColor & 0x00FFFFFF),
-						0xCC000000 | (mMgnColor & 0x00FFFFFF),
-						0xEE000000 | (mMgnColor & 0x00FFFFFF),
-						0xFF000000 | (mMgnColor & 0x00FFFFFF)};
-
-				// ComiColorMate: 動きの次のコマだけなら、前に作った表示用の画像をそのまま使う（ページを書き直さない）
-				final int[] ccmKey = ccmFrameKey(drawLeft, drawTop, drawWidthSum, drawWidth0, drawWidth1, drawHeight0, drawHeight1,
-						cx, cy, pseLand, effect);
-				final boolean ccmFast = !isCreateBack && mCcmBmpValid && ccmGen == mCcmDrawnGen && effectRate == 0.0f
-						&& pinchsel == 0 && mOverScrollX == 0 && !(mScrlNext && effect == 3) && !mCcmAnimGifDrew
-						&& java.util.Arrays.equals(ccmKey, mCcmKey);
-				mCcmBmpValid = false;
-				mCcmFrameKind = ccmFast ? 2 : 1;
-
-				Canvas bmpCanvas = new Canvas(mCanvasBitmap);
-    			if (!ccmFast) bmpCanvas.drawColor(mMgnColor);
-
-				int prev2Page = -1;
-				int prevPage = -1;
-				int nextPage = -1;
-				int next2Page = -1;
-
-				// 前のページと次のページのページ番号を求める
-				if (mImage[0] != null && mImage[1] == null ) {
-					prevPage = mImage[0].Page - 1;
-					nextPage = mImage[0].Page + 1;
-				}
-				if (mImage[0] == null && mImage[1] != null ) {
-					prevPage = mImage[1].Page - 1;
-					nextPage = mImage[1].Page + 1;
-				}
-				if (mImage[0] != null && mImage[1] != null ) {
-					prevPage = Math.min(mImage[0].Page, mImage[1].Page) - 1;
-					nextPage = Math.max(mImage[0].Page, mImage[1].Page) + 1;
-				}
-				prev2Page = prevPage - 1;
-				next2Page = nextPage + 1;
-
-				// 「スクロールで前後のページへ移動」の設定が有効のとき
-				if (mScrlNext && effect == 3) {
-					mScrlNextStop = false;
-
-					if (mOverScrollX > 0) {
-						if (mPageWay == DEF.PAGEWAY_RIGHT) {
-							if (nextPage >= mImageManager.length()) {
-								mScrlNextStop = true;
-							}
-						} else {
-							if (prevPage < 0) {
-								mScrlNextStop = true;
-							}
-						}
-					}
-					if (mOverScrollX < 0) {
-						if (mPageWay == DEF.PAGEWAY_RIGHT) {
-							if (prevPage < 0) {
-								mScrlNextStop = true;
-							}
-						} else {
-							if (nextPage >= mImageManager.length()) {
-								mScrlNextStop = true;
-							}
-						}
-					}
-
-					if (!mPageLock) {	// ページロック中じゃなければ
-						// 現在のページ幅合計以上移動したら前後のページに移動する
-						if (mOverScrollX > mDrawWidthSum || mOverScrollX > mDispWidth) {
-							mPageLock = true;
-							if (mPageWay == DEF.PAGEWAY_RIGHT) {
-								if (nextPage <= mImageManager.length()) {
-									mParentAct.nextPage();
-								}
-							} else {
-								if (prevPage >= 0) {
-									mParentAct.prevPage();
-								}
-							}
-						}
-						if (mOverScrollX < -(mDrawWidthSum) || mOverScrollX < -(mDispWidth)) {
-							mPageLock = true;
-							if (mPageWay == DEF.PAGEWAY_RIGHT) {
-								if (prevPage >= 0) {
-									mParentAct.prevPage();
-								}
-							} else {
-								if (nextPage <= mImageManager.length()) {
-									mParentAct.nextPage();
-								}
-							}
-						}
-					}
-
-					// ページ番号が変わったときにスクロールが超過したままなら超過分を再計算する
-					if (mImage[0] != null && mImage[0].Page != mCurrentPage) {
-						if (mOverScrollX > 0) {
-							mOverScrollX = mOverScrollX - Math.min(drawWidthSum, cx);
-						} else if (mOverScrollX < 0) {
-							mOverScrollX = mOverScrollX + Math.min(drawWidthSum, cx);
-						}
-						mCurrentPage = mImage[0].Page;
-						mPageLock = false;
-					}
-
-					// スクロール量が超過している分だけ描画する位置をずらす
-					if (!pseLand) {
-						drawLeft += mOverScrollX;
-					} else {
-						drawTop = mOverScrollX;
-					}
-				}
-
-				ImageData prev2Image = null;
-				ImageData prevImage = null;
-				ImageData next2Image = null;
-				ImageData nextImage = null;
-
-				PaintDrawable prevMask = null;
-				PaintDrawable nextMask = null;
-				GradientDrawable prevGrad = null;
-				GradientDrawable nextGrad = null;
-
-				if ((mScrlNext && !mScrlNextStop) && effect == 3) {
-
-					// 前のページを表示用Bitmapに書き込む
-					if (prevPage > 0 && prevPage < mImageManager.length()) {
-						prevImage = mImageManager.getImageData(prevPage);
-
-						if (prevImage != null) {
-							if (mPageWay == DEF.PAGEWAY_RIGHT) {
-								// 右開き
-								if (!pseLand) {
-									// 横持ち
-									dl = (int) drawLeft + drawWidthSum;
-									dt = (int) drawTop + ((mDrawHeightMax - prevImage.SclHeight) / 2);
-								} else {
-									// 縦持ち
-									dl = cy - (int) drawTop - prevImage.SclHeight + ((mDrawHeightMax - prevImage.SclHeight) / 2);
-									dt = (int) drawLeft + drawWidthSum;
-								}
-							} else {
-								// 左開き
-								if (!pseLand) {
-									// 横持ち
-									dl = (int) drawLeft - prevImage.SclWidth;
-									dt = (int) drawTop;
-								} else {
-									// 縦持ち
-									dl = cy - (int) drawTop - prevImage.SclHeight;
-									dt = (int) drawLeft - prevImage.SclWidth;
-								}
-							}
-//						Logcat.d(logLevel, "prevImage page=" + prevPage + ", dl=" + dl + ", dt=" + dt);
-							ret = ccmFast ? 0 : CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, prevImage.Page, prevImage.HalfMode, dl, dt, mCanvasBitmap);
-							if (ret < 0) {
-								// 描画エラー
-								;
-							}
-						}
-					}
-
-					// ２つ前のページを表示用Bitmapに書き込む
-					if (prev2Page > 0 && prev2Page < mImageManager.length()) {
-						prev2Image = mImageManager.getImageData(prev2Page);
-
-						if (prevImage != null && prev2Image != null) {
-							if (mPageWay == DEF.PAGEWAY_RIGHT) {
-								// 右開き
-								if (!pseLand) {
-									// 横持ち
-									dl = (int) drawLeft + drawWidthSum + prevImage.SclWidth;
-									dt = (int) drawTop + ((mDrawHeightMax - prev2Image.SclHeight) / 2);
-								} else {
-									// 縦持ち
-									dl = cy - (int) drawTop - prev2Image.SclHeight + ((mDrawHeightMax - prev2Image.SclHeight) / 2);
-									dt = (int) drawLeft + drawWidthSum + prevImage.SclWidth;
-								}
-							} else {
-								// 左開き
-								if (!pseLand) {
-									// 横持ち
-									dl = (int) drawLeft - prevImage.SclWidth - prev2Image.SclWidth;
-									dt = (int) drawTop;
-								} else {
-									// 縦持ち
-									dl = cy - (int) drawTop - prev2Image.SclHeight;
-									dt = (int) drawLeft - prevImage.SclWidth - prev2Image.SclWidth;
-								}
-							}
-//						Logcat.d(logLevel, "prevImage page=" + prevPage + ", dl=" + dl + ", dt=" + dt);
-							ret = ccmFast ? 0 : CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, prev2Image.Page, prev2Image.HalfMode, dl, dt, mCanvasBitmap);
-							if (ret < 0) {
-								// 描画エラー
-								;
-							}
-						}
-					}
-
-					// 次のページを表示用Bitmapに書き込む
-					if (nextPage > 0 && nextPage < mImageManager.length()) {
-						nextImage = mImageManager.getImageData(nextPage);
-
-						if (nextImage != null) {
-							if (mPageWay == DEF.PAGEWAY_RIGHT) {
-								// 右開き
-								if (!pseLand) {
-									// 横持ち
-									dl = (int) drawLeft - nextImage.SclWidth;
-									dt = (int) drawTop + ((mDrawHeightMax - nextImage.SclHeight) / 2);
-								} else {
-									// 縦持ち
-									dl = cy - (int) drawTop - nextImage.SclHeight;
-									dt = (int) drawLeft - nextImage.SclWidth + ((mDrawHeightMax - nextImage.SclHeight) / 2);
-								}
-							} else {
-								// 左開き
-								if (!pseLand) {
-									// 横持ち
-									dl = (int) drawLeft + drawWidthSum;
-									dt = (int) drawTop;
-								} else {
-									// 縦持ち
-									dl = cy - (int) drawTop - nextImage.SclHeight;
-									dt = (int) drawLeft + drawWidthSum;
-								}
-							}
-//						Logcat.d(logLevel, "nextImage page=" + nextPage + ", dl=" + dl + ", dt=" + dt);
-							ret = ccmFast ? 0 : CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, nextImage.Page, nextImage.HalfMode, dl, dt, mCanvasBitmap);
-							if (ret < 0) {
-								// 描画エラー
-								;
-							}
-						}
-					}
-
-					// 2つ次のページを表示用Bitmapに書き込む
-					if (next2Page > 0 && next2Page < mImageManager.length()) {
-						next2Image = mImageManager.getImageData(next2Page);
-
-						if (nextImage != null && next2Image != null) {
-							if (mPageWay == DEF.PAGEWAY_RIGHT) {
-								// 右開き
-								if (!pseLand) {
-									// 横持ち
-									dl = (int) drawLeft - nextImage.SclWidth - next2Image.SclWidth;
-									dt = (int) drawTop + ((mDrawHeightMax - next2Image.SclHeight) / 2);
-								} else {
-									// 縦持ち
-									dl = cy - (int) drawTop - next2Image.SclHeight + ((mDrawHeightMax - next2Image.SclHeight) / 2);
-									dt = (int) drawLeft - nextImage.SclWidth - next2Image.SclWidth;
-								}
-							} else {
-								// 左開き
-								if (!pseLand) {
-									// 横持ち
-									dl = (int) drawLeft + drawWidthSum + nextImage.SclWidth;
-									dt = (int) drawTop;
-								} else {
-									// 縦持ち
-									dl = cy - (int) drawTop - next2Image.SclHeight;
-									dt = (int) drawLeft + drawWidthSum + nextImage.SclWidth;
-								}
-							}
-//						Logcat.d(logLevel, "nextImage page=" + nextPage + ", dl=" + dl + ", dt=" + dt);
-							ret = ccmFast ? 0 : CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, next2Image.Page, next2Image.HalfMode, dl, dt, mCanvasBitmap);
-							if (ret < 0) {
-								// 描画エラー
-								;
-							}
-						}
-					}
-				}
-				// 左ページを表示用Bitmapに書き込む
-				if (mImage[1] != null) {
-    				if (!pseLand) {
-						// 横持ち
-    					dl = (int)drawLeft;
-    					dt = (int)drawTop;
-    				}
-    				else {
-						// 縦持ち
-    					dl = cy - (int)drawTop - (int)drawHeight1;
-    					dt = (int)drawLeft;
-    				}
-//					Logcat.d(logLevel, "mImage[1] page=" + mImage[1].Page + ", dl=" + dl + ", dt=" + dt);
-    				ret = ccmFast ? 0 : CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, mImage[1].Page, mImage[1].HalfMode, dl, dt, mCanvasBitmap);
-    				if (ret < 0) {
-    					// 描画エラー
-    					;
-    				}
-    			}
-
-				// 右ページを表示用Bitmapに書き込む
-    			if (mImage[0] != null) {
-    				if (!pseLand) {
-						// 横持ち
-    					dl = (int)drawLeft + drawWidthSum - drawWidth0;
-    					dt = (int)drawTop;
-    				}
-    				else {
-						// 縦持ち
-    					dl = cy - (int)drawTop - (int)drawHeight0;
-    					dt = (int)drawLeft + drawWidthSum - drawWidth0;
-    				}
-//					Logcat.d(logLevel, "mImage[0] page=" + mImage[0].Page + ", dl=" + dl + ", dt=" + dt);
-    				ret = ccmFast ? 0 : CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, mImage[0].Page, mImage[0].HalfMode, dl, dt, mCanvasBitmap);
-    				if (ret < 0) {
-    					// 描画エラー
-    					;
-    				}
-    			}
-
-				// ComiColorMate: 動き（軽量アニメ）。書いたばかりのページを、解析済みなら今の時点の形にゆがめる
-				ccmMotionFrame(pseLand, cy, effectRate, pinchsel, drawLeft, drawTop, drawWidthSum, drawWidth0, drawHeight0, drawHeight1, ccmFast);
-				// ComiColorMate: アニメGIFのページはコマを順に描く（元の表示は1コマ目だけ）
-				ccmAnimGifFrame(pseLand, cy, effectRate, pinchsel, drawLeft, drawTop, drawWidthSum, drawWidth0, drawHeight0, drawHeight1);
-				mCcmKey = ccmKey;
-				mCcmDrawnGen = ccmGen;
-				mCcmBmpValid = !mCcmAnimGifDrew;
-
-				if (!mViewNext && mOverScrollX == 0) {
-					if (!pseLand) {
-						// 横持ち
-						dl = (int) drawLeft;
-						dt = (int) drawTop;
-
-						prevMask = new PaintDrawable(mMgnColor);
-						mDrawRect.set(0, 0, dl, cy);
-						prevMask.setBounds(mDrawRect);
-					} else {
-						// 縦持ち
-						dl = cy - (int) drawTop - (int) drawHeight1;
-						dt = (int) drawLeft;
-
-						prevMask = new PaintDrawable(mMgnColor);
-						mDrawRect.set(0, 0, dt, cy);
-						prevMask.setBounds(mDrawRect);
-					}
-
-					if (!pseLand) {
-						// 横持ち
-						dl = (int) drawLeft + drawWidthSum - drawWidth0;
-						dt = (int) drawTop;
-
-						nextMask = new PaintDrawable(mMgnColor);
-						mDrawRect.set((int) drawLeft + drawWidthSum, 0, cx, cy);
-						nextMask.setBounds(mDrawRect);
-					} else {
-						// 縦持ち
-						dl = cy - (int) drawTop - (int) drawHeight0;
-						dt = (int) drawLeft + drawWidthSum - drawWidth0;
-
-						nextMask = new PaintDrawable(mMgnColor);
-						mDrawRect.set(0, (int) drawLeft + drawWidthSum, cx, cy);
-						nextMask.setBounds(mDrawRect);
-					}
-				}
-				// 「スクロールで前後のページへ移動」の設定が有効かつ、スクロール量超過していないなら前後のページにグラデーションを重ねる
-				// グラデーションOFFの時は表示しない
-				else if ((mScrlNext && !mScrlNextStop) && effect == 3 && mOverScrollX == 0 && mViewNext && mNextFilter) {
-					if (!pseLand) {
-						// 横持ち
-						dl = (int) drawLeft;
-						dt = (int) drawTop;
-
-						prevGrad = new GradientDrawable(Orientation.RIGHT_LEFT, colors);
-						mDrawRect.set(0, 0, dl, cy);
-						prevGrad.setBounds(mDrawRect);
-					} else {
-						// 縦持ち
-						dl = cy - (int) drawTop - (int) drawHeight1;
-						dt = (int) drawLeft;
-
-						prevGrad = new GradientDrawable(Orientation.BOTTOM_TOP, colors);
-						mDrawRect.set(0, 0, dt, cy);
-						prevGrad.setBounds(mDrawRect);
-					}
-
-					if (!pseLand) {
-						// 横持ち
-						dl = (int) drawLeft + drawWidthSum - drawWidth0;
-						dt = (int) drawTop;
-
-						nextGrad = new GradientDrawable(Orientation.LEFT_RIGHT, colors);
-						mDrawRect.set((int) drawLeft + drawWidthSum, 0, cx, cy);
-						nextGrad.setBounds(mDrawRect);
-					} else {
-						// 縦持ち
-						dl = cy - (int) drawTop - (int) drawHeight0;
-						dt = (int) drawLeft + drawWidthSum - drawWidth0;
-
-						nextGrad = new GradientDrawable(Orientation.TOP_BOTTOM, colors);
-						mDrawRect.set(0, (int) drawLeft + drawWidthSum, cx, cy);
-						nextGrad.setBounds(mDrawRect);
-					}
-				}
-
-    			if (effectRate == 0.0f) {
-					// 作成した画像を表示
-					canvas.drawBitmap(mCanvasBitmap, 0, 0, null);
-
-					if (!mViewNext && mOverScrollX == 0) {
-						if (prevMask != null) {
-							prevMask.draw(canvas);
-						}
-						if (nextMask != null) {
-							nextMask.draw(canvas);
-						}
-					}
-					// 「スクロールで前後のページへ移動」の設定が有効かつ、スクロール量超過していないなら前後のページにグラデーションを重ねる
-					if ((mScrlNext && !mScrlNextStop) && effect == 3 && mOverScrollX == 0 && mViewNext) {
-						if (prevGrad != null) {
-							prevGrad.draw(canvas);
-						}
-						if (nextGrad != null) {
-							nextGrad.draw(canvas);
-						}
-					}
-    			}
-    			else {
-//    				// エフェクト中
-//    				Rect rc = mDrawRect;
-//    				if (pseLand == false) {
-//        				rc.set(0, 0, cx, cy);
-//        				if (effectRate > 0) {
-//        					rc.right -= mMgnRight - 1;
-//        				}
-//        				else {
-//        					rc.left += mMgnLeft + 1;
-//        				}
-//    				}
-//    				else {
-//        				rc.set(0, 0, cy, cx);
-//        				if (effectRate > 0) {
-//        					rc.bottom -= mMgnRight - 1;
-//        				}
-//        				else {
-//        					rc.top += mMgnLeft + 1;
-//        				}
-//    				}
-//					if (mScrlNext == false || mOverScrollX == 0) {
-						Paint bmpPaint = null;
-						if (effect == 2) {	// ページめくりフェードイン
-							scrollReset();
-							bmpPaint = mAlphaPaint;
-							bmpPaint.setAlpha((int) (255 * (1.0f - effectRate) * (effectRate > 0 ? 1 : -1)));
-						}
-						canvas.drawBitmap(mCanvasBitmap, 0, 0, bmpPaint);
-//					}
-    			}
+			if (mOverScrollY != 0) {
+				mLastOverScrollY = mOverScrollY;
+				mOverScrollY = 0;
 			}
 
-			if (pseLand) {
-				int pos;
-				if (cx < cy) {
-					pos = cx / 2;
+			float tx = 0;
+			float ty = 0;
+			if (!pseLand) {
+				if (effectRate > 0) {
+					tx = Math.min(cx * effectRate * -1 + mLastOverScrollX, 0);
+					ty = Math.min(drawHeightMax * effectRate * -1 + mLastOverScrollY, 0);
 				}
 				else {
-					pos = cy / 2;
+					tx = Math.max(cx * effectRate * -1 + mLastOverScrollX, 0);
+					ty = Math.max(drawHeightMax * effectRate * -1 + mLastOverScrollY, 0);
 				}
-				canvas.rotate(90.0f, pos, pos);
+			}
+			else {
+				if (effectRate > 0) {
+					ty = Math.min(cy * effectRate * -1 + mLastOverScrollX, 0);
+				}
+				else {
+					ty = Math.max(cy * effectRate * -1 + mLastOverScrollX, 0);
+				}
+			}
+				// めくる向き(mMove)は setImageBitmap() で画像を差し替えた時点で決めている.
+				// ここで「最後に効果なしで描いたページ(mOldPage)」と比べると、連続めくりや
+				// 同じページ番号の分割表示で古い向きが残り、スライドが逆向きになっていた
+			if (effect == 1) {
+				canvas.save();
+				didSaveFlip = true;
+				float mDir = 1f;
+				if (!pseLand) {
+					// 縦と横ではスキャン方向が異なるため個別で処理
+					// 縦=ページ移動と座標の方向が一致
+					// 横=ページ移動と座標の方向が反対
+					if (mTateyomi) {
+						// エフェクト方向が正方向の場合は反転
+						mDir = (effectRate > 0) ? -1 : 1;
+						if (!mMove) {
+							// ページ番号が戻った場合は反転
+							mDir = -mDir;
+						}
+						if (mPageWay != DEF.PAGEWAY_RIGHT) {
+							mDir = -mDir;
+						}
+						canvas.translate(0, ty * mDir);
+					}
+					else {
+						// エフェクト方向が負の方向の場合は反転
+						mDir = (effectRate > 0) ? 1 : -1;
+						if (!mMove) {
+							// ページ番号が戻った場合は反転
+							mDir = -mDir;
+						}
+						if (mPageWay != DEF.PAGEWAY_RIGHT) {
+							mDir = -mDir;
+						}
+						canvas.translate(tx * mDir, 0);
+					}
+				}
+				else {
+					canvas.translate(0, ty);
+				}
 			}
 
-			if (pinchsel == 0) {
-				// 任意サイズ変更中ではない
-    			if (mImage[1] != null) {
-    				int center = 0;
-    				// 中央のすき間
-    				if (mIsMargin && mCenter > 0) {
-    					paint.setColor(mCenColor);
-    					canvas.drawRect(drawLeft + drawWidth1, drawTop, drawLeft + drawWidth1 + mCenter, drawTop + drawHeightMax, paint);
-    					center = mCenter;
-    				}
-
-    				// 中央影
-    				if (mIsShadow && mShadow > 0) {
-    					// グラデーション幅算出
-    					int grad_cx = 0;
-    					int cen_x1, cen_x2;
-    					GradientDrawable grad;
-    					int[] colors = {0x00000000, 0x06000000, 0x10000000, 0x30000000, 0x80000000};
-
-    					if (mShadow > 0) {
-    						grad_cx = ((drawWidth0 + drawWidth1) / 2 * mShadow) / 100;
-    					}
-
-    					cen_x1 = (int)drawLeft + drawWidth1 + center;
-    					cen_x2 = cen_x1 + grad_cx;
-    					grad = new GradientDrawable(Orientation.RIGHT_LEFT, colors);
-    					mDrawRect.set(cen_x1, (int)drawTop, cen_x2, (int)drawTop + drawHeight0);
-    					grad.setBounds(mDrawRect);
-    					grad.draw(canvas);
-
-    					cen_x1 = (int)drawLeft + drawWidth1 - grad_cx;
-    					cen_x2 = cen_x1 + grad_cx;
-    					grad = new GradientDrawable(Orientation.LEFT_RIGHT, colors);
-    					mDrawRect.set(cen_x1, (int)drawTop, cen_x2, (int)drawTop + drawHeight1);
-    					grad.setBounds(mDrawRect);
-    					grad.draw(canvas);
-    				}
-    			}
-
-    			// オーバースクロール
-				//「スクロールで前後のページへ移動」の設定が無効のときスクロール量が超過していれば、引っ張りエフェクトを表示
-				if ((!mScrlNext || mScrlNextStop) && mOverScrollX != 0) {
-    				// グラデーション幅算出
-    				int grad_cx = Math.min(cx, cy) / 20;
-    				int cen_x1, cen_x2;
-    				GradientDrawable grad;
-    				int[] colors = {0,
-    						0x06000000 | (mGuiColor & 0x00FFFFFF),
-    						0x10000000 | (mGuiColor & 0x00FFFFFF),
-    						0x30000000 | (mGuiColor & 0x00FFFFFF),
-    						0x80000000 | (mGuiColor & 0x00FFFFFF)};
-    				if (mOverScrollX < 0) {
-    					cen_x1 = cx + grad_cx * mOverScrollX / mOverScrollMax;
-    					cen_x2 = cx;
-    					grad = new GradientDrawable(Orientation.LEFT_RIGHT, colors);
-    					mDrawRect.set(cen_x1, 0, cen_x2, cy);
-    					grad.setBounds(mDrawRect);
-    					grad.draw(canvas);
-    				}
-    				else if (mOverScrollX > 0) {
-    					cen_x1 = 0;
-    					cen_x2 = grad_cx * mOverScrollX / mOverScrollMax;
-    					grad = new GradientDrawable(Orientation.RIGHT_LEFT, colors);
-    					mDrawRect.set(cen_x1, 0, cen_x2, cy);
-    					grad.setBounds(mDrawRect);
-    					grad.draw(canvas);
-    				}
-    			}
-
-    			// ルーペ機能
-    			if (zoomMode != ZOOM_NONE) {
-    				// 画面の描画位置
-    				Rect rcDst = getZoomAreaRect(zoomMode, ZOOM_GAP, mZoomView, cx, cy, mDrawRect);
-
-    				Paint paintFill = new Paint();
-    				paintFill.setStyle(Paint.Style.FILL);
-    				// ルーペの枠の描画
-    				paintFill.setColor(Color.BLACK);
-    				canvas.drawRect(rcDst.left - ZOOM_FRAME, rcDst.top - ZOOM_FRAME,
-    						rcDst.right + ZOOM_FRAME, rcDst.bottom + ZOOM_FRAME,
-    						paintFill);
-
-    				// ズームの描画
-//    				Logcat.d(logLevel, "left=" + rcDst.left + ", top=" + rcDst.top + ", right=" + rcDst.right + ", bottom=" + rcDst.bottom);
-    				drawZoomArea(canvas, rcDst, touchX, touchY);
-    			}
+			if (effect == 3) {	// ページめくりスクロール
+				float mDir = 1f;
+				if (!pseLand) {
+					// 縦と横ではスキャン方向が異なるため個別で処理
+					// 縦=ページ移動と座標の方向が一致
+					// 横=ページ移動と座標の方向が反対
+					if (mTateyomi) {
+						// エフェクト方向が正方向の場合は反転
+						mDir = (effectRate > 0) ? -1 : 1;
+						if (!mMove) {
+							// ページ番号が戻った場合は反転
+							mDir = -mDir;
+						}
+						if (mPageWay != DEF.PAGEWAY_RIGHT) {
+							mDir = -mDir;
+						}
+						drawTop += ty * mDir;
+					}
+					else {
+						// エフェクト方向が負の方向の場合は反転
+						mDir = (effectRate > 0) ? 1 : -1;
+						if (!mMove) {
+							// ページ番号が戻った場合
+							mDir = -mDir;
+						}
+						if (mPageWay != DEF.PAGEWAY_RIGHT) {
+							mDir = -mDir;
+						}
+						drawLeft += tx * mDir;
+					}
+				}
+				else {
+					drawTop += ty;
+				}
 			}
-			// ComiColorMate: 着色・動きの状態（ページの上、メニューの下）
-			drawCcmInfo(canvas, cx, cy);
-			// ガイド表示
-			if (mGuideView != null) {
-				mGuideView.draw(canvas, cx, cy);
+		}
+		else {
+			mLastOverScrollX = 0;
+			mLastOverScrollY = 0;
+			if (mImage[0] != null) {
+				// 現在のページ番号を保存
+				mOldPage = mImage[0].Page;
+			}
+		}
+		// ピンチイン/アウト中
+		if (pinchsel > 0) {
+			// 画面の描画位置
+			mDrawRect.set(0, 0, cx, cy);
+			// ズームの描画
+			drawScaling(canvas, mDrawRect, cx / 2, cy / 2, pinchsel, pseLand);
+		}
+		else {
+			// ピンチイン/アウトしていない
+			// ■■■ 通常時の画面描画
+			Canvas bmpCanvas = obtainWorkCanvas(canvasBmp);
+			if (bmpCanvas == null) {
+				return;
+			}
+			// ComiColorMate: 動きの次のコマだけなら、前に作った表示用の画像をそのまま使う（ページを書き直さない）
+			final int[] ccmKey = ccmFrameKey(drawLeft, drawTop, drawWidthSum, drawWidth0, drawWidth1, drawHeight0, drawHeight1,
+					cx, cy, pseLand, effect);
+			final boolean ccmFast = !isCreateBack && mCcmBmpValid && ccmGen == mCcmDrawnGen && effectRate == 0.0f
+					&& pinchsel == 0 && mOverScrollX == 0 && !(mScrlNext && effect == 3) && !mCcmAnimGifDrew
+					&& java.util.Arrays.equals(ccmKey, mCcmKey);
+			mCcmBmpValid = false;
+			mCcmFrameKind = ccmFast ? 2 : 1;
+			if (!ccmFast) bmpCanvas.drawColor(mMgnColor);
+
+			int prevPage = -1;
+			int nextPage = -1;
+			// 前のページと次のページのページ番号を求める
+			if (mImage[0] != null && mImage[1] == null) {
+				prevPage = mImage[0].Page - 1;
+				nextPage = mImage[0].Page + 1;
+			}
+			if (mImage[0] == null && mImage[1] != null) {
+				prevPage = mImage[1].Page - 1;
+				nextPage = mImage[1].Page + 1;
+			}
+			if (mImage[0] != null && mImage[1] != null) {
+				prevPage = Math.min(mImage[0].Page, mImage[1].Page) - 1;
+				nextPage = Math.max(mImage[0].Page, mImage[1].Page) + 1;
+			}
+			int prev2Page = prevPage - 1;
+			int next2Page = nextPage + 1;
+
+			// 「スクロールで前後のページへ移動」の設定が有効のとき
+			if (mScrlNext && effect == 3) {
+				mScrlNextStop = false;
+
+				if ((mOverScrollX > 0 && !mTateyomi) || (mOverScrollY > 0 && mTateyomi)) {
+					if (mPageWay == DEF.PAGEWAY_RIGHT && !mTateyomi) {
+						if (nextPage >= mImageManager.length()) {
+							mScrlNextStop = true;
+						}
+					}
+					else if (prevPage < 0) {
+						mScrlNextStop = true;
+					}
+				}
+				if ((mOverScrollX < 0 && !mTateyomi) || (mOverScrollY < 0 && mTateyomi)) {
+					if (mPageWay == DEF.PAGEWAY_RIGHT && !mTateyomi) {
+						if (prevPage < 0) {
+							mScrlNextStop = true;
+						}
+					}
+					else if (nextPage >= mImageManager.length()) {
+						mScrlNextStop = true;
+					}
+				}
+
+				if (!mPageLock) {	// ページロック中じゃなければ
+					// 現在のページ幅合計以上移動したら前後のページに移動する
+					if (((mOverScrollX > drawWidthSum || mOverScrollX > mDispWidth) && !mTateyomi)
+						|| (mOverScrollY > drawHeightMax && mTateyomi)) {
+						mPageLock = true;
+						if (mPageWay == DEF.PAGEWAY_RIGHT && !mTateyomi) {
+							if (nextPage <= mImageManager.length()) {
+								sendPrevNextPageMessage(NEXTPAGE);
+							}
+						}
+						else if (prevPage >= 0) {
+							sendPrevNextPageMessage(PREVPAGE);
+						}
+					}
+					if (((mOverScrollX < -drawWidthSum || mOverScrollX < -mDispWidth) && !mTateyomi)
+						|| (mOverScrollY < -drawHeightMax && mTateyomi)) {
+						mPageLock = true;
+						if (mPageWay == DEF.PAGEWAY_RIGHT && !mTateyomi) {
+							if (prevPage >= 0) {
+								// ページめくりを中から呼び出すとサーフェスビューが例外を出すので外部からの呼び出しへ変更した
+								sendPrevNextPageMessage(PREVPAGE);
+							}
+						}
+						else if (nextPage <= mImageManager.length()) {
+							// ページめくりを中から呼び出すとサーフェスビューが例外を出すので外部からの呼び出しへ変更した
+							sendPrevNextPageMessage(NEXTPAGE);
+						}
+					}
+				}
+
+				// ページ番号が変わったときにスクロールが超過したままなら超過分を再計算する
+				if (mImage[0] != null && mImage[0].Page != mCurrentPage) {
+					if (mOverScrollX > 0) {
+						mOverScrollX = mOverScrollX - Math.min(drawWidthSum, cx);
+					}
+					else if (mOverScrollX < 0) {
+						mOverScrollX = mOverScrollX + Math.min(drawWidthSum, cx);
+					}
+					if (mOverScrollY > 0) {
+						mOverScrollY = mOverScrollY - Math.min(drawHeightMax, cy);
+					}
+					else if (mOverScrollY < 0) {
+						mOverScrollY = mOverScrollY + Math.min(drawHeightMax, cy);
+					}
+					mCurrentPage = mImage[0].Page;
+					mPageLock = false;
+				}
+
+				// スクロール量が超過している分だけ描画する位置をずらす
+				if (!pseLand) {
+					drawLeft += mOverScrollX;
+					drawTop += mOverScrollY;
+				}
+				else {
+					drawTop = mOverScrollX;
+				}
 			}
 
-			if (effectRate != 0.0f) {
-				if ((!mScrlNext || mScrlNextStop) || mOverScrollX == 0) {
-					if (effect == 1) {
-						canvas.restore();
+			int dl;
+			int dt;
+			int[] gradColors = getPageTransitionGradColors(mMgnColor);
+			GradientDrawable prevGrad = null;
+			GradientDrawable nextGrad = null;
+			boolean useMask = !mViewNext && (mOverScrollX == 0 || mOverScrollY == 0);
+			boolean useGrad = (mScrlNext && !mScrlNextStop) && effect == 3 && (mOverScrollX == 0 || mOverScrollY == 0) && mViewNext && mNextFilter;
+
+			if ((mScrlNext && !mScrlNextStop) && effect == 3) {
+				// 前のページを表示用Bitmapに書き込む
+				if (prevPage >= 0 && prevPage < mImageManager.length()) {
+					ImageData prevImage = mImageManager.getImageData(prevPage);
+					if (prevImage != null) {
+						if (mPageWay == DEF.PAGEWAY_RIGHT) {
+							// 右開き
+							if (!pseLand) {
+								// 横持ち
+								if (mTateyomi) {
+									dl = drawLeft;
+									dt = drawTop - prevImage.SclHeight;
+								}
+								else {
+									dl = drawLeft + drawWidthSum;
+									dt = drawTop + ((drawHeightMax - prevImage.SclHeight) / 2);
+								}
+							}
+							else {
+								// 縦持ち
+								dl = cy - drawTop - prevImage.SclHeight + ((drawHeightMax - prevImage.SclHeight) / 2);
+								dt = drawLeft + drawWidthSum;
+							}
+						}
+						else {
+							// 左開き
+							if (!pseLand) {
+								// 横持ち
+								if (mTateyomi) {
+									dl = drawLeft;
+									dt = drawTop + drawHeightMax;
+								}
+								else {
+									dl = drawLeft - prevImage.SclWidth;
+									dt = drawTop;
+								}
+							}
+							else {
+								// 縦持ち
+								dl = cy - drawTop - prevImage.SclHeight;
+								dt = drawLeft - prevImage.SclWidth;
+							}
+						}
+						if (!ccmFast) CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, prevImage.Page, prevImage.HalfMode, dl, dt, canvasBmp);
+					}
+				}
+
+				// ２つ前のページを表示用Bitmapに書き込む
+				if (prev2Page >= 0 && prev2Page < mImageManager.length()) {
+					ImageData prevImage = mImageManager.getImageData(prevPage);
+					ImageData prev2Image = mImageManager.getImageData(prev2Page);
+					if (prevImage != null && prev2Image != null) {
+						if (mPageWay == DEF.PAGEWAY_RIGHT) {
+							// 右開き
+							if (!pseLand) {
+								// 横持ち
+								if (mTateyomi) {
+									dl = drawLeft;
+									dt = drawTop - prevImage.SclHeight - prev2Image.SclHeight;
+								}
+								else {
+									dl = drawLeft + drawWidthSum + prevImage.SclWidth;
+									dt = drawTop + ((drawHeightMax - prev2Image.SclHeight) / 2);
+								}
+							}
+							else {
+								// 縦持ち
+								dl = cy - drawTop - prev2Image.SclHeight + ((drawHeightMax - prev2Image.SclHeight) / 2);
+								dt = drawLeft + drawWidthSum + prevImage.SclWidth;
+							}
+						}
+						else {
+							// 左開き
+							if (!pseLand) {
+								// 横持ち
+								if (mTateyomi) {
+									dl = drawLeft;
+									dt = drawTop + drawHeightMax + prevImage.SclHeight;
+								}
+								else {
+									dl = drawLeft - prevImage.SclWidth - prev2Image.SclWidth;
+									dt = drawTop;
+								}
+							}
+							else {
+								// 縦持ち
+								dl = cy - drawTop - prev2Image.SclHeight;
+								dt = drawLeft - prevImage.SclWidth - prev2Image.SclWidth;
+							}
+						}
+						if (!ccmFast) CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, prev2Image.Page, prev2Image.HalfMode, dl, dt, canvasBmp);
+					}
+				}
+
+				// 次のページを表示用Bitmapに書き込む
+				if (nextPage >= 0 && nextPage < mImageManager.length()) {
+					ImageData nextImage = mImageManager.getImageData(nextPage);
+					if (nextImage != null) {
+						if (mPageWay == DEF.PAGEWAY_RIGHT) {
+							// 右開き
+							if (!pseLand) {
+								// 横持ち
+								if (mTateyomi) {
+									dl = drawLeft;
+									dt = drawTop + drawHeightMax;
+								}
+								else {
+									dl = drawLeft - nextImage.SclWidth;
+									dt = drawTop + ((drawHeightMax - nextImage.SclHeight) / 2);
+								}
+							}
+							else {
+								// 縦持ち
+								dl = cy - drawTop - nextImage.SclHeight;
+								dt = drawLeft - nextImage.SclWidth + ((drawHeightMax - nextImage.SclHeight) / 2);
+							}
+						}
+						else {
+							// 左開き
+							if (!pseLand) {
+								// 横持ち
+								if (mTateyomi) {
+									dl = drawLeft;
+									dt = drawTop - nextImage.SclHeight;
+								}
+								else {
+									dl = drawLeft + drawWidthSum;
+									dt = drawTop;
+								}
+							}
+							else {
+								// 縦持ち
+								dl = cy - drawTop - nextImage.SclHeight;
+								dt = drawLeft + drawWidthSum;
+							}
+						}
+						if (!ccmFast) CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, nextImage.Page, nextImage.HalfMode, dl, dt, canvasBmp);
+					}
+				}
+
+				// 2つ次のページを表示用Bitmapに書き込む
+				if (next2Page >= 0 && next2Page < mImageManager.length()) {
+					ImageData nextImage = mImageManager.getImageData(nextPage);
+					ImageData next2Image = mImageManager.getImageData(next2Page);
+					if (nextImage != null && next2Image != null) {
+						if (mPageWay == DEF.PAGEWAY_RIGHT) {
+							// 右開き
+							if (!pseLand) {
+								// 横持ち
+								if (mTateyomi) {
+									dl = drawLeft;
+									dt = drawTop + drawHeightMax + nextImage.SclHeight;
+								}
+								else {
+									dl = drawLeft - nextImage.SclWidth - next2Image.SclWidth;
+									dt = drawTop + ((drawHeightMax - next2Image.SclHeight) / 2);
+								}
+							}
+							else {
+								// 縦持ち
+								dl = cy - drawTop - next2Image.SclHeight + ((drawHeightMax - next2Image.SclHeight) / 2);
+								dt = drawLeft - nextImage.SclWidth - next2Image.SclWidth;
+							}
+						}
+						else {
+							// 左開き
+							if (!pseLand) {
+								// 横持ち
+								if (mTateyomi) {
+									dl = drawLeft;
+									dt = drawTop - nextImage.SclHeight - next2Image.SclHeight;
+								}
+								else {
+									dl = drawLeft + drawWidthSum + nextImage.SclWidth;
+									dt = drawTop;
+								}
+							}
+							else {
+								// 縦持ち
+								dl = cy - drawTop - next2Image.SclHeight;
+								dt = drawLeft + drawWidthSum + nextImage.SclWidth;
+							}
+						}
+						if (!ccmFast) CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, next2Image.Page,
+							next2Image.HalfMode, dl, dt, canvasBmp);
 					}
 				}
 			}
+			// 左ページを表示用Bitmapに書き込む
+			if (mImage[1] != null && !mTateyomi) {
+				if (!pseLand) {
+					// 横持ち
+					dl = drawLeft;
+					dt = drawTop;
+				}
+				else {
+					// 縦持ち
+					dl = cy - drawTop - drawHeight1;
+					dt = drawLeft;
+				}
+				if (!ccmFast) CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, mImage[1].Page, mImage[1].HalfMode, dl, dt, canvasBmp);
+			}
+
+			// 右ページを表示用Bitmapに書き込む
+			if (mImage[0] != null) {
+				if (!pseLand) {
+					// 横持ち
+					if (mTateyomi) {
+						dl = drawLeft;
+						dt = drawTop;
+					}
+					else {
+						dl = drawLeft + drawWidthSum - drawWidth0;
+						dt = drawTop;
+					}
+				}
+				else {
+					// 縦持ち
+					dl = cy - drawTop - drawHeight0;
+					dt = drawLeft + drawWidthSum - drawWidth0;
+				}
+				if (!ccmFast) CallImgLibrary.ImageDraw(mActivity, mHandler, mCacheIndex, mImage[0].Page, mImage[0].HalfMode, dl, dt, canvasBmp);
+			}
+
+			// ComiColorMate: 動き（軽量アニメ）を今のコマで重ねる
+			ccmMotionFrame(canvasBmp, pseLand, cy, effectRate, pinchsel, drawLeft, drawTop, drawWidthSum, drawWidth0, drawHeight0, drawHeight1, ccmFast);
+			// ComiColorMate: アニメGIFのページはコマを順に描く（元の表示は1コマ目だけ）
+			ccmAnimGifFrame(canvasBmp, pseLand, cy, effectRate, pinchsel, drawLeft, drawTop, drawWidthSum, drawWidth0, drawHeight0, drawHeight1);
+			mCcmKey = ccmKey;
+			mCcmDrawnGen = ccmGen;
+			mCcmBmpValid = !mCcmAnimGifDrew;
+
+			if (useMask) {
+				mPrevMaskDrawable.getPaint().setColor(mMgnColor);
+				mNextMaskDrawable.getPaint().setColor(mMgnColor);
+				if (!pseLand) {
+					// 横持ち
+					dl = drawLeft;
+					dt = drawTop;
+					if (mTateyomi) {
+						mWorkRect.set(0, 0, cx, dt);
+					}
+					else {
+						mWorkRect.set(0, 0, dl, cy);
+					}
+					mPrevMaskDrawable.setBounds(mWorkRect);
+
+					if (mTateyomi) {
+						mWorkRect.set(0, drawTop + drawHeightMax, cx, cy);
+					}
+					else {
+						mWorkRect.set(drawLeft + drawWidthSum, 0, cx, cy);
+					}
+					mNextMaskDrawable.setBounds(mWorkRect);
+				}
+				else {
+					// 縦持ち
+					dl = cy - drawTop - drawHeight1;
+					dt = drawLeft;
+					mWorkRect.set(0, 0, dt, cy);
+					mPrevMaskDrawable.setBounds(mWorkRect);
+
+					mWorkRect.set(0, drawLeft + drawWidthSum, cx, cy);
+					mNextMaskDrawable.setBounds(mWorkRect);
+				}
+			}
+			// 「スクロールで前後のページへ移動」の設定が有効かつ、スクロール量超過していないなら前後のページにグラデーションを重ねる
+			// グラデーションOFFの時は表示しない
+			else if (useGrad) {
+				if (!pseLand) {
+					// 横持ち
+					dl = drawLeft;
+					dt = drawTop;
+					if (mTateyomi) {
+						prevGrad = obtainPageGrad(true, GradientDrawable.Orientation.BOTTOM_TOP, gradColors);
+						mWorkRect.set(0, 0, cx, dt);
+					}
+					else {
+						prevGrad = obtainPageGrad(true, GradientDrawable.Orientation.RIGHT_LEFT, gradColors);
+						mWorkRect.set(0, 0, dl, cy);
+					}
+					prevGrad.setBounds(mWorkRect);
+
+					if (mTateyomi) {
+						nextGrad = obtainPageGrad(false, GradientDrawable.Orientation.TOP_BOTTOM, gradColors);
+						mWorkRect.set(0, drawTop + drawHeightMax, cx, cy);
+					}
+					else {
+						nextGrad = obtainPageGrad(false, GradientDrawable.Orientation.LEFT_RIGHT, gradColors);
+						mWorkRect.set(drawLeft + drawWidthSum, 0, cx, cy);
+					}
+					nextGrad.setBounds(mWorkRect);
+				}
+				else {
+					// 縦持ち
+					dl = cy - drawTop - drawHeight1;
+					dt = drawLeft;
+					prevGrad = obtainPageGrad(true, GradientDrawable.Orientation.BOTTOM_TOP, gradColors);
+					mWorkRect.set(0, 0, dt, cy);
+					prevGrad.setBounds(mWorkRect);
+
+					nextGrad = obtainPageGrad(false, GradientDrawable.Orientation.TOP_BOTTOM, gradColors);
+					mWorkRect.set(0, drawLeft + drawWidthSum, cx, cy);
+					nextGrad.setBounds(mWorkRect);
+				}
+			}
+
+			if (mViewSw) {
+				// アニメーションを表示中は塗りつぶす
+				paint.setColor(mMgnColor);
+				// 塗りつぶし
+				mCcmBmpValid = false;
+				bmpCanvas.drawRect(0, 0, canvasBmp.getWidth(), canvasBmp.getHeight(), paint);
+				canvas.drawBitmap(canvasBmp, 0, 0, null);
+			}
+			else if (effectRate == 0.0f) {
+				// 作成した画像を表示
+				canvas.drawBitmap(canvasBmp, 0, 0, null);
+				if (useMask) {
+					mPrevMaskDrawable.draw(canvas);
+					mNextMaskDrawable.draw(canvas);
+				}
+				// 「スクロールで前後のページへ移動」の設定が有効かつ、スクロール量超過していないなら前後のページにグラデーションを重ねる
+				if ((mScrlNext && !mScrlNextStop) && effect == 3
+					&& (mOverScrollX == 0 || mOverScrollY == 0) && mViewNext) {
+					if (prevGrad != null) {
+						prevGrad.draw(canvas);
+					}
+					if (nextGrad != null) {
+						nextGrad.draw(canvas);
+					}
+				}
+			}
+			else {
+				Paint bmpPaint = null;
+				if (effect == 2) {	// ページめくりフェードイン
+					scrollReset();
+					bmpPaint = mAlphaPaint;
+					// 戻る方向は effectRate が負(-1→0)になるので絶対値で透明度を決める
+					bmpPaint.setAlpha((int) (255 * (1.0f - Math.abs(effectRate))));
+				}
+				canvas.drawBitmap(canvasBmp, 0, 0, bmpPaint);
+			}
+		}
+
+		if (pseLand) {
+			int pos = Math.min(cx, cy) / 2;
+			canvas.rotate(90.0f, pos, pos);
+		}
+
+		if (pinchsel == 0) {
+			// 任意サイズ変更中ではない
+			// 中央のすき間 / 中央影
+			drawCenterGapAndShadow(canvas, paint, drawLeft, drawTop, drawWidth0, drawWidth1, drawHeight1, drawWidthSum, drawHeightMax);
+   			// オーバースクロール
+			//「スクロールで前後のページへ移動」の設定が無効のときスクロール量が超過していれば、引っ張りエフェクトを表示
+			drawOverScrollEdge(canvas, cx, cy);
+			// ルーペ機能/ズームの描画
+			drawLoupeFrameAndContent(canvas, zoomMode, cx, cy, touchX, touchY);
+		}
+		// ComiColorMate: 着色・動きの状態（ページの上、メニューの下）
+		if (!isCreateBack) {
+			drawCcmInfo(canvas, cx, cy);
+		}
+		// ガイド表示
+		if (mGuideView != null) {
+			mGuideView.draw(canvas, cx, cy);
+		}
+
+		if (didSaveFlip && effectRate != 0.0f) {
+			if ((!mScrlNext || mScrlNextStop) || mOverScrollX == 0 || mOverScrollY == 0) {
+				canvas.restore();
+			}
+		}
+
+		if (mViewTapSw) {
+			// タップ操作の設定を表示
+			TouchPanelView.SetViewArea(mDispWidth, mDispHeight);
+			TouchPanelView.Drawmain(canvas);
+		}
+		if (mViewFloatingIconSw) {
+			TouchPanelView.FloatingIconDrawmain(canvas, mDispWidth, mDispHeight);
 		}
 	}
 
 	// 余白色を設定
-	public void setConfig(ImageActivity parent, int mclr, int cclr, int gclr, int vp, int mgn, int cen, int sdw, int zom, int way, int sway, int srngw, int srngh, boolean pr, boolean ne, boolean fit, boolean cmgn, boolean csdw, boolean psel, int effect, boolean scrlNext, boolean viewNext, boolean nextFilter){
+	public void setConfig(ImageActivity parent, int mclr, int cclr, int gclr, int vp, int mgn, int cen, int sdw, int zom, int way, int sway, int srngw, int srngh, boolean pr, boolean ne, boolean fit, boolean cmgn, boolean csdw, boolean psel, int effect, boolean scrlNext, boolean viewNext, boolean nextFilter, int displayposition, int scrollmode, boolean inertiacroll, boolean reduced){
 		mParentAct = parent;
 		mMgnColor  = mclr;
 		mCenColor  = cclr;
@@ -1077,17 +1433,29 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		mScrlWay   = sway;
 		mScrlRangeW = srngw;
 		mScrlRangeH = srngh;
-		if (mBackBitmap == null) {
-			int cx = getWidth();
-			int cy = getHeight();
-			if (cx > 0 && cy > 0) {
-				mBackBitmap = Bitmap.createBitmap(cx, cy, Config.ARGB_8888);
-			}
-		}
 		mEffect = effect;
 		mScrlNext = scrlNext;
 		mViewNext = viewNext;
 		mNextFilter = nextFilter;
+		mDisplayPosition = displayposition;
+		mScrollMode = scrollmode;
+		// スクロールページ移動方向切り替え
+		mTateyomi = (mScrollMode == 1) ? true : false;
+		// スクロール位置をリセット
+		mOverScrollX = 0;
+		mOverScrollY = 0;
+		// 慣性スクロールの設定
+		mInertiaScroll = inertiacroll;
+		mReduced = reduced;
+		// すでにサイズが確定している場合は、必要に応じて背面/作業用Bitmapを同期
+		int w = getWidth();
+		int h = getHeight();
+		if (w > 0 && h > 0) {
+			synchronized (mBitmapLock) {
+				mBackBitmap = ensureBitmapSize(mBackBitmap, w, h);
+				mCanvasBitmap = ensureBitmapSize(mCanvasBitmap, w, h);
+			}
+		}
 	}
 
 	public void setLoupeConfig(int size) {
@@ -1130,9 +1498,23 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	}
 
 	// エフェクト処理
+	private volatile long mDbgEffectZeroAt = 0;	// 診断用: 効果の割合を0にした時刻(効果中は0)
+
 	public void setEffectRate(float rate) {
+		mDbgEffectZeroAt = (rate == 0.0f) ? SystemClock.uptimeMillis() : 0;
 		mEffectRate = rate;
 		updateNotify();
+	}
+
+	private int mSetPage = -1;			// 最後に setImageBitmap() で設定したページ番号
+	private boolean mPageBackHint = false;	// 直近のページ送りが「戻る」操作だったか
+
+	/**
+	 * 直近のページ送りが「戻る」操作かを通知する(setImageBitmap() の直前に呼ぶ)。
+	 * ページ番号が変わらないめくり(分割表示の前半/後半)の向きの判定に使う。
+	 */
+	public void setPageBack(boolean back) {
+		mPageBackHint = back;
 	}
 
 	// ------------------------------------------------------------ ComiColorMate: 動き（軽量アニメ）
@@ -1412,7 +1794,7 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	}
 
 	/** 表示中の2ページ分の動きを mCanvasBitmap に描く。動いていれば次の描き直しを予約する。 */
-	private void ccmMotionFrame(boolean pseLand, int cy, float effectRate, int pinchsel, int drawLeft, int drawTop,
+	private void ccmMotionFrame(Bitmap target, boolean pseLand, int cy, float effectRate, int pinchsel, int drawLeft, int drawTop,
 								int drawWidthSum, int drawWidth0, int drawHeight0, int drawHeight1, boolean reuse) {
 		if (!src.comitton.jni.CallCcmLibrary.motionOn()) {
 			if (mGifListener != null) ccmGifStop(false, "動きがオフになった");
@@ -1447,14 +1829,14 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		if (mImage[1] != null) {
 			int dl = !pseLand ? drawLeft : cy - drawTop - drawHeight1;
 			int dt = !pseLand ? drawTop : drawLeft;
-			int r = src.comitton.jni.CallCcmLibrary.motionDraw(mCanvasBitmap, mImage[1].Page, mImage[1].HalfMode,
+			int r = src.comitton.jni.CallCcmLibrary.motionDraw(target, mImage[1].Page, mImage[1].HalfMode,
 					dl, dt, mImage[1].SclWidth, mImage[1].SclHeight, pseLand, t, reuse);
 			best = Math.max(best, r);
 		}
 		if (mImage[0] != null) {
 			int dl = !pseLand ? drawLeft + drawWidthSum - drawWidth0 : cy - drawTop - drawHeight0;
 			int dt = !pseLand ? drawTop : drawLeft + drawWidthSum - drawWidth0;
-			int r = src.comitton.jni.CallCcmLibrary.motionDraw(mCanvasBitmap, mImage[0].Page, mImage[0].HalfMode,
+			int r = src.comitton.jni.CallCcmLibrary.motionDraw(target, mImage[0].Page, mImage[0].HalfMode,
 					dl, dt, mImage[0].SclWidth, mImage[0].SclHeight, pseLand, t, reuse);
 			best = Math.max(best, r);
 		}
@@ -1481,7 +1863,7 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 					w = h;
 					hh = drawWidthSum;
 				}
-				int n = src.comitton.jni.CallCcmLibrary.gifAdd(mCanvasBitmap, x, y, w, hh, pseLand, now);
+				int n = src.comitton.jni.CallCcmLibrary.gifAdd(target, x, y, w, hh, pseLand, now);
 				if (n < 0) {
 					ccmGifStop(false, "表示の大きさが変わった");
 				}
@@ -1567,11 +1949,12 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		return null;
 	}
 
-	private void ccmAnimGifFrame(boolean pseLand, int cy, float effectRate, int pinchsel, int drawLeft, int drawTop,
+	private void ccmAnimGifFrame(Bitmap target, boolean pseLand, int cy, float effectRate, int pinchsel, int drawLeft, int drawTop,
 								 int drawWidthSum, int drawWidth0, int drawHeight0, int drawHeight1) {
 		removeCallbacks(mAnimGifTick);
 		mCcmAnimGifDrew = false;
-		if (mCanvasBitmap == null) return;
+		// 本家のアニメ表示（上に重ねた ImageView）が出ている間は、下で描いても見えないので何もしない
+		if (target == null || ImageActivity.ccmUpstreamAnimeShowing()) return;
 		int p0 = mImage[0] != null ? mImage[0].Page * 4 + mImage[0].HalfMode : -1;
 		int p1 = mImage[1] != null ? mImage[1].Page * 4 + mImage[1].HalfMode : -1;
 		long now = SystemClock.uptimeMillis();
@@ -1601,7 +1984,7 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 			}
 			int dur = mv.duration();
 			mv.setTime((int) ((now - mAnimGifStart) % dur));
-			Canvas c = new Canvas(mCanvasBitmap);
+			Canvas c = new Canvas(target);
 			if (!pseLand) {
 				c.translate(dl, dt);
 			} else {
@@ -1623,6 +2006,23 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	}
 
 	public void setImageBitmap(ImageData[] bm) {
+		if (bm != null && bm[0] != null) {
+			// めくる向きを、直前に設定したページとの比較で決める
+			int page = bm[0].Page;
+			boolean move;
+			if (page != mSetPage) {
+				move = page > mSetPage;
+			}
+			else {
+				// 同じページ番号(分割表示の前半/後半など)は操作の向きに従う
+				move = !mPageBackHint;
+			}
+			if (move != mMove) {
+				Logcat.w(Logcat.LOG_LEVEL_WARN, "[DBG] めくり方向の切替. 進む=" + move + " page=" + page + " 前回=" + mSetPage + " 戻る操作=" + mPageBackHint);
+			}
+			mMove = move;
+			mSetPage = page;
+		}
 		if (bm != null) {
 			mImage[0] = bm[0];
 			mImage[1] = bm[1];
@@ -1639,56 +2039,50 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	 */
 	protected void onSizeChanged(int w, int h, int oldw, int oldh){
 		int logLevel = Logcat.LOG_LEVEL_WARN;
-/*		// 現在の表示を保存
-		String str_bkup = mTextView.getText().toString();
-		mTextView.setText(mResizingStr);
-		mTextView.setBackgroundColor(mTopColor);
-*/
-//		if (mBackMode) {
-		for (int retry = 0 ; retry < 3 ; retry ++) {
-			try {
-				mBackBitmap = Bitmap.createBitmap(w, h, Config.ARGB_8888);
-				Canvas canvas = new Canvas(mBackBitmap);
-				canvas.drawColor(mMgnColor);
-				break;
-			}
-			catch (OutOfMemoryError e) {
-				Logcat.i(logLevel, "", e);
-				System.gc();
-			}
-		}
-//		}
-
-		if (!mPseLand) {
-			mDispWidth = w;
-			mDispHeight = h;
-
-		}
-		else {
-			mDispWidth = h;
-			mDispHeight = w;
+		super.onSizeChanged(w, h, oldw, oldh);
+		if (w <= 0 || h <= 0) {
+			return;
 		}
 
-		for (int retry = 0 ; retry < 3 ; retry ++) {
-			try {
-				mCcmBmpValid = false;
-				mCanvasBitmap = Bitmap.createBitmap(w, h, Config.ARGB_8888);
-			}
-			catch (OutOfMemoryError e) {
-				Logcat.i(logLevel, "", e);
-				System.gc();
-			}
-		}
+		// 描画スレッドを一時停止してからビットマップ差し替えを行うと競合を防ぎやすい
+		lockDraw();
+		try {
+			synchronized (mBitmapLock) {
+				mBackBitmap = ensureBitmapSize(mBackBitmap, w, h);
+				if (mBackBitmap != null && !mBackBitmap.isRecycled()) {
+					Canvas backCanvas = new Canvas(mBackBitmap);
+					backCanvas.drawColor(mMgnColor);
+				}
 
-		// リサイズ処理
-		mParentAct.setImageViewSize(mDispWidth, mDispHeight);
-		updateOverSize(true);
+				mCanvasBitmap = ensureBitmapSize(mCanvasBitmap, w, h);
+				if (mCanvasBitmap != null && !mCanvasBitmap.isRecycled()) {
+					mCcmBmpValid = false;
+					Canvas workCanvas = new Canvas(mCanvasBitmap);
+					workCanvas.drawColor(mMgnColor);
+				}
+			}
+
+			if (!mPseLand) {
+				mDispWidth = w;
+				mDispHeight = h;
+			}
+			else {
+				mDispWidth = h;
+				mDispHeight = w;
+			}
+
+			// リサイズ処理
+			if (mParentAct != null) {
+				mParentAct.setImageViewSize(mDispWidth, mDispHeight);
+			}
+			updateOverSize(true);
+		}
+		finally {
+			unlockDraw();
+		}
+	
 		updateNotify();
-
-/*		// 表示を戻す
-		mTextView.setText(str_bkup);
-		mTextView.setBackgroundColor(str_bkup.equals("") ? Color.argb(0, 0, 0, 0) : mTopColor);
-*/	}
+	}
 
 	// 画面サイズの更新
 	public void updateScreenSize() {
@@ -1701,97 +2095,61 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	}
 
 	public void updateOverSize(boolean isPageBack, boolean isResize) {
-/*		// 表示を戻す
-		String str_bkup = mTextView.getText().toString();
-		mTextView.setText(mResizingStr);
-		mTextView.setBackgroundColor(mTopColor);
-*/
 		mIsPageBack = isPageBack;
-//		int disp_x = getWidth();
-//		int disp_y = getHeight();
-//
-//		if (mPseLand == false) {
-//			// 疑似横画面ではないのでそのまま
-//			mDispWidth  = disp_x;	// 画面サイズ
-//			mDispHeight = disp_y;
-//		}
-//		else {
-//			// 疑似横画面
-//			mDispWidth  = disp_y;	// 画面サイズ
-//			mDispHeight = disp_x;
-//			disp_x = mDispWidth;
-//			disp_y = mDispHeight;
-//		}
+		// 座標の保存を初回起動時に戻す(ページめくりとピンチズーム時はここへ飛んでくる)
+		mInitalizeWidth = false;
+		mInitalizeHeight = false;
 		updateOverSize(isResize);
-
-/*		// 表示を戻す
-		mTextView.setText(str_bkup);
-		mTextView.setBackgroundColor(str_bkup.equals("") ? Color.argb(0, 0, 0, 0) : mTopColor);
-*/	}
+	}
 
 	public void updateOverSize(boolean isResize) {
-		int view_x;
-		int view_y;
-
 		int disp_x = mDispWidth;
 		int disp_y = mDispHeight;
 
-		if (mImage[0] == null) {
+		if (mImage[0] == null && mImage[1] == null) {
 			return;
 		}
 
 		float resRateX = 0.0f;
 		float resRateY = 0.0f;
-		if (isResize) {
+		if (isResize && mDrawWidthSum > 0 && mDrawHeightMax > 0) {
 			// 現在の表示位置を原寸位置で記憶
-			resRateX = (mDispWidth / 2 - mDrawLeft) / mDrawWidthSum;
-			resRateY = (mDispHeight / 2 - mDrawTop) / mDrawHeightMax;
+			resRateX = ((float) disp_x / 2.0f - mDrawLeft) / (float) mDrawWidthSum;
+			resRateY = ((float) disp_y / 2.0f - mDrawTop) / (float) mDrawHeightMax;
 		}
 
 		// 拡大縮小後のサイズ
 		// ImageManagerクラスで算出済み
-		int drawWidth0  = mImage[0].SclWidth;
+		int drawWidth0 = mImage[0].SclWidth;
 		int drawHeight0 = mImage[0].SclHeight;
-		int drawWidth1;
-		int drawHeight1;
-		if (mImage[1] != null) {
-			drawWidth1  = mImage[1].SclWidth;
-			drawHeight1 = mImage[1].SclHeight;
-		}
-		else {
-			drawWidth1  = 0;
-			drawHeight1 = 0;
-		}
+		int drawWidth1 = (mImage[1] != null) ? mImage[1].SclWidth : 0;
+		int drawHeight1 = (mImage[1] != null) ? mImage[1].SclHeight : 0;
 
 		int drawWidthSum = drawWidth0 + drawWidth1 + (drawWidth1 > 0 ? mCenter : 0);
-		int drawHeightMax = drawHeight0 > drawHeight1 ? drawHeight0 : drawHeight1;
+		int drawHeightMax = Math.max(drawHeight0, drawHeight1);
 
-		view_x = drawWidth0 + drawWidth1;
-		if (drawWidth1 > 0) {
-			// 並べて表示のときは中央余白を加算
-			view_x += mCenter;
-		}
-		view_y = drawHeightMax;
+		int view_x = drawWidthSum;
+		int view_y = drawHeightMax;
 
-		mMgnLeft   = 0;
-		mMgnRight  = 0;
+		mMgnLeft = 0;
+		mMgnRight = 0;
 		if (disp_x < view_x) {
-			mMgnLeft  = mMargin;
+			mMgnLeft = mMargin;
 			mMgnRight = mMargin;
 		}
 		else if (disp_x > view_x) {
-			mMgnLeft  = (disp_x - view_x) / 2;
+			mMgnLeft = (disp_x - view_x) / 2;
 			mMgnRight = (disp_x - view_x) - mMgnLeft;
 		}
 
-		mMgnTop    = 0;
+		mMgnTop = 0;
 		mMgnBottom = 0;
 		if (disp_y < view_y) {
-			mMgnTop    = mMargin;
+			mMgnTop = mMargin;
 			mMgnBottom = mMargin;
 		}
 		else if (disp_y > view_y) {
-			mMgnTop    = (disp_y - view_y) / 2;
+			mMgnTop = (disp_y - view_y) / 2;
 			mMgnBottom = (disp_y - view_y) - mMgnTop;
 		}
 
@@ -1802,40 +2160,21 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		mDrawHeight[0] = drawHeight0;
 		mDrawHeight[1] = drawHeight1;
 		mDrawHeightMax = drawHeightMax;
-		int drawLeft = 0;
-		int drawTop  = 0;
+
+		float rawLeft;
+		float rawTop;
 		if (isResize) {
-			// リサイズの場合はページ表示位置を変えない
-			drawLeft = (int)((mDispWidth / 2) - (drawWidthSum * resRateX));
-			drawTop = (int)((mDispHeight / 2) - (drawHeightMax * resRateY));
-			if (drawLeft < mDispWidth - mDrawWidthSum - mMgnRight) {
-				drawLeft = mDispWidth - mDrawWidthSum - mMgnRight;
-			}
-			if (drawLeft > mMgnLeft) {
-				drawLeft = mMgnLeft;
-			}
-			if (drawTop < mDispHeight - mDrawHeightMax - mMgnBottom) {
-				drawTop = mDispHeight - mDrawHeightMax - mMgnBottom;
-			}
-			if (drawTop > mMgnTop) {
-				drawTop = mMgnTop;
-			}
+			rawLeft = ((float) disp_x / 2.0f) - (drawWidthSum * resRateX);
+			rawTop = ((float) disp_y / 2.0f) - (drawHeightMax * resRateY);
 		}
 		else {
-    		if (mViewPoint == DEF.VIEWPT_CENTER) {
-    				drawLeft = (disp_x - view_x) / 2;
-    				drawTop  = (disp_y - view_y) / 2;
-    		}
-    		else {
-    			Boolean isLeft = false;
-    			if (mViewPoint == DEF.VIEWPT_LEFTTOP || mViewPoint == DEF.VIEWPT_LEFTBTM) {
-    				isLeft = true;
-    			}
-
-    			Boolean isTop = false;
-    			if (mViewPoint == DEF.VIEWPT_LEFTTOP || mViewPoint == DEF.VIEWPT_RIGHTTOP) {
-    				isTop = true;
-    			}
+			if (mViewPoint == DEF.VIEWPT_CENTER) {
+				rawLeft = (disp_x - view_x) / 2.0f;
+				rawTop = (disp_y - view_y) / 2.0f;
+			}
+			else {
+				boolean isLeft = (mViewPoint == DEF.VIEWPT_LEFTTOP || mViewPoint == DEF.VIEWPT_LEFTBTM);
+				boolean isTop = (mViewPoint == DEF.VIEWPT_LEFTTOP || mViewPoint == DEF.VIEWPT_RIGHTTOP);
 
 				if (mPageWay != 0) {
 					// ページ方向が左表紙の場合は左へ移動
@@ -1851,40 +2190,62 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 					}
 				}
 
-    			if (isLeft){
-    				drawLeft = 0 + mMgnLeft;
-    			}
-    			else{
-    				drawLeft = disp_x - view_x - mMgnRight;
-    			}
+				if (mTateyomi && mOverScrollY != 0) {
+					// 縦スクロール移動では中心に表示する
+					rawLeft = (disp_x - view_x) / 2.0f;
+				}
+				else if (isLeft) {
+					rawLeft = mMgnLeft;
+				}
+				else {
+					rawLeft = disp_x - view_x - mMgnRight;
+				}
 
-    			if (isTop){
-    				drawTop  = 0 + mMgnTop;
-    			}
-    			else {
-    				drawTop  = disp_y - view_y - mMgnBottom;
-    			}
-    		}
+				if (isTop) {
+					rawTop = mMgnTop;
+				}
+				else {
+					rawTop = disp_y - view_y - mMgnBottom;
+				}
+			}
 		}
+
+		// 画面の表示位置が設定されていればマージンを無視して画面端に設定する
+		int drawLeft = Math.round(clampDrawLeft(rawLeft, disp_x, drawWidthSum, mMgnLeft, mMgnRight));
+		int drawTop = Math.round(clampDrawTop(rawTop, disp_y, drawHeightMax, mMgnTop, mMgnBottom));
+
+		// 更新手前の座標を保存
+		BackupPosition(true, drawLeft, drawTop);
 		mDrawLeft = drawLeft;
 		mDrawTop = drawTop;
 
+		Logcat.w(Logcat.LOG_LEVEL_WARN, "表示位置の決定. resize=" + isResize + " disp=" + disp_x + "x" + disp_y
+			+ " view=" + view_x + "x" + view_y + " drawLeft=" + drawLeft + " drawTop=" + drawTop
+			+ " mgnTop=" + mMgnTop + " mgnBottom=" + mMgnBottom + " viewPoint=" + mViewPoint
+			+ " pos=" + mDisplayPosition + " pageBack=" + mIsPageBack);
+
  		// ページ送り位置の設定
- 		setScrollPos();
- 	}
+		setScrollPos();
+	}
 
 	public int checkFlick() {
 		int overX = mOverScrollX;
+		int overY = mOverScrollY;
 		// 「スクロールで前後のページへ移動」の設定が無効なら、指をあげたらスクロール超過をリセットする
 		if (!mScrlNext || mScrlNextStop) {
 			mOverScrollX = 0;
+			mOverScrollY = 0;
 		}
 		if (checkFlick(overX, mOverScrollMax)) {
 			// 100% 以上引っ張っているとき
 			// mLastAttenuate = null;
 			return overX;
 		}
-//		}
+		if (checkFlick(overY, mOverScrollMax)) {
+			// 100% 以上引っ張っているとき
+			// mLastAttenuate = null;
+			return overY;
+		}
 		return 0;
 	}
 
@@ -1897,8 +2258,7 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 
 	public void scrollReset() {
 		mOverScrollX = 0;
-//		mDrawLeft = 0 + mMgnLeft;
-//		mDrawTop = 0 + mMgnTop;
+		mOverScrollY = 0;
 		mMomentiumMsg = null;
 	}
 
@@ -1910,15 +2270,15 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	 * スクロールの停止
 	 */
 	public void scrollStop() {
+		mMomentiumGeneration++;
 		mMomentiumMsg = null;
 	}
 
 	public void scrollStart(float x, float y, int flickWidth, int scroll) {
-//		mScrollBaseX = x;
-//		mScrollBaseY = y;
 		// スクロールで前後のページへ移動が有効なら、スクロール超過をリセットしない
 		if (!mScrlNext  || mScrlNextStop) {
 			mOverScrollX = 0;
+			mOverScrollY = 0;
 		}
 		mOverScrollMax = flickWidth * scroll;
 		mMomentiumMsg = null;
@@ -1937,24 +2297,24 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		if (Math.abs(sx) < 2 && Math.abs(sy) < 2) {
 			return;
 		}
-//		mScrollBaseX = x;
-//		mScrollBaseY = y;
 		mMomentiumX = sx * MOMENTIUM_TERM / term;
 		mMomentiumY = sy * MOMENTIUM_TERM / term;
 		mMomentiumTime = SystemClock.uptimeMillis();
 		mMomentiumNum = 0;
-		if (mode == 0) {
+		if (mode == DEF.MAX_MOMENTMODE) {
 			// 減速しない
 			mMomentDrain = 0;
 		}
 		else {
 			// 減速なし
-//			mMomentDrain = DEF.MAX_MOMENTMODE - mode;
 			mMomentDrain = mode;
 		}
 
-		mMomentiumMsg = mHandler.obtainMessage(HMSG_MOMENTIUM, scroll, term);
-		mHandler.sendMessageAtTime(mMomentiumMsg, mMomentiumTime + MOMENTIUM_TERM);
+		int gen = ++mMomentiumGeneration;
+		mHandler.removeMessages(HMSG_MOMENTIUM);
+		Message msg = mHandler.obtainMessage(HMSG_MOMENTIUM, scroll, gen);
+		mMomentiumMsg = msg;
+		mHandler.sendMessageAtTime(msg, mMomentiumTime + MOMENTIUM_TERM);
 	}
 
 	/**
@@ -1967,11 +2327,7 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	 */
 	public void scrollMoveAmount(float x, float y, int scroll, boolean flag) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
-//		float bx = mScrollBaseX;
-//		float by = mScrollBaseY;
 		scrollMove(x, y, scroll, flag);
-//		Logcat.d(logLevel, "bx=" + bx + ", by=" + by + " -> bx=" + mScrollBaseX + ", by=" + mScrollBaseY + " (x=" + x + ", y=" + y + ")");
-//		Logcat.d(logLevel, "left=" + mDrawLeft + ", top=" + mDrawTop + " (x=" + x + ", y=" + y + ")");
 	}
 
 	/**
@@ -1982,7 +2338,6 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	 * @param	scroll	スクロール倍率
 	 */
 	public void scrollMove(float x, float y, int scroll, boolean flag) {
-		// 再描画フラグ
 		boolean fUpdate = false;
 
 		if (x == 0 && y == 0) {
@@ -1990,46 +2345,40 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		}
 
 		float orgLeft = mDrawLeft;
-//		float moveX = ((x - mScrollBaseX) * scroll) + mOverScrollX;
-//		float moveY = (y - mScrollBaseY) * scroll;
+		float orgTop = mDrawTop;
 		float moveX = (x * scroll) + mOverScrollX;
-		float moveY = y * scroll;
+		float moveY = (y * scroll) + mOverScrollY;
 
-		float left = mDrawLeft + moveX;
-		float top  = mDrawTop  + moveY;
-
-		if (left < mDispWidth - mDrawWidthSum - mMgnRight) {
-			left = mDispWidth - mDrawWidthSum - mMgnRight;
-		}
-		if (left > mMgnLeft) {
-			left = mMgnLeft;
-		}
-		if (top < mDispHeight - mDrawHeightMax - mMgnBottom) {
-			top = mDispHeight - mDrawHeightMax - mMgnBottom;
-		}
-		if (top > mMgnTop) {
-			top = mMgnTop;
-		}
+		// 画面の表示位置が設定されていればマージンを無視して画面端に設定する
+		float left = clampDrawLeft(mDrawLeft + moveX, mDispWidth, mDrawWidthSum, mMgnLeft, mMgnRight);
+		float top = clampDrawTop(mDrawTop + moveY, mDispHeight, mDrawHeightMax, mMgnTop, mMgnBottom);
 
 		if (left != mDrawLeft || top != mDrawTop) {
-//			synchronized (mDrawParams) {
-				mDrawLeft = left;
-				mDrawTop = top;
-//			}
+			mDrawLeft = left;
+			mDrawTop = top;
 			fUpdate = true;
 		}
 
 		if (flag) {
 			// スクロール超過量を設定
-			mOverScrollX = (int)(moveX - (mDrawLeft - orgLeft));
+			if (mTateyomi) {
+				mOverScrollY = (int) (moveY - (mDrawTop - orgTop));
+				mOverScrollX = 0;
+			}
+			else {
+				mOverScrollX = (int) (moveX - (mDrawLeft - orgLeft));
+				mOverScrollY = 0;
+			}
 
 			if (!mScrlNext || mScrlNextStop) {
 				// スクロールで前後のページへ移動が無効ならスクロール量を減衰キャンセルさせる
 				if (Math.abs(mOverScrollX) > mOverScrollMax) {
 					mOverScrollX = mOverScrollMax * (mOverScrollX > 0 ? 1 : -1);
 				}
-				//Logcat.d(logLevel, "overScroll=" + mOverScrollX + ", moveX=" + moveX + ", move=" + (int)(mDrawLeft - orgLeft));
-				if (mOverScrollX != 0) {
+				if (Math.abs(mOverScrollY) > mOverScrollMax) {
+					mOverScrollY = mOverScrollMax * (mOverScrollY > 0 ? 1 : -1);
+				}
+				if (mOverScrollX != 0 || mOverScrollY != 0) {
 					// 減衰開始
 					attenuate();
 					// 描画
@@ -2039,12 +2388,10 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		}
 
 		if (fUpdate) {
-			updateNotify();
+			// 更新後の座標を保存
+			BackupPosition(false, 0, 0);
 		}
-
-//		mScrollBaseX += x;
-//		mScrollBaseY += y;
-		return;
+		updateNotify();
 	}
 
 	// スクロールの中間位置を計算
@@ -2062,28 +2409,45 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		int max_scroll_x = mDispWidth * mScrlRangeW / 100;
 		int max_scroll_y = mDispHeight * mScrlRangeH / 100;
 
+		boolean y_top_stop = false;
+		boolean y_bottom_stop = false;
+		boolean x_left_stop = false;
+		boolean x_right_stop = false;
+
+		// 画面の表示位置が設定されていればマージンを無視して画面端に設定する
+		if ((mDisplayPosition == POS_TOP || mDisplayPosition == POS_TOP_LEFT || mDisplayPosition == POS_TOP_RIGHT) && (mMgnTop > 0)) {
+			y_top_stop = true;
+		}
+		if ((mDisplayPosition == POS_BOTTOM || mDisplayPosition == POS_BOTTOM_LEFT || mDisplayPosition == POS_BOTTOM_RIGHT) && (mMgnBottom > 0)) {
+			y_bottom_stop = true;
+		}
+		if ((mDisplayPosition == POS_LEFT || mDisplayPosition == POS_TOP_LEFT || mDisplayPosition == POS_BOTTOM_LEFT) && (mMgnLeft > 0)) {
+			x_left_stop = true;
+		}
+		if ((mDisplayPosition == POS_RIGHT || mDisplayPosition == POS_TOP_RIGHT || mDisplayPosition == POS_BOTTOM_RIGHT) && (mMgnRight > 0)) {
+			x_right_stop = true;
+		}
+
 		if (mDrawWidthSum <= mDispWidth) {
 			// 画面幅より大
 			x_cnt = 1;
 			x_pos = new int [1][];
 			x_pos[0] = new int[1];
-			x_pos[0][0] = (mDispWidth - mDrawWidthSum) / 2 * -1;
+			if (x_left_stop) {
+				// 画面左端で停止
+				x_pos[0][0] = 0;
+			}
+			else if (x_right_stop) {
+				// 画面右端で停止
+				x_pos[0][0] = - (mMgnLeft + mMgnRight);
+			}
+			else {
+				x_pos[0][0] = (mDispWidth - mDrawWidthSum) / 2 * -1;
+			}
 		}
 		else if (mDrawWidthSum > mDrawHeightMax) {
 			// 見開き表示のとき
 			int halfWidth = (mDrawWidthSum + 1) / 2 + mMgnRight;
-//			if (halfWidth - mMgnLeft - gap <= mDispWidth && mDispWidth <= halfWidth + mMgnRight + gap * 3 && mDrawHeightMax <= mDispHeight) {
-//				// 画面幅より大
-//				x_cnt = 1;
-//				x_pos = new int [3][];
-//				x_pos[0] = new int[1];
-//				x_pos[0][0] = mDrawWidthSum + mMgnRight - mDispWidth;
-//				x_pos[1] = new int[1];
-//				x_pos[1][0] = mDrawWidthSum / 4;
-//				x_pos[2] = new int[1];
-//				x_pos[2][0] = - mMgnLeft;
-//			}
-//			else
 			if (halfWidth > mDispWidth) {
 				// 画面幅よりも余分を含めた1ページの幅が大きいときは1ページ内でスクロール
 				int x_wk = (mDrawWidthSum + 1) / 2 + gap + mMgnRight - mDispWidth;
@@ -2134,7 +2498,17 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 			// 画面幅より大
 			y_cnt = 1;
 			y_pos = new int[y_cnt];
-			y_pos[0] = (mDispHeight - mDrawHeightMax) / 2 * -1;
+			if (y_top_stop) {
+				// 画面上で停止
+				y_pos[0] = 0;
+			}
+			else if (y_bottom_stop) {
+				// 画面下で停止
+				y_pos[0] = - (mMgnTop + mMgnBottom);
+			}
+			else {
+				y_pos[0] = (mDispHeight - mDrawHeightMax) / 2 * -1;
+			}
 		}
 		else {
 			// 画像幅全体を均等スクロール
@@ -2154,6 +2528,8 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		x_cnt = x_pos[0].length;
 		y_cnt = y_pos.length;
 		mScrollPos = new Point[x_cnt * y_cnt * p_cnt];
+		mScrollMove = new int[x_cnt * y_cnt * p_cnt];
+		mScrollWaitReset = true;
 		// 左右ページごとの設定
 		for (int p = 0 ; p < p_cnt ; p ++) {
 			if (mScrlWay == DEF.SCRLWAY_H) {	// 横→縦の順番
@@ -2169,6 +2545,7 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 							int pp = p_cnt - p - 1;
 							mScrollPos[p * (x_cnt * y_cnt) + (y * x_cnt) + x] = new Point(x_pos[pp][xx] * -1, y_pos[y] * -1);
 						}
+						mScrollMove[p * (x_cnt * y_cnt) + (y * x_cnt) + x] = y;
 					}
 				}
 			}
@@ -2185,6 +2562,7 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 							int pp = p_cnt - p - 1;
 							mScrollPos[p * (x_cnt * y_cnt) + (x * y_cnt) + y] = new Point(x_pos[pp][xx] * -1, y_pos[y] * -1);
 						}
+						mScrollMove[p * (x_cnt * y_cnt) + (x * y_cnt) + y] = x;
 					}
 				}
 			}
@@ -2197,16 +2575,11 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します. move=" + move);
 
+		if (mImage[0] != null && mImage[0].Page == mOldPage) {
+			mMove = (move > 0) ? true : false;
+		}
 		mScrollStart = SystemClock.uptimeMillis();
 
-//		Logcat.d(logLevel, "setViewPosScroll(move=" + move + ", mOverScrollX=" + mOverScrollX +
-//				", mPageWay=" + (mPageWay == DEF.PAGEWAY_RIGHT ? "RIGHT" : "LEFT") +
-//				", mDrawLeft=" + mDrawLeft + ", mDrawWidthSum=" + mDrawWidthSum +
-//				", mMgnRight=" + mMgnRight + ", mDispWidth=" + mDispWidth);
-//		Logcat.d(logLevel, "setViewPosScroll(move=" + move +
-//				", mDrawLeft + mOverScrollX=" + (mDrawLeft + mOverScrollX) +
-//				", -(mDrawWidthSum + mMgnRight - mDispWidth)=" + (-(mDrawWidthSum + mMgnRight - mDispWidth)));
-		
 		//オーバースクロールとめくり方向が同じなら次のページ
 		if (mOverScrollX > 0) {
 			if (mPageWay == DEF.PAGEWAY_RIGHT && move > 0 ||
@@ -2223,24 +2596,6 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 			}
 		}
 
-
-/*
-		if (mPageWay == DEF.PAGEWAY_RIGHT && move > 0 ||
-				mPageWay == DEF.PAGEWAY_LEFT && move < 0) {
-			if (mDrawLeft + mOverScrollX >= 0) {
-				return false;
-			}
-		}
-
-		if (mPageWay == DEF.PAGEWAY_RIGHT && move < 0 ||
-				mPageWay == DEF.PAGEWAY_LEFT && move > 0) {
-			if (mDrawLeft + mOverScrollX <= - (mDrawWidthSum + mMgnRight - mDispWidth)) {
-				return false;
-			}
-		}
-*/
-
-
 		if (mScrollPos == null) {
 			return true;
 		}
@@ -2252,49 +2607,59 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 			mScrollPoint = null;
 		}
 
-		// 現在位置に一番近いもの
-		int min_x;
-		int min_y;
-		int index = 0;
-
-		min_x = -1;
-		min_y = -1;
-		for (int i = 0 ; i < mScrollPos.length ; i++) {
-			int wk_x = (mScrollPos[i].x - (int)(mDrawLeft + mOverScrollX)) * move;
-			int wk_y = (mScrollPos[i].y - (int)mDrawTop) * move;
-			mScrollStartPos = new Point(wk_x, wk_y);
-			//Logcat.d(logLevel, "mScrollPos[" + i +"]=(" + mScrollPos[i].x  + ", " + mScrollPos[i].y + ")" );
-			//Logcat.d(logLevel, "wk_x=" + wk_x  + ", wk_y=" + wk_y );
-			if (wk_x >= 0 && wk_y >= 0) {
-				if (min_x == -1 || min_x >= wk_x && min_y >= wk_y) {
-					// 最初のループ又はさらに近い
-					min_x = wk_x;
-					min_y = wk_y;
-					index = i;
-				}
+		// 現在の論理位置
+		int curX = (int)mDrawLeft;
+		int curY = (int)mDrawTop;
+		int nextIndex = -1;
+		// 現在の位置に最も近い基準インデックスを特定する
+		int currentIndex = -1;
+		long minDistanceSq = Long.MAX_VALUE;
+		for (int i = 0; i < mScrollPos.length; i++) {
+			long dx = mScrollPos[i].x - curX;
+			long dy = mScrollPos[i].y - curY;
+			long distSq = dx * dx + dy * dy;
+			if (distSq < minDistanceSq) {
+				minDistanceSq = distSq;
+				currentIndex = i;
 			}
 		}
-		//Logcat.d(logLevel, "index=" + index + ", min_x=" + min_x  + ", min_y=" + min_y );
-		if (mScrollPos[index].x == (int)(mDrawLeft + mOverScrollX) && mScrollPos[index].y == (int)mDrawTop) {
-			// 丁度その位置なら次へ
-			index += move >= 0 ? 1 : -1;
-			if (index < 0 || index >= mScrollPos.length) {
-				// 端っこの場合はページ遷移
+		// moveの方向に基づいて次のインデックスを決定する
+		if (currentIndex != -1) {
+			nextIndex = currentIndex + (move >= 0 ? 1 : -1);
+		}
+		// 境界チェック
+		if (nextIndex < 0 || nextIndex >= mScrollPos.length) {
+			// 現在地がすでに端の座標とほぼ一致している場合のみページめくり
+			// 少しでもズレている(スクロール中)なら端の座標へ吸着させる
+			if (minDistanceSq < 100) {
+				// 距離が近い場合
+				mScrollWaitReset = true;
 				return false;
 			}
+			else {
+				// 端へ吸着
+				nextIndex = (nextIndex < 0) ? 0 : mScrollPos.length - 1;
+			}
 		}
-		mScrollPoint = new Point(mScrollPos[index].x, mScrollPos[index].y);
-/*
-		// オーバースクロールの量が画面幅を超えている場合、枠外のページでスクロールを停止する
-		if (mOverScrollX > mDispWidth) {
-			mScrollPoint = new Point(mScrollPos[index].x + mDispWidth, mScrollPos[index].y);
-		}
-		if (mOverScrollX < - mDispWidth) {
-			mScrollPoint = new Point(mScrollPos[index].x - mDispWidth, mScrollPos[index].y);
-		}
-*/
-//		moveToNextPoint();
+		// 移動先をセット
+		mScrollPoint = new Point(mScrollPos[nextIndex].x, mScrollPos[nextIndex].y);
+		mScrollWaitOld = mScrollWait;
+		mScrollWait = mScrollMove[nextIndex];
+
 		return true;
+	}
+
+	public boolean checkScrollWait() {
+		if (mScrollWaitReset) {
+			mScrollWaitReset = false;
+			mScrollWaitOld = mScrollWait;
+		}
+		if (mScrollWait != mScrollWaitOld) {
+			return true;
+		}
+		else {
+			return false;
+		}
 	}
 
 	/**
@@ -2378,12 +2743,31 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 				}
 			}
 
-			mDrawTop += y_move;
+			if (mOverScrollY == 0) {
+				mDrawTop += y_move;
+			}
+			// オーバースクロールしている場合は、先にそちらを消費する
+			else if (mOverScrollY > 0) {
+				mOverScrollY += y_move;
+				if (mOverScrollY < 0) {
+					mDrawTop += mOverScrollY;
+					mOverScrollY = 0;
+				}
+			}
+			else if (mOverScrollY < 0) {
+				mOverScrollY += y_move;
+				if (mOverScrollY > 0) {
+					mDrawTop += mOverScrollY;
+					mOverScrollY = 0;
+				}
+			}
 			updateNotify();
 		}
 		if (move_cnt <= 1) {
 			mScrollPoint = null;
 			result = false;
+			// 更新後の座標を保存
+			BackupPosition(false, 0, 0);
 		}
 		Logcat.v(logLevel, " 終了します. result=" + result);
 		return result;
@@ -2393,462 +2777,8 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		return mScrollPoint != null ? true : false;
 	}
 
-	//	public boolean setPosLeftBottom() {
-//		boolean flag = false;
-//		if (mDispWidth / 2 < mDrawWidthSum / 3 || mDispHeight / 2 < mDrawHeightMax / 3) {
-//			if (mDrawLeft <  (mDispWidth - mDrawWidthSum) / 2) {
-//				flag = true;
-//			}
-//			if (mDrawTop <  (mDispHeight - mDrawHeightMax) / 2) {
-//				flag = true;
-//			}
-//			if (flag) {
-//				mDrawLeft = (mDispWidth - mDrawWidthSum) / 2;
-//				mDrawTop = (mDispHeight - mDrawHeightMax) / 2;
-//				update();
-//				return true;
-//			}
-//		}
-//		if (mDrawLeft < mMgnLeft) {
-//			flag = true;
-//		}
-//		if (mDrawTop < mMgnTop) {
-//			flag = true;
-//		}
-//		if (!flag) {
-//			return false;
-//		}
-//		mDrawLeft =  mMgnLeft;
-//		mDrawTop =  mMgnTop;
-//		update();
-//		return true;
-//	}
-//
-//	//
-//	public boolean setPosRightTop() {
-//		boolean flag = false;
-//		if (mDispWidth / 2 < mDrawWidthSum / 3 || mDispHeight / 2 < mDrawHeightMax / 3) {
-//			if (mDrawLeft >  (mDispWidth - mDrawWidthSum) / 2) {
-//				flag = true;
-//			}
-//			if (mDrawTop >  (mDispHeight - mDrawHeightMax) / 2) {
-//				flag = true;
-//			}
-//			if (flag) {
-//				mDrawLeft = (mDispWidth - mDrawWidthSum) / 2;
-//				mDrawTop = (mDispHeight - mDrawHeightMax) / 2;
-//				update();
-//				return true;
-//			}
-//		}
-//		if (mDrawLeft >  mDispWidth - mDrawWidthSum - mMgnRight) {
-//			flag = true;
-//		}
-//		if (mDrawTop >  mDispHeight - mDrawHeightMax - mMgnBottom) {
-//			flag = true;
-//		}
-//		if (!flag) {
-//			return false;
-//		}
-//		mDrawLeft = mDispWidth - mDrawWidthSum - mMgnRight;
-//		mDrawTop = mDispHeight - mDrawHeightMax - mMgnBottom;
-//		update();
-//		return true;
-//	}
-
 	public float getDrawLeft() {
 		return mDrawLeft;
-	}
-
-	// ルーペ用のビットマップを作成
-	public void drawZoomArea(Canvas canvas, Rect rcDraw, int tch_x, int tch_y){
-		mCcmBmpValid = false;
-		// 拡大対象位置
-		double src_cx;	// 元画像でのサイズ
-		double src_cy;
-		int src1_cx = 0;	// 元画像でのサイズ
-		int src1_cy = 0;
-		int src2_cx = 0;	// 元画像でのサイズ
-		int src2_cy = 0;
-
-		int org_cy_max;
-		float scale_x;
-		float scale_x1;
-		float scale_x2;
-		float scale_y;
-
-		int orgWidth[]  = {0, 0};
-		int orgHeight[] = {0, 0};
-		int offsetX = 0;
-
-		// 半分表示の幅補正と回転対応
-		if (mImage[0] != null) {
-			// 回転対応
-			if (mRotate == 0 || mRotate == 2) {
-				orgWidth[0] = mImage[0].Width;
-				orgHeight[0] = mImage[0].Height;
-			}
-			else {
-				orgWidth[0] = mImage[0].Height;
-				orgHeight[0] = mImage[0].Width;
-			}
-			// 幅補正
-			if (mImage[0].HalfMode != 0) {
-				orgWidth[0] = (orgWidth[0] + 1) / 2;
-				// 開始位置
-				if (mImage[0].HalfMode == 2) {
-					offsetX = orgWidth[0];
-				}
-			}
-		}
-		if (mImage[1] != null) {
-			// 回転対応
-			if (mRotate == 0 || mRotate == 2) {
-				orgWidth[1] = mImage[1].Width;
-				orgHeight[1] = mImage[1].Height;
-			}
-			else {
-				orgWidth[1] = mImage[1].Height;
-				orgHeight[1] = mImage[1].Width;
-			}
-			if (mImage[1].HalfMode != 0) {
-				orgWidth[1] = (orgWidth[1] + 1) / 2;
-			}
-		}
-
-		if (mImage[1] == null) {
-			scale_x = (float)mImage[0].SclWidth / (float)orgWidth[0];
-			scale_x1 = scale_x;
-			scale_x2 = scale_x;
-			org_cy_max = orgHeight[0];
-		}
-		else {
-			scale_x1 = (float)mImage[0].SclWidth / (float)orgWidth[0];
-			scale_x2 = (float)mImage[1].SclWidth / (float)orgWidth[1];
-			scale_x = (scale_x1 < scale_x2 ? scale_x1 : scale_x2);
-			org_cy_max = (orgHeight[0] > orgHeight[1] ? orgHeight[0] : orgHeight[1]);
-		}
-		scale_y = (float)mDrawHeightMax / (float)org_cy_max;
-
-		// 元サイズ算出
-		if (DEF.ZOOMTYPE_ORIG10 <= mZoomType && mZoomType <= DEF.ZOOMTYPE_ORIG20) {
-			src_cx = (rcDraw.right - rcDraw.left) / (1 + ((mZoomType - DEF.ZOOMTYPE_ORIG10) * 1.0)) / 2;
-			src_cy = (rcDraw.bottom - rcDraw.top) / (1 + ((mZoomType - DEF.ZOOMTYPE_ORIG10) * 1.0)) / 2;
-
-			src1_cx = (int)src_cx;
-			src1_cy = (int)src_cy;
-			src2_cx = (int)src_cx;
-			src2_cy = (int)src_cy;
-		}
-		else {
-			src_cx = (rcDraw.right - rcDraw.left) / (1.5 + ((mZoomType - DEF.ZOOMTYPE_DISP15) * 0.5)) /2;
-			src_cy = (rcDraw.bottom - rcDraw.top) / (1.5 + ((mZoomType - DEF.ZOOMTYPE_DISP15) * 0.5)) /2;
-			//
-			if (mImage[0] != null) {
-				src1_cx = (int)src_cx * orgWidth[0] / mImage[0].SclWidth;	//* mImage[0].SclWidth / orgWidth[0];
-				src1_cy = (int)src_cy * orgHeight[0] / mImage[0].SclHeight;	//* mImage[0].SclHeight / orgHeight[0];
-			}
-			if (mImage[1] != null) {
-				src2_cx = (int)src_cx * orgWidth[1] / mImage[1].SclWidth; //* mImage[1].SclWidth / orgWidth[1];
-				src2_cy = (int)src_cy * orgHeight[1] / mImage[1].SclHeight; //* mImage[1].SclHeight / orgHeight[1];
-			}
-		}
-
-		float fitScale1 = 1.0f;
-		float fitScale2 = 1.0f;
-		if (mImage[0] != null && mImage[1] != null && mImage[1].SclHeight == mImage[0].SclHeight) {
-			// 高さを拡大していた場合は拡大率を上げる
-			if (orgHeight[0] < orgHeight[1]) {
-				fitScale1 = (float)orgHeight[1] / (float)orgHeight[0];
-			}
-			else if (orgHeight[0] > orgHeight[1]) {
-				fitScale2 = (float)orgHeight[0] / (float)orgHeight[1];
-			}
-		}
-
-		int cmgn = (mDrawWidth[1] == 0 ? 0 : mCenter);
-		// タッチ位置は元画像のどこになるのか
-		float pos_x[] = new float[2];
-		float pos_y[] = new float[2];
-
-		if ((mScrlNext && !mScrlNextStop) && mEffect == 3) {
-			// 「スクロールで前後のページへ移動」の設定が有効ならスクロール分を補正する
-			pos_x[0] = (tch_x - (mDrawLeft + mDrawWidth[1] + cmgn) - mOverScrollX) / scale_x / fitScale1;
-		}
-		else {
-			pos_x[0] = (tch_x - (mDrawLeft + mDrawWidth[1] + cmgn)) / scale_x / fitScale1;
-		}
-		pos_y[0] = (tch_y - mDrawTop) / scale_y / fitScale1;
-
-		
-		RectF rcSrc[] = new RectF[2];
-		rcSrc[0] = new RectF(pos_x[0] - src1_cx + offsetX, pos_y[0] - src1_cy, pos_x[0] + src1_cx + offsetX, pos_y[0] + src1_cy);
-
-		if (mDrawWidth[1] > 0) {
-			if ((mScrlNext && !mScrlNextStop) && mEffect == 3) {
-				// 「スクロールで前後のページへ移動」の設定が有効ならスクロール分を補正する
-				pos_x[1] = (int)((tch_x - (mDrawLeft) - mOverScrollX) / scale_x / fitScale2);
-			}
-			else {
-				pos_x[1] = (int)((tch_x - mDrawLeft) / scale_x / fitScale2);
-			}
-			pos_y[1] = (int)((tch_y - mDrawTop) / scale_y / fitScale2);
-
-			rcSrc[1] = new RectF(pos_x[1] - src2_cx, pos_y[1] - src2_cy, pos_x[1] + src2_cx, pos_y[1] + src2_cy);
-		}
-
-		Paint paint = mDrawPaint;
-		paint.setColor(mMgnColor);
-
-		// 塗りつぶし
-		Canvas bmpCanvas = new Canvas(mCanvasBitmap);
-		bmpCanvas.drawRect(0, 0, rcDraw.right - rcDraw.left, rcDraw.bottom - rcDraw.top, paint);
-
-		for (int i = 0 ; i < 2 ; i ++) {
-			if (mImage[i] == null) {
-				// 無ければスキップ
-				continue;
-			}
-
-			// 拡大描画処理
-			if (0 <= rcSrc[i].right && rcSrc[i].left < orgWidth[i] + offsetX && 0 <= rcSrc[i].bottom &&  rcSrc[i].top < orgHeight[i]) {
-				CallImgLibrary.ImageScaleDraw(mActivity, mHandler, mCacheIndex, mImage[i].Page, mRotate
-						, Math.round(rcSrc[i].left), Math.round(rcSrc[i].top), Math.round(rcSrc[i].right - rcSrc[i].left), Math.round(rcSrc[i].bottom - rcSrc[i].top)
-						, 0, 0, rcDraw.right - rcDraw.left, rcDraw.bottom - rcDraw.top
-						, 0, mCanvasBitmap
-						, mImage[i].CutLeft, mImage[i].CutRight, mImage[i].CutTop, mImage[i].CutBottom);
-
-			}
-		}
-
-
-		// 「スクロールで前後のページへ移動」の設定が有効のとき
-		if ((mScrlNext && !mScrlNextStop) && mEffect == 3) {
-
-			int prev2Page = -1;
-			int prevPage = -1;
-			int nextPage = -1;
-			int next2Page = -1;
-
-			ImageData prev2Image = null;
-			ImageData prevImage = null;
-			ImageData next2Image = null;
-			ImageData nextImage = null;
-
-			GradientDrawable prevGrad = null;
-			GradientDrawable nextGrad = null;
-
-			// 前のページと次のページのページ番号を求める
-			if (mImage[0] != null && mImage[1] == null) {
-				prevPage = mImage[0].Page - 1;
-				nextPage = mImage[0].Page + 1;
-			}
-			if (mImage[0] == null && mImage[1] != null) {
-				prevPage = mImage[1].Page - 1;
-				nextPage = mImage[1].Page + 1;
-			}
-			if (mImage[0] != null && mImage[1] != null) {
-				prevPage = Math.min(mImage[0].Page, mImage[1].Page) - 1;
-				nextPage = Math.max(mImage[0].Page, mImage[1].Page) + 1;
-			}
-			prev2Page = prevPage - 1;
-			next2Page = nextPage + 1;
-
-			int origWidth = 0;
-			int origHeight = 0;
-
-			// 前のページを表示用Bitmapに書き込む
-			if (prevPage > 0 && prevPage < mImageManager.length()) {
-				prevImage = mImageManager.getImageData(prevPage);
-
-				if (prevImage != null) {
-					// 回転対応
-					if (mRotate == 0 || mRotate == 2) {
-						origWidth = prevImage.Width;
-						origHeight = prevImage.Height;
-					} else {
-						origWidth = prevImage.Height;
-						origHeight = prevImage.Width;
-					}
-					if (prevImage.HalfMode != 0) {
-						origWidth = (origWidth + 1) / 2;
-					}
-
-					scale_x = (float) prevImage.SclWidth / (float) origWidth;
-					scale_y = (float) prevImage.SclHeight / (float) origHeight;
-
-					// 元サイズ算出
-					if (DEF.ZOOMTYPE_ORIG10 <= mZoomType && mZoomType <= DEF.ZOOMTYPE_ORIG20) {
-						src_cx = (rcDraw.right - rcDraw.left) / (1 + ((mZoomType - DEF.ZOOMTYPE_ORIG10) * 1.0)) / 2;
-						src_cy = (rcDraw.bottom - rcDraw.top) / (1 + ((mZoomType - DEF.ZOOMTYPE_ORIG10) * 1.0)) / 2;
-					}
-					else {
-						src_cx = ((rcDraw.right - rcDraw.left) / (1.5 + ((mZoomType - DEF.ZOOMTYPE_DISP15) * 0.5)) / 2) * origWidth / prevImage.SclWidth;
-						src_cy = ((rcDraw.bottom - rcDraw.top) / (1.5 + ((mZoomType - DEF.ZOOMTYPE_DISP15) * 0.5)) / 2) * origHeight / prevImage.SclHeight;
-					}
-					
-					// 表示開始位置
-					float tmpPos_x = (tch_x - (mDrawLeft + mDrawWidth[1] + cmgn) - prevImage.SclWidth - mOverScrollX) / scale_x;
-					float tmpPos_y = (tch_y - (mDrawTop)) / scale_y;
-
-					RectF rectSrc = new RectF((int)tmpPos_x - (int)src_cx + offsetX, (int)tmpPos_y - (int)src_cy, (int)tmpPos_x + (int)src_cx + offsetX, (int)tmpPos_y + (int)src_cy);
-
-					// 拡大描画処理
-					if (0 <= rectSrc.right && rectSrc.left < origWidth + offsetX && 0 <= rectSrc.bottom && rectSrc.top < origHeight) {
-						CallImgLibrary.ImageScaleDraw(mActivity, mHandler, mCacheIndex, prevImage.Page, mRotate
-								, Math.round(rectSrc.left), Math.round(rectSrc.top), Math.round(rectSrc.right - rectSrc.left), Math.round(rectSrc.bottom - rectSrc.top)
-								, 0, 0, rcDraw.right - rcDraw.left, rcDraw.bottom - rcDraw.top
-								, 0, mCanvasBitmap
-								, prevImage.CutLeft, prevImage.CutRight, prevImage.CutTop, prevImage.CutBottom);
-					}
-				}
-			}
-
-			// 前の前のページを表示用Bitmapに書き込む
-			if (prev2Page > 0 && prev2Page < mImageManager.length()) {
-				prev2Image = mImageManager.getImageData(prev2Page);
-
-				if (prevImage != null && prev2Image != null) {
-					// 回転対応
-					if (mRotate == 0 || mRotate == 2) {
-						origWidth = prev2Image.Width;
-						origHeight = prev2Image.Height;
-					} else {
-						origWidth = prev2Image.Height;
-						origHeight = prev2Image.Width;
-					}
-					if (prev2Image.HalfMode != 0) {
-						origWidth = (origWidth + 1) / 2;
-					}
-
-					scale_x = (float) prev2Image.SclWidth / (float) origWidth;
-					scale_y = (float) prev2Image.SclHeight / (float) origHeight;
-
-					// 元サイズ算出
-					if (DEF.ZOOMTYPE_ORIG10 <= mZoomType && mZoomType <= DEF.ZOOMTYPE_ORIG20) {
-						src_cx = (rcDraw.right - rcDraw.left) / (1 + ((mZoomType - DEF.ZOOMTYPE_ORIG10) * 1.0)) / 2;
-						src_cy = (rcDraw.bottom - rcDraw.top) / (1 + ((mZoomType - DEF.ZOOMTYPE_ORIG10) * 1.0)) / 2;
-					}
-					else {
-						src_cx = ((rcDraw.right - rcDraw.left) / (1.5 + ((mZoomType - DEF.ZOOMTYPE_DISP15) * 0.5)) / 2) * origWidth / prev2Image.SclWidth;
-						src_cy = ((rcDraw.bottom - rcDraw.top) / (1.5 + ((mZoomType - DEF.ZOOMTYPE_DISP15) * 0.5)) / 2) * origHeight / prev2Image.SclHeight;
-					}
-
-					// 表示開始位置
-					float tmpPos_x = (int) ((tch_x - (mDrawLeft + mDrawWidth[1] + cmgn) - prevImage.SclWidth - prev2Image.SclWidth - mOverScrollX) / scale_x);
-					float tmpPos_y = (int) ((tch_y - (mDrawTop)) / scale_y);
-
-					RectF rectSrc = new RectF(tmpPos_x - (float)src_cx, tmpPos_y - (float)src_cy, tmpPos_x + (float)src_cx, tmpPos_y + (float)src_cy);
-
-					// 拡大描画処理
-					if (0 <= rectSrc.right && rectSrc.left < origWidth + offsetX && 0 <= rectSrc.bottom && rectSrc.top < origHeight) {
-						CallImgLibrary.ImageScaleDraw(mActivity, mHandler, mCacheIndex, prev2Image.Page, mRotate
-								, Math.round(rectSrc.left), Math.round(rectSrc.top), Math.round(rectSrc.right - rectSrc.left), Math.round(rectSrc.bottom - rectSrc.top)
-								, 0, 0, rcDraw.right - rcDraw.left, rcDraw.bottom - rcDraw.top
-								, 0, mCanvasBitmap
-								, prev2Image.CutLeft, prev2Image.CutRight, prev2Image.CutTop, prev2Image.CutBottom);
-					}
-				}
-			}
-
-			// 次のページを表示用Bitmapに書き込む
-			if (nextPage > 0 && nextPage < mImageManager.length()) {
-				nextImage = mImageManager.getImageData(nextPage);
-
-				if (nextImage != null) {
-					// 回転対応
-					if (mRotate == 0 || mRotate == 2) {
-						origWidth = nextImage.Width;
-						origHeight = nextImage.Height;
-					} else {
-						origWidth = nextImage.Height;
-						origHeight = nextImage.Width;
-					}
-					if (nextImage.HalfMode != 0) {
-						origWidth = (origWidth + 1) / 2;
-					}
-
-					scale_x = (float) nextImage.SclWidth / (float) origWidth;
-					scale_y = (float) nextImage.SclHeight / (float) origHeight;
-
-					// 元サイズ算出
-					if (DEF.ZOOMTYPE_ORIG10 <= mZoomType && mZoomType <= DEF.ZOOMTYPE_ORIG20) {
-						src_cx = (rcDraw.right - rcDraw.left) / (1 + ((mZoomType - DEF.ZOOMTYPE_ORIG10) * 1.0)) / 2;
-						src_cy = (rcDraw.bottom - rcDraw.top) / (1 + ((mZoomType - DEF.ZOOMTYPE_ORIG10) * 1.0)) / 2;
-					}
-					else {
-						src_cx = ((rcDraw.right - rcDraw.left) / (1.5 + ((mZoomType - DEF.ZOOMTYPE_DISP15) * 0.5)) / 2) * origWidth / nextImage.SclWidth;
-						src_cy = ((rcDraw.bottom - rcDraw.top) / (1.5 + ((mZoomType - DEF.ZOOMTYPE_DISP15) * 0.5)) / 2) * origHeight / nextImage.SclHeight;
-					}
-
-					// 表示開始位置
-					float tmpPos_x = (int) ((tch_x - (mDrawLeft) + nextImage.SclWidth - mOverScrollX) / scale_x);
-					float tmpPos_y = (int) ((tch_y - (mDrawTop)) / scale_y);
-
-					RectF rectSrc = new RectF(tmpPos_x - (float)src_cx + offsetX, tmpPos_y - (float)src_cy, tmpPos_x + (float)src_cx + offsetX, tmpPos_y + (float)src_cy);
-
-					// 拡大描画処理
-					if (0 <= rectSrc.right && rectSrc.left < origWidth + offsetX && 0 <= rectSrc.bottom && rectSrc.top < origHeight) {
-						CallImgLibrary.ImageScaleDraw(mActivity, mHandler, mCacheIndex, nextImage.Page, mRotate
-								, Math.round(rectSrc.left), Math.round(rectSrc.top), Math.round(rectSrc.right - rectSrc.left), Math.round(rectSrc.bottom - rectSrc.top)
-								, 0, 0, rcDraw.right - rcDraw.left, rcDraw.bottom - rcDraw.top
-								, 0, mCanvasBitmap
-								, nextImage.CutLeft, nextImage.CutRight, nextImage.CutTop, nextImage.CutBottom);
-					}
-				}
-			}
-
-			// 次の次のページを表示用Bitmapに書き込む
-			if (next2Page > 0 && next2Page < mImageManager.length()) {
-				next2Image = mImageManager.getImageData(next2Page);
-
-				if (nextImage != null && next2Image != null) {
-					// 回転対応
-					if (mRotate == 0 || mRotate == 2) {
-						origWidth = next2Image.Width;
-						origHeight = next2Image.Height;
-					} else {
-						origWidth = next2Image.Height;
-						origHeight = next2Image.Width;
-					}
-					if (next2Image.HalfMode != 0) {
-						origWidth = (origWidth + 1) / 2;
-					}
-
-					scale_x = (float) next2Image.SclWidth / (float) origWidth;
-					scale_y = (float) next2Image.SclHeight / (float) origHeight;
-
-					// 元サイズ算出
-					if (DEF.ZOOMTYPE_ORIG10 <= mZoomType && mZoomType <= DEF.ZOOMTYPE_ORIG20) {
-						src_cx = (rcDraw.right - rcDraw.left) / (1 + ((mZoomType - DEF.ZOOMTYPE_ORIG10) * 1.0)) / 2;
-						src_cy = (rcDraw.bottom - rcDraw.top) / (1 + ((mZoomType - DEF.ZOOMTYPE_ORIG10) * 1.0)) / 2;
-					}
-					else {
-						src_cx = ((rcDraw.right - rcDraw.left) / (1.5 + ((mZoomType - DEF.ZOOMTYPE_DISP15) * 0.5)) / 2) * origWidth / next2Image.SclWidth;
-						src_cy = ((rcDraw.bottom - rcDraw.top) / (1.5 + ((mZoomType - DEF.ZOOMTYPE_DISP15) * 0.5)) / 2) * origHeight / next2Image.SclHeight;
-					}
-
-					// 表示開始位置
-					float tmpPos_x = (int) ((tch_x - (mDrawLeft) + nextImage.SclWidth + next2Image.SclWidth - mOverScrollX) / scale_x);
-					float tmpPos_y = (int) ((tch_y - (mDrawTop)) / scale_y);
-
-					RectF rectSrc = new RectF(tmpPos_x - (float)src_cx + offsetX, tmpPos_y - (float)src_cy, tmpPos_x + (float)src_cx + offsetX, tmpPos_y + (float)src_cy);
-
-					// 拡大描画処理
-					if (0 <= rectSrc.right && rectSrc.left < origWidth + offsetX && 0 <= rectSrc.bottom && rectSrc.top < origHeight) {
-						CallImgLibrary.ImageScaleDraw(mActivity, mHandler, mCacheIndex, next2Image.Page, mRotate
-								, Math.round(rectSrc.left), Math.round(rectSrc.top), Math.round(rectSrc.right - rectSrc.left), Math.round(rectSrc.bottom - rectSrc.top)
-								, 0, 0, rcDraw.right - rcDraw.left, rcDraw.bottom - rcDraw.top
-								, 0, mCanvasBitmap
-								, next2Image.CutLeft, next2Image.CutRight, next2Image.CutTop, next2Image.CutBottom);
-					}
-				}
-			}
-		}
-
-		Rect rcDrawSrc = new Rect(0, 0, rcDraw.right - rcDraw.left, rcDraw.bottom - rcDraw.top);
-		canvas.drawBitmap(mCanvasBitmap, rcDrawSrc, rcDraw, null);
-//		Logcat.d(logLevel, "left=" + rcDraw.left + ", top=" + rcDraw.top + ", right=" + rcDraw.right + ", bottom=" + rcDraw.bottom);
 	}
 
 	// ズーム用のビットマップを作成
@@ -2878,12 +2808,12 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		if (mImage[0] != null) {
 			// 回転対応
 			if (mRotate == 0 || mRotate == 2) {
-				orgWidth[0] = mImage[0].Width;
-				orgHeight[0] = mImage[0].Height;
+				orgWidth[0] = mImage[0].SclWidth;
+				orgHeight[0] = mImage[0].SclHeight;
 			}
 			else {
-				orgWidth[0] = mImage[0].Height;
-				orgHeight[0] = mImage[0].Width;
+				orgWidth[0] = mImage[0].SclHeight;
+				orgHeight[0] = mImage[0].SclWidth;
 			}
 			// 幅補正
 			if (mImage[0].HalfMode != 0) {
@@ -2897,12 +2827,12 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		if (mImage[1] != null) {
 			// 回転対応
 			if (mRotate == 0 || mRotate == 2) {
-				orgWidth[1] = mImage[1].Width;
-				orgHeight[1] = mImage[1].Height;
+				orgWidth[1] = mImage[1].SclWidth;
+				orgHeight[1] = mImage[1].SclHeight;
 			}
 			else {
-				orgWidth[1] = mImage[1].Height;
-				orgHeight[1] = mImage[1].Width;
+				orgWidth[1] = mImage[1].SclHeight;
+				orgHeight[1] = mImage[1].SclWidth;
 			}
 			if (mImage[1].HalfMode != 0) {
 				orgWidth[1] = (orgWidth[1] + 1) / 2;
@@ -2959,11 +2889,12 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		if ((mScrlNext && !mScrlNextStop) && mEffect == 3) {
 			// 「スクロールで前後のページへ移動」の設定が有効ならスクロール分を補正する
 			pos_x[0] = (tch_x - (mDrawLeft + mDrawWidth[1] + cmgn) - mOverScrollX) / scale_x / fitScale1;
+			pos_y[0] = (tch_y - (mDrawTop) - mOverScrollY) / scale_y / fitScale1;
 		}
 		else {
 			pos_x[0] = (tch_x - (mDrawLeft + mDrawWidth[1] + cmgn)) / scale_x / fitScale1;
+			pos_y[0] = (tch_y - (mDrawTop)) / scale_y / fitScale1;
 		}
-		pos_y[0] = (tch_y - (mDrawTop)) / scale_y / fitScale1;
 
 
 		RectF rcSrc[] = new RectF[2];
@@ -2978,11 +2909,12 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 			if ((mScrlNext && !mScrlNextStop) && mEffect == 3) {
 				// 「スクロールで前後のページへ移動」の設定が有効ならスクロール分を補正する
 				pos_x[1] = (int)((tch_x - (mDrawLeft) - mOverScrollX) / scale_x / fitScale2);
+				pos_y[1] = (int)((tch_y - (mDrawTop) - mOverScrollY) / scale_y / fitScale2);
 			}
 			else {
 				pos_x[1] = (int)((tch_x - (mDrawLeft)) / scale_x / fitScale2);
+				pos_y[1] = (int)((tch_y - (mDrawTop)) / scale_y / fitScale2);
 			}
-			pos_y[1] = (int)((tch_y - (mDrawTop)) / scale_y / fitScale2);
 			
 			rcSrc[1] = new RectF(pos_x[1] - src2_cx, pos_y[1] - src2_cy, pos_x[1] + src2_cx, pos_y[1] + src2_cy);
 			if (cmgn != 0) {
@@ -3054,15 +2986,6 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 		// 塗りつぶし
 		Canvas bmpCanvas = new Canvas(mCanvasBitmap);
 		bmpCanvas.drawRect(0, 0, mCanvasBitmap.getWidth(), mCanvasBitmap.getHeight(), paint);
-//		if (pseLand) {
-//			int pos;
-//			if (rcDraw.right < rcDraw.bottom) {
-//				pos = rcDraw.right / 2;
-//			}
-//			else {
-//				pos = rcDraw.bottom / 2;
-//			}
-//		}
 
 		for (int i = 0 ; i < 2 ; i ++) {
 			if (mImage[i] == null || rcSrc[i] == null) {
@@ -3080,7 +3003,6 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 
 			}
 		}
-
 
 		// 「スクロールで前後のページへ移動」の設定が有効のとき
 		if ((mScrlNext && !mScrlNextStop) && mEffect == 3) {
@@ -3118,17 +3040,17 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 			int origHeight = 0;
 
 			// 前のページを表示用Bitmapに書き込む
-			if (prevPage > 0 && prevPage < mImageManager.length()) {
+			if (prevPage >= 0 && prevPage < mImageManager.length()) {
 				prevImage = mImageManager.getImageData(prevPage);
 
 				if (prevImage != null) {
 					// 回転対応
 					if (mRotate == 0 || mRotate == 2) {
-						origWidth = prevImage.Width;
-						origHeight = prevImage.Height;
+						origWidth = prevImage.SclWidth;
+						origHeight = prevImage.SclHeight;
 					} else {
-						origWidth = prevImage.Height;
-						origHeight = prevImage.Width;
+						origWidth = prevImage.SclHeight;
+						origHeight = prevImage.SclWidth;
 					}
 					if (prevImage.HalfMode != 0) {
 						origWidth = (origWidth + 1) / 2;
@@ -3142,8 +3064,16 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 					int src_cy = (int) (origHeight * view_cy / pinch_scale / prevImage.FitHeight / 2);
 
 					// 表示開始位置
-					int tmpPos_x = (int) ((tch_x - (mDrawLeft + mDrawWidth[1] + cmgn) - prevImage.SclWidth - mOverScrollX) / scale_x);
-					int tmpPos_y = (int) ((tch_y - (mDrawTop)) / scale_y);
+					int tmpPos_x;
+					int tmpPos_y;
+					if (mTateyomi) {
+						tmpPos_x = (int) ((tch_x - (mDrawLeft)) / scale_x);
+						tmpPos_y = (int) ((tch_y - (mDrawTop) + prevImage.SclHeight - mOverScrollY) / scale_y);
+					}
+					else {
+						tmpPos_x = (int) ((tch_x - (mDrawLeft + mDrawWidth[1] + cmgn) - prevImage.SclWidth - mOverScrollX) / scale_x);
+						tmpPos_y = (int) ((tch_y - (mDrawTop)) / scale_y);
+					}
 
 					RectF rectSrc = new RectF(tmpPos_x - src_cx + offsetX, tmpPos_y - src_cy, tmpPos_x + src_cx + offsetX, tmpPos_y + src_cy);
 					if (cmgn != 0) {
@@ -3171,17 +3101,17 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 			}
 
 			// 前の前のページを表示用Bitmapに書き込む
-			if (prev2Page > 0 && prev2Page < mImageManager.length()) {
+			if (prev2Page >= 0 && prev2Page < mImageManager.length()) {
 				prev2Image = mImageManager.getImageData(prev2Page);
 
 				if (prevImage != null && prev2Image != null) {
 					// 回転対応
 					if (mRotate == 0 || mRotate == 2) {
-						origWidth = prev2Image.Width;
-						origHeight = prev2Image.Height;
+						origWidth = prev2Image.SclWidth;
+						origHeight = prev2Image.SclHeight;
 					} else {
-						origWidth = prev2Image.Height;
-						origHeight = prev2Image.Width;
+						origWidth = prev2Image.SclHeight;
+						origHeight = prev2Image.SclWidth;
 					}
 					if (prev2Image.HalfMode != 0) {
 						origWidth = (origWidth + 1) / 2;
@@ -3189,15 +3119,21 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 
 					scale_x = (float) prev2Image.SclWidth / (float) origWidth;
 					scale_y = (float) prev2Image.SclHeight / (float) origHeight;
-
-
 					// 元サイズ算出
 					int src_cx = (int) (origWidth * view_cx / pinch_scale / prev2Image.FitWidth / 2);
 					int src_cy = (int) (origHeight * view_cy / pinch_scale / prev2Image.FitHeight / 2);
 
 					// 表示開始位置
-					int tmpPos_x = (int) ((tch_x - (mDrawLeft + mDrawWidth[1] + cmgn) - prev2Image.SclWidth - prev2Image.SclWidth - mOverScrollX) / scale_x);
-					int tmpPos_y = (int) ((tch_y - (mDrawTop)) / scale_y);
+					int tmpPos_x;
+					int tmpPos_y;
+					if (mTateyomi) {
+						tmpPos_x = (int) ((tch_x - (mDrawLeft)) / scale_x);
+						tmpPos_y = (int) ((tch_y - (mDrawTop) + prevImage.SclHeight + prev2Image.SclHeight - mOverScrollY) / scale_y);
+					}
+					else {
+						tmpPos_x = (int) ((tch_x - (mDrawLeft + mDrawWidth[1] + cmgn) - prevImage.SclWidth - prev2Image.SclWidth - mOverScrollX) / scale_x);
+						tmpPos_y = (int) ((tch_y - (mDrawTop)) / scale_y);
+					}
 
 					RectF rectSrc = new RectF(tmpPos_x - src_cx + offsetX, tmpPos_y - src_cy, tmpPos_x + src_cx + offsetX, tmpPos_y + src_cy);
 					if (cmgn != 0) {
@@ -3225,17 +3161,17 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 			}
 
 			// 次のページを表示用Bitmapに書き込む
-			if (nextPage > 0 && nextPage < mImageManager.length()) {
+			if (nextPage >= 0 && nextPage < mImageManager.length()) {
 				nextImage = mImageManager.getImageData(nextPage);
 
 				if (nextImage != null) {
 					// 回転対応
 					if (mRotate == 0 || mRotate == 2) {
-						origWidth = nextImage.Width;
-						origHeight = nextImage.Height;
+						origWidth = nextImage.SclWidth;
+						origHeight = nextImage.SclHeight;
 					} else {
-						origWidth = nextImage.Height;
-						origHeight = nextImage.Width;
+						origWidth = nextImage.SclHeight;
+						origHeight = nextImage.SclWidth;
 					}
 					if (nextImage.HalfMode != 0) {
 						origWidth = (origWidth + 1) / 2;
@@ -3249,8 +3185,16 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 					int src_cy = (int) (origHeight * view_cy / pinch_scale / nextImage.FitHeight / 2);
 
 					// 表示開始位置
-					int tmpPos_x = (int) ((tch_x - (mDrawLeft) + nextImage.SclWidth - mOverScrollX) / scale_x);
-					int tmpPos_y = (int) ((tch_y - (mDrawTop)) / scale_y);
+					int tmpPos_x;
+					int tmpPos_y;
+					if (mTateyomi) {
+						tmpPos_x = (int) ((tch_x - (mDrawLeft + mDrawWidth[1] + cmgn)) / scale_x);
+						tmpPos_y = (int) ((tch_y - (mDrawTop) - mDrawHeightMax - mOverScrollY) / scale_y);
+					}
+					else {
+						tmpPos_x = (int) ((tch_x - (mDrawLeft) + nextImage.SclWidth - mOverScrollX) / scale_x);
+						tmpPos_y = (int) ((tch_y - (mDrawTop)) / scale_y);
+					}
 
 					RectF rectSrc = new RectF(tmpPos_x - src_cx, tmpPos_y - src_cy, tmpPos_x + src_cx, tmpPos_y + src_cy);
 					if (cmgn != 0) {
@@ -3277,19 +3221,18 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 				}
 			}
 
-
 			// 次の次のページを表示用Bitmapに書き込む
-			if (next2Page > 0 && next2Page < mImageManager.length()) {
+			if (next2Page >= 0 && next2Page < mImageManager.length()) {
 				next2Image = mImageManager.getImageData(next2Page);
 
-				if (next2Image != null && next2Image != null) {
+				if (nextImage != null && next2Image != null) {
 					// 回転対応
 					if (mRotate == 0 || mRotate == 2) {
-						origWidth = next2Image.Width;
-						origHeight = next2Image.Height;
+						origWidth = next2Image.SclWidth;
+						origHeight = next2Image.SclHeight;
 					} else {
-						origWidth = next2Image.Height;
-						origHeight = next2Image.Width;
+						origWidth = next2Image.SclHeight;
+						origHeight = next2Image.SclWidth;
 					}
 					if (next2Image.HalfMode != 0) {
 						origWidth = (origWidth + 1) / 2;
@@ -3303,8 +3246,16 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 					int src_cy = (int) (origHeight * view_cy / pinch_scale / next2Image.FitHeight / 2);
 
 					// 表示開始位置
-					int tmpPos_x = (int) ((tch_x - (mDrawLeft) + nextImage.SclWidth + next2Image.SclWidth - mOverScrollX) / scale_x);
-					int tmpPos_y = (int) ((tch_y - (mDrawTop)) / scale_y);
+					int tmpPos_x;
+					int tmpPos_y;
+					if (mTateyomi) {
+						tmpPos_x = (int) ((tch_x - (mDrawLeft + mDrawWidth[1] + cmgn)) / scale_x);
+						tmpPos_y = (int) ((tch_y - (mDrawTop) - mDrawHeightMax  - nextImage.SclHeight - mOverScrollY) / scale_y);
+					}
+					else {
+						tmpPos_x = (int) ((tch_x - (mDrawLeft) + nextImage.SclWidth + next2Image.SclWidth - mOverScrollX) / scale_x);
+						tmpPos_y = (int) ((tch_y - (mDrawTop)) / scale_y);
+					}
 
 					RectF rectSrc = new RectF(tmpPos_x - src_cx, tmpPos_y - src_cy, tmpPos_x + src_cx, tmpPos_y + src_cy);
 					if (cmgn != 0) {
@@ -3332,20 +3283,13 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 			}
 		}
 
-
 		canvas.drawBitmap(mCanvasBitmap, 0, 0, null);
-//		if (pseLand) {
-//			canvas.restore();
-//		}
-//		Logcat.d(logLevel, "left=" + rcDraw.left + ", top=" + rcDraw.top + ", right=" + rcDraw.right + ", bottom=" + rcDraw.bottom);
 	}
 
 	// 表示するルーペのサイズ
 	public void updateZoomView() {
 		int cx = getWidth();
 		int cy = getHeight();
-		// mZoomView = (cx < cy ? cx : cy) / 8 * 5;
-		//mZoomView = (cx > cy ? cx : cy) / 16 * 7;
 		mZoomView = (cx > cy ? cx : cy) / 16 * (7 + mLoupeSize);
 	}
 
@@ -3384,8 +3328,8 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 					mZoomMode = (mZoomMode & 0xF0) | ZOOM_LEFT;
 				}
 			}
-			this.updateNotify();
 		}
+		this.updateNotify();
 		return;
 	}
 
@@ -3402,7 +3346,11 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 			cy = getWidth();
 		}
 
-//		mZoomFlag = mode;
+		// 診断用: ルーペ(拡大表示)の表示/解除の記録
+		if (mode != (mZoomMode != ZOOM_NONE))
+		Logcat.w(Logcat.LOG_LEVEL_WARN, "[DBG] ルーペ切替. mode=" + mode + " 旧zoomMode=" + mZoomMode + " touch=" + mTouchX + "," + mTouchY
+				+ " page0=" + (mImage[0] != null ? mImage[0].Page : -1) + " page1=" + (mImage[1] != null ? mImage[1].Page : -1)
+				+ " effectRate=" + mEffectRate + " viewSw=" + mViewSw);
 		if (mode) {
 			mZoomMode = ZOOM_NONE;
 			// 拡大表示の位置を決める
@@ -3514,13 +3462,14 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 
 	@Override
 	public boolean handleMessage(Message msg) {
-		int logLevel = Logcat.LOG_LEVEL_WARN;
+		if (msg == null) {
+			return false;
+		}
 
 		// 再描画通知
 		switch (msg.what) {
 			case HMSG_ATTENUATE:
 			{
-//				Logcat.d(logLevel, "att_count=" + msg.arg1 + ", lastcnt=" + mAttenuateCount);
 				if (msg.arg1 == mAttenuateCount) {
 					// 最後に登録したメッセージ
 					if (mOverScrollX > 0) {
@@ -3536,91 +3485,57 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 							mOverScrollX = 0;
 						}
 					}
-					updateNotify();
-					if (mOverScrollX != 0) {
-						long NextTime = SystemClock.uptimeMillis() + ATTENUATE_TERM;
-						Message nextmsg = mHandler.obtainMessage(HMSG_ATTENUATE);
-						nextmsg.arg1 = ++ mAttenuateCount;
-						mHandler.sendMessageAtTime(nextmsg, NextTime);
+
+					if (mOverScrollY > 0) {
+						// 8段階で減衰
+						mOverScrollY -= mOverScrollMax / 8;
+						if (mOverScrollY < 0) {
+							mOverScrollY = 0;
+						}
 					}
-//					Logcat.d(logLevel, "overScroll=" + mOverScrollX);
+					else if (mOverScrollY < 0) {
+						mOverScrollY += mOverScrollMax / 8;
+						if (mOverScrollY > 0) {
+							mOverScrollY = 0;
+						}
+					}
+					updateNotify();
+					if (mOverScrollX != 0 || mOverScrollY != 0) {
+						long nextTime = SystemClock.uptimeMillis() + ATTENUATE_TERM;
+						Message nextMsg = mHandler.obtainMessage(HMSG_ATTENUATE);
+						nextMsg.arg1 = ++mAttenuateCount;
+						mHandler.sendMessageAtTime(nextMsg, nextTime);
+					}
 				}
 				break;
 			}
 			case HMSG_MOMENTIUM:
 			{
 				// 慣性スクロール
-				if (mMomentiumMsg == msg) {
-//					Logcat.d(logLevel, "num=" + mMomentiumNum + ", X=" + mMomentiumX + ", Y=" + mMomentiumY);
-					long NextTime = SystemClock.uptimeMillis() + MOMENTIUM_TERM;
-					// 最後に登録したメッセージから変化なし
-//					long now = SystemClock.uptimeMillis();
-//					mMomentiumTime = now;
-
-//					int drain = term * 10 / 10 * msg.arg1;
-//					int dec = term * drain / 10 / 2;	// 10msec毎に1減らす
-//					float sx = mMomentiumX * term - dec;
-//					float sy = mMomentiumY * term - dec;
-
-					mMomentiumNum ++;
-					// 時間が経つほど減速率を上げる
-					//int drain = (mMomentiumNum / 8) ^ 2 / 200 / msg.arg1; //mMomentiumNum;// (mMomentiumNum / 2) ^ 2 / 50;
-
-					// 時間が経つほど減速率を上げるその2
-					int drain = 0;
-//					if (mMomentDrain != 0) {
-//						 drain = mMomentiumNum / mMomentDrain;// / msg.arg1;
-//					}
-					if (mMomentDrain == 0) {
-						;
-					}
-					else if (mMomentDrain <= 4) {
-						 // 毎ターン4～1ずつ減らす
-						 drain = 5 - mMomentDrain;
-					}
-					else if (mMomentiumNum % (mMomentDrain - 3) == 0) {
-						 // 周期的に1減らす
-						 drain = 1;//
-					}
-
-					// 等速な減速率
-					// int drain = 20;
-
-
-					// 横方向のスクロール位置
-					if ((Math.abs(mMomentiumX) > drain)) {
-						mMomentiumX = (Math.abs(mMomentiumX) - drain) * (mMomentiumX >= 0 ? 1 : -1);
-					}
-					else {
-						mMomentiumX = 0;
-					}
-					// 縦方向のスクロール位置
-					if ((Math.abs(mMomentiumY) > drain)) {
-						mMomentiumY = (Math.abs(mMomentiumY) - drain) * (mMomentiumY >= 0 ? 1 : -1);
-					}
-					else {
-						mMomentiumY = 0;
-					}
-
-					// スクロール位置とスクロール結果の判定
-					float sx = mMomentiumX;// * msg.arg1;
-					float sy = mMomentiumY;// * msg.arg1;
-					int ox = (int)mDrawLeft;
-					int oy = (int)mDrawTop;
-					scrollMove(sx, sy, msg.arg1, false);
-					// 次のメッセージ
-					if ((ox != (int)mDrawLeft || oy != (int)mDrawTop)
-								&& (Math.abs(mMomentiumX) >= 2.0f || Math.abs(mMomentiumY) >= 2.0f)) {
-						mMomentiumMsg = mHandler.obtainMessage(HMSG_MOMENTIUM, msg.arg1, msg.arg2);
-						mHandler.sendMessageAtTime(mMomentiumMsg, NextTime);
-					}
-//					Logcat.d(logLevel, "x=" + mMomentiumX + ", y=" + mMomentiumY);
-				}
+				handleMomentumMessage(msg);
 				break;
 			}
 			case DEF.HMSG_WORKSTREAM:
+			{
 				// ファイルアクセスの表示
 				return true;
+			}
+			case HMSG_PREVNEXTPAGE:
+			{
+				if (mParentAct != null) {
+					if (msg.arg1 == PREVPAGE) {
+						mParentAct.prevPage();
+					}
+					else {
+						mParentAct.nextPage();
+					}
+				}
+				break;
+			}
+			default:
+			{
+				break;
+			}
 		}
 		return false;
 	}
@@ -3629,5 +3544,605 @@ public class MyImageView extends SurfaceView implements SurfaceHolder.Callback, 
 	public void onUpdateArea(short areatype, boolean isRealtime) {
 		// サムネイルページ選択の描画更新通知
 		update(false);
+	}
+
+	public void ViewTapSw(boolean sw) {
+		mViewTapSw = sw;
+		updateNotify();
+	}
+
+	public void ViewFloatingIconCursorSw(boolean sw) {
+		mViewFloatingIconSw = sw;
+		updateNotify();
+	}
+
+	public void ViewOff(boolean sw) {
+		mViewSw = sw;
+		updateNotify();
+	}
+
+	private Canvas obtainWorkCanvas(Bitmap targetBitmap) {
+		if (targetBitmap == null || targetBitmap.isRecycled()) {
+			return null;
+		}
+		if (mWorkCanvas == null || mWorkCanvasBitmap != targetBitmap) {
+			mWorkCanvas = new Canvas(targetBitmap);
+			mWorkCanvasBitmap = targetBitmap;
+		}
+		return mWorkCanvas;
+	}
+
+	private int[] getPageTransitionGradColors(int baseColor) {
+		int rgb = baseColor & 0x00FFFFFF;
+		if (mCachedPageGradColors == null || mCachedGradBaseColor != baseColor) {
+			mCachedGradBaseColor = baseColor;
+			mCachedPageGradColors = new int[] {
+				0x88000000 | rgb,
+				0xCC000000 | rgb,
+				0xEE000000 | rgb,
+				0xFF000000 | rgb
+			};
+		}
+		return mCachedPageGradColors;
+	}
+
+	private GradientDrawable obtainPageGrad(boolean isPrev, GradientDrawable.Orientation orientation, int[] colors) {
+		GradientDrawable current = isPrev ? mPrevGradDrawable : mNextGradDrawable;
+		GradientDrawable.Orientation curOri = isPrev ? mPrevGradOrientation : mNextGradOrientation;
+		if (current == null || curOri != orientation) {
+			current = new GradientDrawable(orientation, colors);
+			if (isPrev) {
+				mPrevGradDrawable = current;
+				mPrevGradOrientation = orientation;
+			}
+			else {
+				mNextGradDrawable = current;
+				mNextGradOrientation = orientation;
+			}
+		}
+		else {
+			current.setColors(colors);
+		}
+		return current;
+	}
+
+	private void sendPrevNextPageMessage(int pageDir) {
+		Message msg = mHandler.obtainMessage(HMSG_PREVNEXTPAGE, pageDir, 0);
+		mHandler.sendMessage(msg);
+	}
+
+	private static final int[] CENTER_SHADOW_COLORS = {
+		0x00000000, 0x06000000, 0x10000000, 0x30000000, 0x80000000
+	};
+
+	private void drawCenterGapAndShadow(Canvas canvas, Paint paint,
+		int drawLeft, int drawTop, int drawWidth0, int drawWidth1,
+		int drawHeight1, int drawWidthSum, int drawHeightMax) {
+		if (mImage[1] == null) {
+			return;
+		}
+
+		int center = 0;
+		if (mIsMargin && mCenter > 0) {
+			paint.setColor(mCenColor);
+			canvas.drawRect(drawLeft + drawWidth1, drawTop, drawLeft + drawWidth1 + mCenter, drawTop + drawHeightMax, paint);
+			center = mCenter;
+		}
+
+		if (mIsShadow && mShadow > 0) {
+			int gradCx = ((drawWidth0 + drawWidth1) / 2 * mShadow) / 100;
+			int gradCy = (drawHeightMax * mShadow) / 100;
+			int x1, x2, y1, y2;
+
+			if (mTateyomi) {
+				x1 = drawLeft;
+				x2 = x1 + drawWidth0;
+				y1 = drawTop + drawHeightMax - gradCy;
+				y2 = y1 + gradCx;
+			}
+			else {
+				x1 = drawLeft + drawWidth1 + center;
+				x2 = x1 + gradCx;
+				y1 = drawTop;
+				y2 = y1 + drawHeightMax;
+			}
+			GradientDrawable gradRightLeft = new GradientDrawable(GradientDrawable.Orientation.RIGHT_LEFT, CENTER_SHADOW_COLORS);
+			mDrawRect.set(x1, y1, x2, y2);
+			gradRightLeft.setBounds(mDrawRect);
+			gradRightLeft.draw(canvas);
+
+			if (mTateyomi) {
+				x1 = drawLeft;
+				x2 = x1 + drawWidth0;
+				y1 = drawTop + drawHeight1 - gradCy;
+				y2 = y1 + gradCx;
+			}
+			else {
+				x1 = drawLeft + drawWidth1 - gradCx;
+				x2 = x1 + gradCx;
+				y1 = drawTop;
+				y2 = y1 + drawHeightMax;
+			}
+			GradientDrawable gradLeftRight = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, CENTER_SHADOW_COLORS);
+			mDrawRect.set(x1, y1, x2, y2);
+			gradLeftRight.setBounds(mDrawRect);
+			gradLeftRight.draw(canvas);
+		}
+	}
+
+	private void drawOverScrollEdge(Canvas canvas, int cx, int cy) {
+		if (mOverScrollMax == 0) {
+			return;
+		}
+		if ((!mScrlNext || mScrlNextStop) && (mOverScrollX != 0 || mOverScrollY != 0)) {
+			int gradCx = Math.min(cx, cy) / 20;
+			int x1, x2, y1, y2;
+			int baseRgb = mGuiColor & 0x00FFFFFF;
+			int[] colors = {
+				0,
+				0x06000000 | baseRgb,
+				0x10000000 | baseRgb,
+				0x30000000 | baseRgb,
+				0x80000000 | baseRgb
+			};
+
+			if (mOverScrollX < 0) {
+				x1 = cx + gradCx * mOverScrollX / mOverScrollMax;
+				x2 = cx;
+				GradientDrawable grad = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, colors);
+				mDrawRect.set(x1, 0, x2, cy);
+				grad.setBounds(mDrawRect);
+				grad.draw(canvas);
+			}
+			else if (mOverScrollX > 0) {
+				x1 = 0;
+				x2 = gradCx * mOverScrollX / mOverScrollMax;
+				GradientDrawable grad = new GradientDrawable(GradientDrawable.Orientation.RIGHT_LEFT, colors);
+				mDrawRect.set(x1, 0, x2, cy);
+				grad.setBounds(mDrawRect);
+				grad.draw(canvas);
+			}
+
+			if (mOverScrollY < 0) {
+				y1 = cy + gradCx * mOverScrollY / mOverScrollMax;
+				y2 = cy;
+				GradientDrawable grad = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, colors);
+				mDrawRect.set(0, y1, cx, y2);
+				grad.setBounds(mDrawRect);
+				grad.draw(canvas);
+			}
+			else if (mOverScrollY > 0) {
+				y1 = 0;
+				y2 = gradCx * mOverScrollY / mOverScrollMax;
+				GradientDrawable grad = new GradientDrawable(GradientDrawable.Orientation.RIGHT_LEFT, colors);
+				mDrawRect.set(0, y1, cx, y2);
+				grad.setBounds(mDrawRect);
+				grad.draw(canvas);
+			}
+		}
+	}
+
+	// ルーペ機能/ズームの描画
+	private void drawLoupeFrameAndContent(Canvas canvas, int zoomMode, int cx, int cy, int touchX, int touchY) {
+		if (zoomMode == ZOOM_NONE || mParentAct == null || !mParentAct.isZoomCheck() || mViewSw) {
+			return;
+		}
+		Rect rcDst = getZoomAreaRect(zoomMode, ZOOM_GAP, mZoomView, cx, cy, mDrawRect);
+		mLoupeFramePaint.setStyle(Paint.Style.FILL);
+		mLoupeFramePaint.setColor(Color.BLACK);
+		canvas.drawRect(rcDst.left - ZOOM_FRAME, rcDst.top - ZOOM_FRAME, rcDst.right + ZOOM_FRAME, rcDst.bottom + ZOOM_FRAME, mLoupeFramePaint);
+		// ルーペ用のビットマップを作成
+		drawZoomArea(canvas, rcDst, touchX, touchY);
+	}
+
+	private int getRotatedWidth(ImageData img, int rotate) {
+		return (rotate == 0 || rotate == 2) ? img.SclWidth : img.SclHeight;
+	}
+
+	private int getRotatedHeight(ImageData img, int rotate) {
+		return (rotate == 0 || rotate == 2) ? img.SclHeight : img.SclWidth;
+	}
+
+	// 単体のズーム画像を描画
+	private void drawSingleZoomPage(Canvas workCanvas, Bitmap targetBitmap, ImageData targetImg,
+		int origWidth, int origHeight, int offsetX, double centerX, double centerY,
+		double halfSrcW, double halfSrcH, Rect rcDraw, int maxDstHeight) {
+		if (workCanvas == null || targetImg == null || origWidth <= 0 || origHeight <= 0) {
+			return;
+		}
+
+		float left = (float) (centerX - halfSrcW + offsetX);
+		float top = (float) (centerY - halfSrcH);
+		float right = (float) (centerX + halfSrcW + offsetX);
+		float bottom = (float) (centerY + halfSrcH);
+
+		if (0.0f <= right && left < (origWidth + offsetX) && 0.0f <= bottom && top < origHeight) {
+			mZoomSrcRect.set(left, top, right, bottom);
+			int dstHeight = Math.min(rcDraw.bottom - rcDraw.top, maxDstHeight);
+			// 拡大描画処理
+			CallImgLibrary.ImageScaleDraw(mActivity, mHandler, mCacheIndex, targetImg.Page, mRotate
+					, Math.round(mZoomSrcRect.left), Math.round(mZoomSrcRect.top), Math.round(mZoomSrcRect.right - mZoomSrcRect.left), Math.round(mZoomSrcRect.bottom - mZoomSrcRect.top)
+					, 0, 0, rcDraw.right - rcDraw.left, dstHeight, 0
+					, targetBitmap
+					, targetImg.CutLeft, targetImg.CutRight, targetImg.CutTop, targetImg.CutBottom);
+		}
+	}
+
+	// ルーペ用のビットマップを書き込む
+	private void drawAdjacentZoomPage(Canvas workCanvas, Bitmap targetBitmap, int pageIndex, boolean isPrev, int slotOffset,
+		int tchX, int tchY, int cmgn, Rect rcDraw, int maxDstHeight) {
+		if (pageIndex < 0 || pageIndex >= mImageManager.length()) {
+			return;
+		}
+
+		ImageData pageImg = mImageManager.getImageData(pageIndex);
+		if (pageImg == null) {
+			return;
+		}
+
+		int origWidth = getRotatedWidth(pageImg, mRotate);
+		int origHeight = getRotatedHeight(pageImg, mRotate);
+		int offsetX = 0;
+		if (pageImg.HalfMode != 0) {
+			origWidth = (origWidth + 1) / 2;
+			if (pageImg.HalfMode == 2) {
+				offsetX = origWidth;
+			}
+		}
+		if (origWidth <= 0 || origHeight <= 0 || pageImg.SclWidth <= 0 || pageImg.SclHeight <= 0) {
+			return;
+		}
+
+		float scaleX = (float) pageImg.SclWidth / (float) origWidth;
+		float scaleY = (float) pageImg.SclHeight / (float) origHeight;
+		if (scaleX == 0.0f || scaleY == 0.0f) {
+			return;
+		}
+
+		double halfSrcW;
+		double halfSrcH;
+		int dstW = rcDraw.right - rcDraw.left;
+		int dstH = rcDraw.bottom - rcDraw.top;
+		if (DEF.ZOOMTYPE_ORIG10 <= mZoomType && mZoomType <= DEF.ZOOMTYPE_ORIG20) {
+			double factor = 1.0 + ((mZoomType - DEF.ZOOMTYPE_ORIG10) * 1.0);
+			halfSrcW = dstW / factor / 2.0;
+			halfSrcH = dstH / factor / 2.0;
+		}
+		else {
+			double factor = 1.5 + ((mZoomType - DEF.ZOOMTYPE_DISP15) * 0.5);
+			halfSrcW = (dstW / factor / 2.0) * origWidth / pageImg.SclWidth;
+			halfSrcH = (dstH / factor / 2.0) * origHeight / pageImg.SclHeight;
+		}
+
+		// 隣接ページ分のオフセットを安全に算出(参照対象が null の場合は 0 扱い)
+		int adjacentSpanX = 0;
+		int adjacentSpanY = 0;
+		if (isPrev) {
+			if (slotOffset == 1) {
+				ImageData p1 = mImageManager.getImageData(pageIndex);
+				ImageData n1 = mImageManager.getImageData(pageIndex + 1);
+				if (mTateyomi && n1 != null) {
+					adjacentSpanY = n1.SclHeight;
+				}
+				else if (!mTateyomi && p1 != null) {
+					adjacentSpanX = -p1.SclWidth;
+				}
+			}
+			else if (slotOffset == 2) {
+				ImageData p1 = mImageManager.getImageData(pageIndex + 1);
+				ImageData p2 = pageImg;
+				ImageData n1 = mImageManager.getImageData(pageIndex + 2);
+				ImageData n2 = mImageManager.getImageData(pageIndex + 3);
+				if (mTateyomi && n1 != null && n2 != null) {
+					adjacentSpanY = n1.SclHeight + n2.SclHeight;
+				}
+				else if (!mTateyomi && p1 != null && p2 != null) {
+					adjacentSpanX = -(p1.SclWidth + p2.SclWidth);
+				}
+			}
+		}
+		else {
+			if (slotOffset == 1) {
+				if (mTateyomi) {
+					adjacentSpanY = -mDrawHeightMax;
+				}
+				else {
+					adjacentSpanX = pageImg.SclWidth;
+				}
+			}
+			else if (slotOffset == 2) {
+				ImageData n1 = mImageManager.getImageData(pageIndex - 1);
+				ImageData p1 = mImageManager.getImageData(pageIndex - 2);
+				if (mTateyomi && p1 != null) {
+					adjacentSpanY = -mDrawHeightMax - p1.SclHeight;
+				}
+				else if (!mTateyomi && n1 != null) {
+					adjacentSpanX = n1.SclWidth + pageImg.SclWidth;
+				}
+			}
+		}
+
+		double posX;
+		double posY;
+		if (mTateyomi) {
+			float baseLeft = isPrev ? mDrawLeft : (mDrawLeft + mDrawWidth[1] + cmgn);
+			posX = (tchX - baseLeft) / scaleX;
+			posY = (tchY - mDrawTop + adjacentSpanY - mOverScrollY) / scaleY;
+		}
+		else {
+			float baseLeft = isPrev ? (mDrawLeft + mDrawWidth[1] + cmgn) : mDrawLeft;
+			posX = (tchX - baseLeft + adjacentSpanX - mOverScrollX) / scaleX;
+			posY = (tchY - mDrawTop) / scaleY;
+		}
+		// 単体のズーム画像を描画
+		drawSingleZoomPage(workCanvas, targetBitmap, pageImg, origWidth, origHeight, offsetX, posX, posY, halfSrcW, halfSrcH, rcDraw, maxDstHeight);
+	}
+
+	// ルーペ用のビットマップを作成
+	public void drawZoomArea(Canvas canvas, Rect rcDraw, int tch_x, int tch_y) {
+		mCcmBmpValid = false;
+		if (canvas == null || rcDraw == null) {
+			return;
+		}
+
+		Bitmap targetBmp = getCanvasBitmapSnapshot();
+		Canvas workCanvas = obtainWorkCanvas(targetBmp);
+		if (workCanvas == null || targetBmp == null) {
+			return;
+		}
+
+		int[] orgWidth = {0, 0};
+		int[] orgHeight = {0, 0};
+		int offsetX = 0;
+
+		// 半分表示の幅補正と回転対応
+		if (mImage[0] != null) {
+			// 回転対応
+			orgWidth[0] = getRotatedWidth(mImage[0], mRotate);
+			orgHeight[0] = getRotatedHeight(mImage[0], mRotate);
+			// 幅補正
+			if (mImage[0].HalfMode != 0) {
+				orgWidth[0] = (orgWidth[0] + 1) / 2;
+				// 開始位置
+				if (mImage[0].HalfMode == 2) {
+					offsetX = orgWidth[0];
+				}
+			}
+		}
+		if (mImage[1] != null) {
+			// 回転対応
+			orgWidth[1] = getRotatedWidth(mImage[1], mRotate);
+			orgHeight[1] = getRotatedHeight(mImage[1], mRotate);
+			if (mImage[1].HalfMode != 0) {
+				orgWidth[1] = (orgWidth[1] + 1) / 2;
+			}
+		}
+
+		float scaleX;
+		int orgCyMax;
+		if (mImage[1] == null) {
+			if (mImage[0] == null || orgWidth[0] <= 0 || orgHeight[0] <= 0) {
+				return;
+			}
+			scaleX = (float) mImage[0].SclWidth / (float) orgWidth[0];
+			orgCyMax = orgHeight[0];
+		}
+		else {
+			if (orgWidth[0] <= 0 || orgWidth[1] <= 0) {
+				return;
+			}
+			float scaleX1 = (float) mImage[0].SclWidth / (float) orgWidth[0];
+			float scaleX2 = (float) mImage[1].SclWidth / (float) orgWidth[1];
+			scaleX = Math.min(scaleX1, scaleX2);
+			orgCyMax = Math.max(orgHeight[0], orgHeight[1]);
+		}
+		float scaleY = (orgCyMax > 0) ? ((float) mDrawHeightMax / (float) orgCyMax) : 1.0f;
+
+		int dstW = rcDraw.right - rcDraw.left;
+		int dstH = rcDraw.bottom - rcDraw.top;
+		if (dstW <= 0 || dstH <= 0) {
+			return;
+		}
+
+		double srcCx;
+		double srcCy;
+		// 元サイズ算出
+		if (DEF.ZOOMTYPE_ORIG10 <= mZoomType && mZoomType <= DEF.ZOOMTYPE_ORIG20) {
+			double factor = 1.0 + ((mZoomType - DEF.ZOOMTYPE_ORIG10) * 1.0);
+			srcCx = dstW / factor / 2.0;
+			srcCy = dstH / factor / 2.0;
+		}
+		else {
+			double factor = 1.5 + ((mZoomType - DEF.ZOOMTYPE_DISP15) * 0.5);
+			srcCx = dstW / factor / 2.0;
+			srcCy = dstH / factor / 2.0;
+		}
+
+		mDrawPaint.setColor(mMgnColor);
+		workCanvas.drawRect(0, 0, dstW, dstH, mDrawPaint);
+
+		int cmgn = (mDrawWidth[1] == 0 ? 0 : mCenter);
+		// 「スクロールで前後のページへ移動」の設定が有効ならスクロール分を補正する
+		float scrlOffX = ((mScrlNext && !mScrlNextStop) && mEffect == 3) ? mOverScrollX : 0.0f;
+		float scrlOffY = ((mScrlNext && !mScrlNextStop) && mEffect == 3) ? mOverScrollY : 0.0f;
+
+		if (mImage[0] != null && mImage[0].SclWidth > 0 && mImage[0].SclHeight > 0) {
+			// 高さを拡大していた場合は拡大率を上げる
+			float fitScale1 = 1.0f;
+			if (mImage[1] != null && mImage[1].SclHeight == mImage[0].SclHeight
+				&& orgHeight[0] > 0 && orgHeight[0] < orgHeight[1]) {
+				fitScale1 = (float) orgHeight[1] / (float) orgHeight[0];
+			}
+			double posX0 = (tch_x - (mDrawLeft + mDrawWidth[1] + cmgn) - scrlOffX) / scaleX / fitScale1;
+			double posY0 = (tch_y - mDrawTop - scrlOffY) / scaleY / fitScale1;
+			double halfW0 = srcCx * orgWidth[0] / mImage[0].SclWidth;
+			double halfH0 = srcCy * orgHeight[0] / mImage[0].SclHeight;
+			// 単体のズーム画像を描画
+			drawSingleZoomPage(workCanvas, targetBmp, mImage[0], orgWidth[0], orgHeight[0], offsetX, posX0, posY0, halfW0, halfH0, rcDraw, mDispHeight);
+		}
+
+		if (mImage[1] != null && mDrawWidth[1] > 0 && mImage[1].SclWidth > 0 && mImage[1].SclHeight > 0) {
+			// 高さを拡大していた場合は拡大率を上げる
+			float fitScale2 = 1.0f;
+			if (mImage[0] != null && mImage[1].SclHeight == mImage[0].SclHeight
+				&& orgHeight[1] > 0 && orgHeight[0] > orgHeight[1]) {
+				fitScale2 = (float) orgHeight[0] / (float) orgHeight[1];
+			}
+			double posX1 = (tch_x - mDrawLeft - scrlOffX) / scaleX / fitScale2;
+			double posY1 = (tch_y - mDrawTop - scrlOffY) / scaleY / fitScale2;
+			double halfW1 = srcCx * orgWidth[1] / mImage[1].SclWidth;
+			double halfH1 = srcCy * orgHeight[1] / mImage[1].SclHeight;
+			// 単体のズーム画像を描画
+			drawSingleZoomPage(workCanvas, targetBmp, mImage[1], orgWidth[1], orgHeight[1], 0, posX1, posY1, halfW1, halfH1, rcDraw, mDispHeight);
+		}
+
+		// 「スクロールで前後のページへ移動」の設定が有効のとき
+		if ((mScrlNext && !mScrlNextStop) && mEffect == 3 && mImageManager != null) {
+			int prevPage = -1;
+			int nextPage = -1;
+			// 前のページと次のページのページ番号を求める
+			if (mImage[0] != null && mImage[1] == null) {
+				prevPage = mImage[0].Page - 1;
+				nextPage = mImage[0].Page + 1;
+			}
+			else if (mImage[0] == null && mImage[1] != null) {
+				prevPage = mImage[1].Page - 1;
+				nextPage = mImage[1].Page + 1;
+			}
+			else if (mImage[0] != null && mImage[1] != null) {
+				prevPage = Math.min(mImage[0].Page, mImage[1].Page) - 1;
+				nextPage = Math.max(mImage[0].Page, mImage[1].Page) + 1;
+			}
+
+			// 前のページを表示用Bitmapに書き込む
+			drawAdjacentZoomPage(workCanvas, targetBmp, prevPage, true, 1, tch_x, tch_y, cmgn, rcDraw, mDispHeight);
+			// 前の前のページを表示用Bitmapに書き込む
+			drawAdjacentZoomPage(workCanvas, targetBmp, prevPage - 1, true, 2, tch_x, tch_y, cmgn, rcDraw, mDispHeight);
+			// 次のページを表示用Bitmapに書き込む
+			drawAdjacentZoomPage(workCanvas, targetBmp, nextPage, false, 1, tch_x, tch_y, cmgn, rcDraw, mDispHeight);
+			// 次の次のページを表示用Bitmapに書き込む
+			drawAdjacentZoomPage(workCanvas, targetBmp, nextPage + 1, false, 2, tch_x, tch_y, cmgn, rcDraw, mDispHeight);
+		}
+
+		mWorkRect.set(0, 0, dstW, dstH);
+		canvas.drawBitmap(targetBmp, mWorkRect, rcDraw, null);
+	}
+
+	// 表示幅・高さ・マージン・画面端固定指定(mDisplayPosition)を反映して X 座標を補正する
+	private float clampDrawLeft(float left, int dispW, int viewW, int mgnLeft, int mgnRight) {
+		float minLeft = dispW - viewW - mgnRight;
+		float maxLeft = mgnLeft;
+		float result = left;
+		if (result < minLeft) {
+			result = minLeft;
+		}
+		if (result > maxLeft) {
+			result = maxLeft;
+		}
+		if ((mDisplayPosition == POS_LEFT || mDisplayPosition == POS_TOP_LEFT || mDisplayPosition == POS_BOTTOM_LEFT)
+			&& mgnLeft > 0) {
+			result = 0.0f;
+		}
+		if ((mDisplayPosition == POS_RIGHT || mDisplayPosition == POS_TOP_RIGHT || mDisplayPosition == POS_BOTTOM_RIGHT)
+			&& mgnRight > 0) {
+			result = dispW - viewW;
+		}
+		return result;
+	}
+
+	// 表示幅・高さ・マージン・画面端固定指定(mDisplayPosition)を反映して Y 座標を補正する
+	private float clampDrawTop(float top, int dispH, int viewH, int mgnTop, int mgnBottom) {
+		float minTop = dispH - viewH - mgnBottom;
+		float maxTop = mgnTop;
+		float result = top;
+		if (result < minTop) {
+			result = minTop;
+		}
+		if (result > maxTop) {
+			result = maxTop;
+		}
+		if ((mDisplayPosition == POS_TOP || mDisplayPosition == POS_TOP_LEFT || mDisplayPosition == POS_TOP_RIGHT)
+			&& mgnTop > 0) {
+			result = 0.0f;
+		}
+		if ((mDisplayPosition == POS_BOTTOM || mDisplayPosition == POS_BOTTOM_LEFT || mDisplayPosition == POS_BOTTOM_RIGHT)
+			&& mgnBottom > 0) {
+			result = dispH - viewH;
+		}
+		return result;
+	}
+
+	private void handleMomentumMessage(Message msg) {
+		// 慣性スクロール
+		int gen = msg.arg2;
+		if (gen != mMomentiumGeneration) {
+			return;
+		}
+
+		mMomentiumNum++;
+		// 時間が経つほど減速率を上げる
+		int drain = 0;
+		if (mMomentDrain > 0 && mMomentDrain <= 4) {
+			 // 毎ターン4～1ずつ減らす
+			drain = 5 - mMomentDrain;
+		}
+		else if (mMomentDrain > 4 && (mMomentiumNum % (mMomentDrain - 3) == 0)) {
+			 // 周期的に1減らす
+			drain = 1;
+		}
+		// 横方向のスクロール位置
+		if (Math.abs(mMomentiumX) > drain) {
+			mMomentiumX = (Math.abs(mMomentiumX) - drain) * (mMomentiumX >= 0 ? 1.0f : -1.0f);
+		}
+		else {
+			mMomentiumX = 0.0f;
+		}
+		// 縦方向のスクロール位置
+		if (Math.abs(mMomentiumY) > drain) {
+			mMomentiumY = (Math.abs(mMomentiumY) - drain) * (mMomentiumY >= 0 ? 1.0f : -1.0f);
+		}
+		else {
+			mMomentiumY = 0.0f;
+		}
+
+		// スクロール位置とスクロール結果の判定
+		scrollMove(mMomentiumX, mMomentiumY, msg.arg1, mInertiaScroll);
+		// 次のメッセージ
+		if (Math.abs(mMomentiumX) >= 2.0f || Math.abs(mMomentiumY) >= 2.0f) {
+			long nextTime = SystemClock.uptimeMillis() + MOMENTIUM_TERM;
+			Message nextMsg = mHandler.obtainMessage(HMSG_MOMENTIUM, msg.arg1, gen);
+			mMomentiumMsg = nextMsg;
+			mHandler.sendMessageAtTime(nextMsg, nextTime);
+		}
+		else {
+			mMomentiumMsg = null;
+		}
+	}
+
+	// ページ表示レイアウトとスクロールステップ計算をまとめる補助クラス
+	public final class ScrollLayoutCalculator {
+		public float clampX(float left, int dispW, int viewW, int mgnLeft, int mgnRight, int displayPos) {
+			float minLeft = dispW - viewW - mgnRight;
+			float maxLeft = mgnLeft;
+			float res = Math.max(minLeft, Math.min(maxLeft, left));
+			if ((displayPos == 3 || displayPos == 5 || displayPos == 7) && mgnLeft > 0) {
+				res = 0.0f;
+			}
+			if ((displayPos == 4 || displayPos == 6 || displayPos == 8) && mgnRight > 0) {
+				res = dispW - viewW;
+			}
+			return res;
+		}
+	}
+
+	// ルーペ・ピンチズームの元画像切り出し領域計算と描画をまとめる補助クラス
+	public final class ZoomRenderer {
+		public int getRotatedDimension(int width, int height, int rotate, boolean wantHeight) {
+			boolean swap = (rotate == 1 || rotate == 3);
+			if (!wantHeight) {
+				return swap ? height : width;
+			}
+			return swap ? width : height;
+		}
 	}
 }

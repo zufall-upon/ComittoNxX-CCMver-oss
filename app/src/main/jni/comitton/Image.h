@@ -1,6 +1,7 @@
 //#define DEBUG
 #include <jni.h>
 #include "common.h"
+#include <memory>
 
 #define  LOG_TAG    "comitton_img"
 #define  LOGD(...)  __android_log_print(ANDROID_LOG_DEBUG,LOG_TAG,__VA_ARGS__)
@@ -103,7 +104,7 @@ typedef struct buff_manage {
 	long		Size;
     /** Scale変更をした回数 */
 	long		Count;
-	LONG		*Buff;
+	std::unique_ptr<LONG[]> Buff;
 } BUFFMNG;
 
 #define TYPE_ORIGINAL	1
@@ -119,6 +120,7 @@ typedef struct buff_manage {
 #define BMPMARGIN_SPECIAL   4
 #define BMPMARGIN_OVERKILL  5
 #define BMPMARGIN_IGNORE_ASPECT_RATIO  6
+#define BMPMARGIN_CUSTOM  7
 
 #define MARGIN_COLOR_WHITE_AND_BLACK	0
 #define MARGIN_COLOR_ALL_COLORS     	1
@@ -157,9 +159,11 @@ int ScaleMemInit(int);
 int ScaleMemAlloc(int, int, int);
 
 int DrawScaleBitmap(int, int, int, int, int, int, int, int, int, int, int, void *, int, int, int, int, IMAGEDATA *, int, int, int, int);
+int DrawScaleBitmap565(int, int, int, int, int, int, int, int, int, int, int, void *, int, int, int, int, IMAGEDATA *, int, int, int, int);
 int DrawBitmap(int, int, int half, int x, int y, void *, int, int, int, IMAGEDATA *);
+int DrawBitmap565(int, int, int half, int x, int y, void *, int, int, int, IMAGEDATA *);
 
-int CreateScale(int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, jint*);
+int CreateScale(int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, jint*, jfloat*, jobject, JNIEnv*);
 
 int SetLinesPtr(int, int, int, int, int, int);
 int NextSclBuff(int, int, int, int, int*, int*, int);
@@ -168,14 +172,14 @@ int CopySclBuffMngToBuffMng(int);
 int RefreshSclLinesPtr(int, int, int, int, int, int);
 
 int ImageRotate(int, int, int, int, int, int, int);
-int GetMarginSize(int, int, int, int, int, int, int*, int*, int*, int*);
+int GetMarginSize(int, int, int, int, int, int, int*, int*, int*, int*, int, int, int, int, int, int);
 int ImageMarginCut(int, int, int, int, int, int, int, int, int, int, int*, int*);
 int ImageHalf(int, int, int, int, int, int);
 int ImageSharpen(int, int, int, int, int, int, int);
 int ImageBlur(int, int, int, int, int, int, int);
 int ImageInvert(int, int, int, int, int, int);
-int ImageGray(int, int, int, int, int, int);
-int ImageColorize(int, int, int, int, int, int);
+int ImageExternalFilter(int, int, int, int, int, int, jobject, JNIEnv*);
+int ImageGray(int, int, int, int, int, int, int);
 int ImageColorizeCached(int, int, int);
 void ImageColorizeCancel(int);
 int ImageColorizeBegin(int, int, int);
@@ -184,10 +188,12 @@ int ImageColorizeEnd(int, int);
 void ImageColorizeRunCancel(int);
 void BumpSclGen(int, int, int);
 int ImageBright(int, int, int, int, int, int, int, int);
+int ImageColorMatrix(int, int, int, int, int, int, jfloat*);
 
 int CreateScaleNear(int, int, int, int, int, int, int, int);
 int CreateScaleLinear(int, int, int, int, int, int, int, int);
 int CreateScaleCubic(int, int, int, int, int, int, int, int);
+int CreateScaleLanczos3(int, int, int, int, int, int, int, int);
 int CreateScaleHalf(int, int, int, int, int, int);
 
 int ImageGetSizeAvif(int, int, int *, int *);
@@ -195,3 +201,5 @@ int LoadImageAvif(int, int, IMAGEDATA *, int, int, WORD *);
 
 int ImageGetSizeJxl(int, int, int *, int *);
 int LoadImageJxl(int, int, IMAGEDATA *, int, int, WORD *);
+int GetBlockSize(void);
+void SetBlockSize(int);

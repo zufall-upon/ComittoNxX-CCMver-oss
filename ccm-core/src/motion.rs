@@ -666,8 +666,9 @@ pub fn set_rotated(on: bool) {
     ROTATED.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// v4: tall pages read beside themselves, one picture's overlapping panels as one (Windows v0.6.0).
 fn page_key(content: u64, mode: Mode, opts: &Opts) -> u64 {
-    let k = crate::cache::fnv(crate::cache::fnv(content, b"motion-v3"), mode.tag().as_bytes());
+    let k = crate::cache::fnv(crate::cache::fnv(content, b"motion-v4"), mode.tag().as_bytes());
     crate::cache::fnv(k, opts.analysis_tag(mode).as_bytes())
 }
 
@@ -1902,6 +1903,8 @@ fn parse_panel(line: &str, origin: (usize, usize), page_w: usize, page_h: usize)
                 let delay = delay.parse::<u64>().ok()?.min(60_000) as f32 / 1000.;
                 letters.push((r, alpha, kind, delay));
             }
+            // Face boxes and the tears or sweat seen on them: the Windows app's AI motion uses them.
+            ["F", ..] => {}
             _ => return None,
         }
     }
@@ -2158,7 +2161,7 @@ impl Region {
 }
 
 /// Calls `f(row, slice)` for rows `y0..y1` of `buf` (row length `stride`), on up to 4 threads
-/// when the area is large.
+/// (frame_pool.rs) when the area is large.
 fn par_rows<T: Send>(buf: &mut [T], stride: usize, y0: usize, y1: usize, f: impl Fn(usize, &mut [T]) + Sync) {
     if y1 <= y0 {
         return;
@@ -2171,15 +2174,12 @@ fn par_rows<T: Send>(buf: &mut [T], stride: usize, y0: usize, y1: usize, f: impl
         }
         return;
     }
-    let per = rows.div_ceil(4).max(16);
-    std::thread::scope(|s| {
-        for (k, chunk) in part.chunks_mut(per * stride).enumerate() {
-            let f = &f;
-            s.spawn(move || {
-                for (r, row) in chunk.chunks_mut(stride).enumerate() {
-                    f(y0 + k * per + r, row);
-                }
-            });
+    let per = rows.div_ceil(crate::frame_pool::MAX_THREADS).max(16);
+    let chunks: Vec<Mutex<&mut [T]>> = part.chunks_mut(per * stride).map(Mutex::new).collect();
+    crate::frame_pool::run(chunks.len(), &|k| {
+        let mut chunk = chunks[k].lock().unwrap_or_else(|e| e.into_inner());
+        for (r, row) in chunk.chunks_mut(stride).enumerate() {
+            f(y0 + k * per + r, row);
         }
     });
 }
@@ -2196,15 +2196,13 @@ fn par_rows2(a: &mut [f32], b: &mut [f32], stride: usize, y0: usize, y1: usize, 
         }
         return;
     }
-    let per = rows.div_ceil(4).max(16);
-    std::thread::scope(|s| {
-        for (k, (ca, cb)) in pa.chunks_mut(per * stride).zip(pb.chunks_mut(per * stride)).enumerate() {
-            let f = &f;
-            s.spawn(move || {
-                for (r, (ra, rb)) in ca.chunks_mut(stride).zip(cb.chunks_mut(stride)).enumerate() {
-                    f(y0 + k * per + r, ra, rb);
-                }
-            });
+    let per = rows.div_ceil(crate::frame_pool::MAX_THREADS).max(16);
+    let chunks: Vec<Mutex<(&mut [f32], &mut [f32])>> = pa.chunks_mut(per * stride).zip(pb.chunks_mut(per * stride)).map(Mutex::new).collect();
+    crate::frame_pool::run(chunks.len(), &|k| {
+        let mut guard = chunks[k].lock().unwrap_or_else(|e| e.into_inner());
+        let (ca, cb) = &mut *guard;
+        for (r, (ra, rb)) in ca.chunks_mut(stride).zip(cb.chunks_mut(stride)).enumerate() {
+            f(y0 + k * per + r, ra, rb);
         }
     });
 }
@@ -2779,18 +2777,26 @@ pub fn gpu_trial(dir: &Path, which: &str, threads: i32) -> String {
         let load = t0.elapsed();
         g.threshold = TRIAL_CHECK_TH;
         crate::crash::stage("1回動かす");
-        let _ = g.detect(&page)?;
-        let t1 = Instant::now();
-        let got = g.detect(&page)?;
-        let gpu_ms = t1.elapsed().as_millis();
+        // One look each: the same work on both sides. The best of three, because the coloring of the
+        // app runs at the same time (Pixel 7 Pro: 680 ms, and 1264 ms at a busy moment).
+        let got = g.look(&page)?;
+        let mut gpu_ms = u128::MAX;
+        for _ in 0..3 {
+            let t1 = Instant::now();
+            let _ = g.look(&page)?;
+            gpu_ms = gpu_ms.min(t1.elapsed().as_millis());
+        }
         drop(g);
         crate::crash::stage("CPUと答えを比べる");
         let mut c = ccm_motion_ort::RtDetr::open_on(ORT_LIB, &dir.join(RT_640), 640, threads, true, Device::Cpu)?;
         c.threshold = TRIAL_CHECK_TH;
-        let _ = c.detect(&page)?;
-        let t2 = Instant::now();
-        let want = c.detect(&page)?;
-        let cpu_ms = t2.elapsed().as_millis();
+        let want = c.look(&page)?;
+        let mut cpu_ms = u128::MAX;
+        for _ in 0..3 {
+            let t2 = Instant::now();
+            let _ = c.look(&page)?;
+            cpu_ms = cpu_ms.min(t2.elapsed().as_millis());
+        }
         let how = if mixed { "GPU（一部CPU）" } else { "GPU" };
         log(LOG_INFO, &format!("GPUの試し 人物640: 読み込み {:.1}秒、1枚 {how} {gpu_ms}ms・CPU {cpu_ms}ms", load.as_secs_f32()));
         same_detections(&want, &got)?;
@@ -3209,8 +3215,14 @@ mod tests {
         ] {
             assert!(build(&lines(Area { x: 0, y: 0, w: 40, h: 40 }, bad), 1, 100, 100, Mode::Rt640).panels.is_empty(), "{bad}");
         }
-        let ok = build(&lines(Area { x: 0, y: 0, w: 40, h: 40 }, "SCENE 0 0 40 40 | P ice_bar 2 3 20 20 1 1 ff ff 10 10 100 0"), 1, 100, 100, Mode::Rt640);
-        assert_eq!(ok.panels.len(), 1);
+        // A face box ("F", written since the Windows app v0.5) is passed over.
+        for ok in [
+            "SCENE 0 0 40 40 | P ice_bar 2 3 20 20 1 1 ff ff 10 10 100 0",
+            "SCENE 0 0 40 40 | P calm 2 3 20 20 1 1 ff ff 10 10 100 0 | F 4 5 10 10 | F 4 5 10 10 tears+sweat",
+        ] {
+            let m = build(&lines(Area { x: 0, y: 0, w: 40, h: 40 }, ok), 1, 100, 100, Mode::Rt640);
+            assert_eq!((m.panels.len(), m.panels[0].puppets.len()), (1, 1), "{ok}");
+        }
     }
 
     #[test]
@@ -3454,7 +3466,7 @@ pub fn diag(dir: &Path, which: &str, method: &str, threads: i32) -> String {
                 let mut found = (0, 0);
                 for _ in 0..3 {
                     let t = Instant::now();
-                    let got = d.detect(&page)?;
+                    let got = d.look(&page)?;
                     found = (got.bodies.len(), got.faces.len());
                     times.push(t.elapsed().as_millis());
                 }

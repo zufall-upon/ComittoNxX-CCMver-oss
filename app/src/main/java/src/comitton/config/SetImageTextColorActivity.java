@@ -10,6 +10,7 @@ import src.comitton.config.color.ColorTvtSetting;
 import src.comitton.config.color.ColorTxtCntSetting;
 import src.comitton.config.color.ColorTxtGuiSetting;
 import src.comitton.config.color.ColorTxtMgnSetting;
+import src.comitton.config.SetCommonActivity;
 import src.comitton.helpview.HelpActivity;
 import src.comitton.common.DEF;
 import jp.dip.muracoro.comittonx.R;
@@ -23,6 +24,11 @@ import android.preference.Preference;
 import android.preference.Preference.OnPreferenceClickListener;
 import android.preference.PreferenceActivity;
 import android.preference.PreferenceScreen;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.ListAdapter;
+
+import androidx.preference.PreferenceManager;
 
 public class SetImageTextColorActivity extends PreferenceActivity implements OnSharedPreferenceChangeListener {
 	private ColorMgnSetting mMgnColor;
@@ -41,6 +47,10 @@ public class SetImageTextColorActivity extends PreferenceActivity implements OnS
 
 	private ListPreference mGradation;
 
+	private boolean mNotice = false;
+	private boolean mImmEnable = false;
+	private final int mSdkVersion = android.os.Build.VERSION.SDK_INT;
+
  	public static final int[] GradationName =
 		{ R.string.txgrad00		// グラデーションなし
 		, R.string.txgrad01		// 左上→右下
@@ -55,6 +65,22 @@ public class SetImageTextColorActivity extends PreferenceActivity implements OnS
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
+
+		SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
+
+		mNotice = SetCommonActivity.getForceHideStatusBar(sharedPreferences);
+		if (mNotice) {
+			// 通知領域非表示
+			getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+		}
+		mImmEnable = SetCommonActivity.getForceHideNavigationBar(sharedPreferences);
+		if (mImmEnable && mSdkVersion >= 19) {
+			int uiOptions = getWindow().getDecorView().getSystemUiVisibility();
+				uiOptions |= View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+				uiOptions |= View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+				getWindow().getDecorView().setSystemUiVisibility(uiOptions);
+		}
+		SetCommonActivity.SetOrientationEventListener(this, sharedPreferences);
 
 		addPreferencesFromResource(R.xml.imagetextcolor);
 
@@ -74,6 +100,9 @@ public class SetImageTextColorActivity extends PreferenceActivity implements OnS
 
 		mGradation  = (ListPreference)getPreferenceScreen().findPreference(DEF.KEY_TX_GRADATION);
 
+		// ListViewの位置を元に戻す
+		ListViewScrollUtils.restorePosition(this, getListView());
+
 		// 項目選択
 		PreferenceScreen onlineHelp = (PreferenceScreen) findPreference(DEF.KEY_ITCLRHELP);
 		onlineHelp.setOnPreferenceClickListener(new OnPreferenceClickListener() {
@@ -90,6 +119,65 @@ public class SetImageTextColorActivity extends PreferenceActivity implements OnS
 				return true;
 			}
 		});
+
+		ButtonPreferenceCategory imageviewCategory = (ButtonPreferenceCategory) findPreference("imageview_category");
+		if (imageviewCategory != null) {
+			imageviewCategory.setOnButtonClickListener(() -> {
+				// 初期設定に戻す
+				SharedPreferences.Editor ed = sharedPreferences.edit();
+				ed.putInt(DEF.KEY_MGNRGB, DEF.ColorList[22]);
+				ed.putInt(DEF.KEY_CNTRGB, DEF.ColorList[22]);
+				ed.putInt(DEF.KEY_GUIRGB, DEF.ColorList[1]);
+				ed.apply();
+				// アクティビティを再起動
+				ListViewScrollUtils.restartActivityWithPosition(this, getListView());
+			});
+		}
+		ButtonPreferenceCategory textviewCategory = (ButtonPreferenceCategory) findPreference("textview_category");
+		if (textviewCategory != null) {
+			textviewCategory.setOnButtonClickListener(() -> {
+				// 初期設定に戻す
+				SharedPreferences.Editor ed = sharedPreferences.edit();
+				ed.putInt(DEF.KEY_TX_MGNRGB, DEF.ColorList[22]);
+				ed.putInt(DEF.KEY_TX_CNTRGB, DEF.ColorList[22]);
+				ed.putInt(DEF.KEY_TX_GUIRGB, DEF.ColorList[1]);
+				ed.putInt(DEF.KEY_TX_TVTRGB, DEF.COLOR_TX_TVTRGB);
+				ed.putInt(DEF.KEY_TX_TVBRGB, DEF.COLOR_TX_TVBRGB);
+				ed.putInt(DEF.KEY_TX_TVGRGB, DEF.COLOR_TX_TVGRGB);
+				ed.putString(DEF.KEY_TX_GRADATION, "1");
+				ed.putInt(DEF.KEY_TX_HITRGB, DEF.COLOR_TX_HITRGB);
+				ed.apply();
+				// アクティビティを再起動
+				ListViewScrollUtils.restartActivityWithPosition(this, getListView());
+			});
+		}
+		// 画面の描画準備が終わった直後に画面内の全タイトル部品を探して制限を解除する
+		PreferenceHelper.enableMultilineTitles(getWindow().getDecorView());
+		// ダイアログから渡された target_key を受け取る
+		String targetKey = getIntent().getStringExtra("target_key");
+		if (targetKey != null && !targetKey.isEmpty()) {
+			// リストの描画が完了した後に該当の位置までスクロールさせる
+			getListView().post(() -> {
+				scrollToPreferenceInActivity(targetKey);
+			});
+		}
+	}
+	// PreferenceActivityのListViewからKeyを探してスクロールする
+	private void scrollToPreferenceInActivity(String targetKey) {
+		ListAdapter adapter = getListView().getAdapter();
+		if (adapter != null) {
+			for (int i = 0; i < adapter.getCount(); i++) {
+				Object item = adapter.getItem(i);
+				if (item instanceof Preference) {
+					Preference pref = (Preference) item;
+					if (targetKey.equals(pref.getKey())) {
+						// 一致するKeyが見つかったらその位置へスクロール
+						getListView().setSelection(i);
+						break;
+					}
+				}
+			}
+		}
 	}
 
 	@Override
@@ -114,12 +202,15 @@ public class SetImageTextColorActivity extends PreferenceActivity implements OnS
 		mHitColor.setSummary(getColorSummary(getHitColor(sharedPreferences)));	// 検索ヒット
 
 		mGradation.setSummary(getGradationSummary(sharedPreferences));	// ファイル選択画面の回転制御
+		SetCommonActivity.SetOrientationEventListenerEnable(sharedPreferences);
 	}
 
 	@Override
 	protected void onPause() {
 		super.onPause();
 		getPreferenceScreen().getSharedPreferences().unregisterOnSharedPreferenceChangeListener(this);
+		SharedPreferences sharedPreferences = getPreferenceScreen().getSharedPreferences();
+		SetCommonActivity.SetOrientationEventListenerDisable(sharedPreferences);
 
 	}
 
@@ -139,15 +230,15 @@ public class SetImageTextColorActivity extends PreferenceActivity implements OnS
 		}
 		else if(key.equals(DEF.KEY_TX_MGNRGB)){
 			//
-			mTxtMgnColor.setSummary(getColorSummary(getMgnColor(sharedPreferences)));
+			mTxtMgnColor.setSummary(getColorSummary(getTxtMgnColor(sharedPreferences)));
 		}
 		else if(key.equals(DEF.KEY_TX_CNTRGB)){
 			//
-			mTxtCntColor.setSummary(getColorSummary(getCntColor(sharedPreferences)));
+			mTxtCntColor.setSummary(getColorSummary(getTxtCntColor(sharedPreferences)));
 		}
 		else if(key.equals(DEF.KEY_TX_GUIRGB)){
 			//
-			mTxtGuiColor.setSummary(getColorSummary(getGuiColor(sharedPreferences)));
+			mTxtGuiColor.setSummary(getColorSummary(getTxtGuiColor(sharedPreferences)));
 		}
 		else if(key.equals(DEF.KEY_TX_TVTRGB)){
 			//
@@ -184,7 +275,7 @@ public class SetImageTextColorActivity extends PreferenceActivity implements OnS
 	}
 
 	public static int getGuiColor(SharedPreferences sp){
-		int val = DEF.getGuideValue(sp, null, DEF.KEY_GUIRGB, 1);
+		int val = DEF.getColorValue(sp, null, DEF.KEY_GUIRGB, 1);
 		return val & 0x00FFFFFF | 0x80000000;
 	}
 
@@ -200,7 +291,7 @@ public class SetImageTextColorActivity extends PreferenceActivity implements OnS
 	}
 
 	public static int getTxtGuiColor(SharedPreferences sp){
-		int val = DEF.getGuideValue(sp, null, DEF.KEY_TX_GUIRGB, 1);
+		int val = DEF.getColorValue(sp, null, DEF.KEY_TX_GUIRGB, 1);
 		return val & 0x00FFFFFF | 0x80000000;
 	}
 

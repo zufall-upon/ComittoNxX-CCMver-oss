@@ -7,6 +7,8 @@ import src.comitton.config.seekbar.ScrlRngHSeekbar;
 import src.comitton.config.seekbar.ScrlRngWSeekbar;
 import src.comitton.config.seekbar.WAdjustSeekbar;
 import src.comitton.config.seekbar.WScalingSeekbar;
+import src.comitton.config.seekbar.ScrlDiagSeekbar;
+import src.comitton.config.SetCommonActivity;
 import src.comitton.helpview.HelpActivity;
 import src.comitton.common.DEF;
 import jp.dip.muracoro.comittonx.R;
@@ -20,6 +22,11 @@ import android.preference.Preference;
 import android.preference.Preference.OnPreferenceClickListener;
 import android.preference.PreferenceActivity;
 import android.preference.PreferenceScreen;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.ListAdapter;
+
+import androidx.preference.PreferenceManager;
 
 public class SetImageDetailActivity extends PreferenceActivity implements OnSharedPreferenceChangeListener {
 	private WAdjustSeekbar mWAdjust;
@@ -31,6 +38,12 @@ public class SetImageDetailActivity extends PreferenceActivity implements OnShar
 	private AutoPlaySeekbar mAutoPlay;
 	private ListPreference mMaxThread;
 	private ListPreference mLoupeSize;
+	private ScrlDiagSeekbar mScrlDiag;
+	private ListPreference mBuffSize;
+
+	private boolean mNotice = false;
+	private boolean mImmEnable = false;
+	private final int mSdkVersion = android.os.Build.VERSION.SDK_INT;
 
 	public static final int[] MaxThread =
 		{ R.string.maxthread00		// 自動
@@ -48,10 +61,44 @@ public class SetImageDetailActivity extends PreferenceActivity implements OnShar
 			R.string.loupesize01,
 			R.string.loupesize02
 		};
+	public static final int[] BuffSize =
+		{
+			R.string.buffsize00,
+			R.string.buffsize01,
+			R.string.buffsize02,
+			R.string.buffsize03,
+			R.string.buffsize04
+		};
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
+
+		SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
+
+		// 斜め方向のスクロールの速度をスクロールの速度からコピーしてくる
+		int tempScrlDiag = DEF.getInt(sharedPreferences, DEF.KEY_SCRLDIAG, -1);
+		if (tempScrlDiag == -1) {
+			tempScrlDiag = DEF.getInt(sharedPreferences, DEF.KEY_VOLSCRL, DEF.DEFAULT_VOLSCRL);
+			// 値を保存する
+			SharedPreferences.Editor ed = sharedPreferences.edit();
+			ed.putInt(DEF.KEY_SCRLDIAG, tempScrlDiag);
+			ed.apply();
+		}
+
+		mNotice = SetCommonActivity.getForceHideStatusBar(sharedPreferences);
+		if (mNotice) {
+			// 通知領域非表示
+			getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+		}
+		mImmEnable = SetCommonActivity.getForceHideNavigationBar(sharedPreferences);
+		if (mImmEnable && mSdkVersion >= 19) {
+			int uiOptions = getWindow().getDecorView().getSystemUiVisibility();
+				uiOptions |= View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+				uiOptions |= View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+				getWindow().getDecorView().setSystemUiVisibility(uiOptions);
+		}
+		SetCommonActivity.SetOrientationEventListener(this, sharedPreferences);
 
 		addPreferencesFromResource(R.xml.imagedetail);
 
@@ -64,7 +111,11 @@ public class SetImageDetailActivity extends PreferenceActivity implements OnShar
 		mAutoPlay = (AutoPlaySeekbar) getPreferenceScreen().findPreference(DEF.KEY_AUTOPLAY);
 		mMaxThread = (ListPreference)getPreferenceScreen().findPreference(DEF.KEY_MAXTHREAD);
 		mLoupeSize = (ListPreference)getPreferenceScreen().findPreference(DEF.KEY_LOUPESIZE);
+		mScrlDiag = (ScrlDiagSeekbar) getPreferenceScreen().findPreference(DEF.KEY_SCRLDIAG);
+		mBuffSize = (ListPreference)getPreferenceScreen().findPreference(DEF.KEY_BUFFSIZE);
 
+		// ListViewの位置を元に戻す
+		ListViewScrollUtils.restorePosition(this, getListView());
 
 		// 項目選択
 		PreferenceScreen onlineHelp = (PreferenceScreen) findPreference(DEF.KEY_IDTLHELP);
@@ -82,6 +133,66 @@ public class SetImageDetailActivity extends PreferenceActivity implements OnShar
 				return true;
 			}
 		});
+
+		ButtonPreferenceCategory displayrelatedCategory = (ButtonPreferenceCategory) findPreference("displayrelated_category");
+		if (displayrelatedCategory != null) {
+			displayrelatedCategory.setOnButtonClickListener(() -> {
+				// 初期設定に戻す
+				SharedPreferences.Editor ed = sharedPreferences.edit();
+				ed.putInt(DEF.KEY_WADJUST, DEF.DEFAULT_WADJUST);
+				ed.putInt(DEF.KEY_WSCALING, DEF.DEFAULT_WSCALING);
+				ed.putInt(DEF.KEY_SCALING, DEF.DEFAULT_SCALING);
+				ed.putBoolean(DEF.KEY_ACCESSLAMP, true);
+				ed.apply();
+				// アクティビティを再起動
+				ListViewScrollUtils.restartActivityWithPosition(this, getListView());
+			});
+		}
+		ButtonPreferenceCategory operationrelatedCategory = (ButtonPreferenceCategory) findPreference("operationrelated_category");
+		if (operationrelatedCategory != null) {
+			operationrelatedCategory.setOnButtonClickListener(() -> {
+				// 初期設定に戻す
+				SharedPreferences.Editor ed = sharedPreferences.edit();
+				ed.putInt(DEF.KEY_LONGTAP, DEF.DEFAULT_LONGTAP);
+				ed.putString(DEF.KEY_LOUPESIZE, "0");
+				ed.putInt(DEF.KEY_SCRLRNGW, DEF.DEFAULT_SCRLRNGW);
+				ed.putInt(DEF.KEY_SCRLRNGH, DEF.DEFAULT_SCRLRNGH);
+				ed.putInt(DEF.KEY_SCRLDIAG, DEF.DEFAULT_SCRLDIAG);
+				ed.putInt(DEF.KEY_AUTOPLAY, DEF.DEFAULT_AUTOPLAY);
+				ed.putString(DEF.KEY_BUFFSIZE, "0");
+				ed.putString(DEF.KEY_MAXTHREAD, "2");
+				ed.apply();
+				// アクティビティを再起動
+				ListViewScrollUtils.restartActivityWithPosition(this, getListView());
+			});
+		}
+		// 画面の描画準備が終わった直後に画面内の全タイトル部品を探して制限を解除する
+		PreferenceHelper.enableMultilineTitles(getWindow().getDecorView());
+		// ダイアログから渡された target_key を受け取る
+		String targetKey = getIntent().getStringExtra("target_key");
+		if (targetKey != null && !targetKey.isEmpty()) {
+			// リストの描画が完了した後に該当の位置までスクロールさせる
+			getListView().post(() -> {
+				scrollToPreferenceInActivity(targetKey);
+			});
+		}
+	}
+	// PreferenceActivityのListViewからKeyを探してスクロールする
+	private void scrollToPreferenceInActivity(String targetKey) {
+		ListAdapter adapter = getListView().getAdapter();
+		if (adapter != null) {
+			for (int i = 0; i < adapter.getCount(); i++) {
+				Object item = adapter.getItem(i);
+				if (item instanceof Preference) {
+					Preference pref = (Preference) item;
+					if (targetKey.equals(pref.getKey())) {
+						// 一致するKeyが見つかったらその位置へスクロール
+						getListView().setSelection(i);
+						break;
+					}
+				}
+			}
+		}
 	}
 
 	@Override
@@ -100,12 +211,17 @@ public class SetImageDetailActivity extends PreferenceActivity implements OnShar
 		mAutoPlay.setSummary(getAutoPlaySummary(sharedPreferences));
 		mMaxThread.setSummary(getMaxThreadSummary(sharedPreferences));	// 最大スレッド数
 		mLoupeSize.setSummary(getLoupeSizeSummary(sharedPreferences));
+		SetCommonActivity.SetOrientationEventListenerEnable(sharedPreferences);
+		mScrlDiag.setSummary(getScrollDiagSummary(sharedPreferences));
+		mBuffSize.setSummary(getBuffSizeSummary(sharedPreferences));
 	}
 
 	@Override
 	protected void onPause() {
 		super.onPause();
 		getPreferenceScreen().getSharedPreferences().unregisterOnSharedPreferenceChangeListener(this);
+		SharedPreferences sharedPreferences = getPreferenceScreen().getSharedPreferences();
+		SetCommonActivity.SetOrientationEventListenerDisable(sharedPreferences);
 
 	}
 
@@ -147,6 +263,14 @@ public class SetImageDetailActivity extends PreferenceActivity implements OnShar
 		else if(key.equals(DEF.KEY_LOUPESIZE)){
 			// ルーペサイズ
 			mLoupeSize.setSummary(getLoupeSizeSummary(sharedPreferences));
+		}
+		else if (key.equals(DEF.KEY_SCRLDIAG)) {
+			// スクロール速度
+			mScrlDiag.setSummary(getScrollDiagSummary(sharedPreferences));
+		}
+		else if (key.equals(DEF.KEY_BUFFSIZE)) {
+			// 画像のバッファサイズ
+			mBuffSize.setSummary(getBuffSizeSummary(sharedPreferences));
 		}
 	}
 
@@ -212,6 +336,20 @@ public class SetImageDetailActivity extends PreferenceActivity implements OnShar
 		int val;
 		val = DEF.getInt(sharedPreferences, DEF.KEY_LOUPESIZE, "0");
 		if (val < 0 || val >= LoupeSize.length){
+			val = 0;
+		}
+		return val;
+	}
+
+	public static int getScrollDiag(SharedPreferences sharedPreferences) {
+		int num = DEF.getInt(sharedPreferences, DEF.KEY_SCRLDIAG, DEF.DEFAULT_SCRLDIAG);
+		return num;
+	}
+
+	public static int getBuffSize(SharedPreferences sharedPreferences){
+		int val;
+		val = DEF.getInt(sharedPreferences, DEF.KEY_BUFFSIZE, "0");
+		if (val < 0 || val >= BuffSize.length){
 			val = 0;
 		}
 		return val;
@@ -304,4 +442,19 @@ public class SetImageDetailActivity extends PreferenceActivity implements OnShar
 		return str;
 	}
 
+	private String getScrollDiagSummary(SharedPreferences sharedPreferences) {
+		int val = getScrollDiag(sharedPreferences);
+		Resources res = getResources();
+		String summ1 = res.getString(R.string.unitSumm1);
+
+		return DEF.getScrlSpeedStr(val, summ1);
+	}
+
+	private String getBuffSizeSummary(SharedPreferences sharedPreferences){
+		int val = getBuffSize(sharedPreferences);
+		String str;
+		Resources res = getResources();
+		str = res.getString(BuffSize[val]);
+		return str;
+	}
 }

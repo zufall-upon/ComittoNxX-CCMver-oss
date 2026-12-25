@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
-    <PreferenceCategory android:title="Common Settings" >
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="common_category"
+        android:title="Common Settings"
+        android:layout="@layout/custom_preference_category">
         <CheckBoxPreference
             android:defaultValue="true"
             android:key="CheckRelease"
@@ -20,10 +23,53 @@
             android:key="RotateBtn"
             android:summary="dummy"
             android:title="Button to rotate the screen" />
-    </PreferenceCategory>
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ForceHideNavigationBar"
+            android:summary="Forces the navigation bar to be hidden (Required Restart)."
+            android:title="Hide the navigation bar on all screens" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ForceHideStatusBar"
+            android:summary="Forces the status bar to be hidden (Required Restart)."
+            android:title="Hide the status bar on all screens" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="DisplayViewRotate"
+            android:summary="Check this box if you want to support reverse rotation (this will be reflected after restarting the device)."
+            android:title="Use the new method for setting the display orientation" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ReverseRotate"
+            android:summary="Check if you want to turn the display upside down when switching the display orientation with the hardware keys (will be reflected upon restart)."
+            android:title="Reverse orientation when switching display orientation" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="FalseDisplayViewRotate"
+            android:summary="Check this box to fix the display direction to the screen from which the viewer was called when calling settings from the viewer (the changes will take effect after restarting)."
+            android:title="The settings can be recalled from the viewer to fix the screen to its original state." />
+        <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="Display direction(all except viewer)"
+            android:entries="@array/rotateall_name_list"
+            android:entryValues="@array/rotateall_value_list"
+            android:key="ViewRotaAll"
+            android:summary="dummy"
+            android:title="Display direction(all except viewer)" />
+        <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="Theme selection at startup(The changes will take effect after restarting.)"
+            android:entries="@array/theme_name_list"
+            android:entryValues="@array/theme_value_list"
+            android:key="SelectTheme"
+            android:summary="dummy"
+            android:title="Theme selection at startup(The changes will take effect after restarting.)" />
+    </src.comitton.config.ButtonPreferenceCategory>
 
-
-    <PreferenceCategory android:title="Character Code" >
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="charactercode_category"
+        android:title="Character Code"
+        android:layout="@layout/custom_preference_category">
         <CheckBoxPreference
             android:defaultValue="true"
             android:key="CharDetect"
@@ -37,9 +83,12 @@
             android:key="Charset"
             android:summary="dummy"
             android:title="Specify the Charset" />
-    </PreferenceCategory>
+    </src.comitton.config.ButtonPreferenceCategory>
 
-    <PreferenceCategory android:title="Sort Settings" >
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="soft_category"
+        android:title="Sort Settings"
+        android:layout="@layout/custom_preference_category">
         <CheckBoxPreference
             android:defaultValue="true"
             android:key="SortByIgnoreWidth"
@@ -75,9 +124,12 @@
             android:key="SortByFileType"
             android:summary="Prefer files over directories.\nOnly valid for image viewer and thumbnails."
             android:title="Give priority to files" />
-    </PreferenceCategory>
+    </src.comitton.config.ButtonPreferenceCategory>
 
-    <PreferenceCategory android:title="Sorting priority words" >
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="sortpriorityword_category"
+        android:title="Sorting priority words"
+        android:layout="@layout/custom_preference_category">
         <Preference
             android:summary="Treat the priority word as the lowest character in the sort order." />
         <EditTextPreference
@@ -131,7 +183,7 @@
             android:title="priority word 10"
             app:useSimpleSummaryProvider="true"
             android:dialogTitle="priority word 10" />
-    </PreferenceCategory>
+    </src.comitton.config.ButtonPreferenceCategory>
 
     <PreferenceCategory android:title="Help" >
         <PreferenceScreen

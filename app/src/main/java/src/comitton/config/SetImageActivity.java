@@ -1,18 +1,42 @@
 package src.comitton.config;
 
+import src.comitton.config.seekbar.CornerTouchHLimitSeekbar;
+import src.comitton.config.seekbar.ImageDialogStartSeekbar;
 import src.comitton.helpview.HelpActivity;
 import src.comitton.common.DEF;
+import src.comitton.common.Logcat;
+import src.comitton.config.SetCommonActivity;
 import jp.dip.muracoro.comittonx.R;
+
+import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener;
 import android.content.res.Resources;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.preference.ListPreference;
 import android.preference.Preference;
 import android.preference.Preference.OnPreferenceClickListener;
 import android.preference.PreferenceActivity;
 import android.preference.PreferenceScreen;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.ListAdapter;
+
+import android.preference.CheckBoxPreference;
+import android.widget.Toast;
+
+import android.preference.EditTextPreference;
+
+import androidx.annotation.Nullable;
+import androidx.preference.PreferenceManager;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 public class SetImageActivity extends PreferenceActivity implements OnSharedPreferenceChangeListener {
 	private ListPreference mViewRota;
@@ -26,15 +50,31 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 	private ListPreference mScrlWay;
 	private ListPreference mMgnCut;
 	private ListPreference mMgnCutColor;
+	private ListPreference mDisplayPosition;
 	private ListPreference mEffect;
 	private ListPreference mViewPt;
 	private ListPreference mVolKey;
 	private ListPreference mLastPage;
 	private ListPreference mPageSel;
+	private ListPreference mScrollMode;
+	private ListPreference mImageDownloadFormat;
+
+	private CheckBoxPreference mCornerTouchLimitEnable;
+	private CornerTouchHLimitSeekbar mCornerTouchHLimit;
+	private EditTextPreference mImageDownloadFilename;
+	private Preference dirPreference;
+	private SharedPreferences sharedPreferences;
+	private String mStartpath = null;
+	private ImageDialogStartSeekbar mImageDialogStart;
 
 	private OperationPreference mTapPattern;
 	private PageNumberPreference mPageNumber;
 	private TimeAndBatteryPreference mTimeAndBattery;
+
+	private boolean mNotice = false;
+	private boolean mImmEnable = false;
+	private final int mSdkVersion = android.os.Build.VERSION.SDK_INT;
+	private static final int REQUEST_OPEN_DOCUMENT_TREE = 2001;
 
 	public static final int[] FileSortName =
 		{ R.string.fsort00		// ソートなし
@@ -67,7 +107,12 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 		{ R.string.rota00		// 回転あり
 		, R.string.rota01		// 縦固定
 		, R.string.rota02		// 横固定
-		, R.string.rota03 };	// 縦固定(90°回転)
+		, R.string.rota03		// 縦固定(90°回転)
+		, R.string.rota04		// 回転あり(縦上下反転)
+		, R.string.rota05		// 回転あり(横上下反転)
+		, R.string.rota06		// 回転あり(縦横上下反転)
+		, R.string.rota07		// 縦固定(上下反転)
+		, R.string.rota08 };	// 横固定(上下反転)
 	public static final int[] LoupeName =
 		{ R.string.loupe00		// 原寸x1.0
 		, R.string.loupe01		// 原寸x2.0
@@ -81,8 +126,8 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 		, R.string.selalgo01	// 双一次補間
 		, R.string.selalgo02	// 双一次補間(2Step)
 		, R.string.selalgo03	// 双三次補間
-		, R.string.selalgo04 };	// 双三次補間(2Step)
-//		, R.string.selalgo05 };	// Lanczos3
+		, R.string.selalgo04	// 双三次補間(2Step)
+		, R.string.selalgo05 };	// Lanczos3
 	public static final int[] ImgRotaName =
 		{ R.string.selrota00	// 回転無しで表示
 		, R.string.selrota01	// 90°回転して表示
@@ -102,10 +147,21 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 		, R.string.mgncut03		// 強
 		, R.string.mgncut04		// 特上
 		, R.string.mgncut05		// 最強
-		, R.string.mgncut06 };	// 縦横比無視
+		, R.string.mgncut06		// 縦横比無視
+		, R.string.mgncut07 };	// カスタム設定
 	public static final int[] MgnCutColorName =
 			{ R.string.mgncutcolor00		// 白と黒
 			, R.string.mgncutcolor01 };		// 全ての色
+	public static final int[] DisplayPositionName =
+			{ R.string.displayposition00	//	中心
+			, R.string.displayposition01	// 上
+			, R.string.displayposition02	// 下
+			, R.string.displayposition03	// 左
+			, R.string.displayposition04	// 右
+			, R.string.displayposition05	// 左上
+			, R.string.displayposition06	// 右上
+			, R.string.displayposition07	// 左下
+			, R.string.displayposition08 };	// 右下
 	public static final int[] EffectName =
 		{ R.string.effect00		// なし
 		, R.string.effect01		// フリップ
@@ -131,12 +187,56 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 		, R.string.timeformat03		// 24:00
 		, R.string.timeformat04		// 24:00 [100%]
 		, R.string.timeformat05 };	// 24:00 [100%] [AC]
+	public static final int[] SetProfileName =
+		{ R.string.Profile1
+		, R.string.Profile2
+		, R.string.Profile3
+		, R.string.Profile4
+		, R.string.Profile5
+		, R.string.Profile6
+		, R.string.Profile7
+		, R.string.Profile8
+		, R.string.Profile9
+		, R.string.Profile10 };
+	public static final int[] ScrollMode =
+		{ R.string.scrollmode00
+		, R.string.scrollmode01 };
+	private static final int[] ImageDownloadFormat =
+		{ R.string.imagedownloadformat00
+		, R.string.imagedownloadformat01 };
 
 	Resources mResources;
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
+
+		sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
+
+		// ルーペの倍率の元サイズを除外したので表示サイズへ変換する
+		String tempZoomType = sharedPreferences.getString(DEF.KEY_ZOOMTYPE, "4");
+		if (tempZoomType.equals("1") || tempZoomType.equals("2")) {
+			if (tempZoomType.equals("1")) tempZoomType = "4";
+			if (tempZoomType.equals("2")) tempZoomType = "6";
+			// 変換後の値を保存する
+			SharedPreferences.Editor ed = sharedPreferences.edit();
+			ed.putString(DEF.KEY_ZOOMTYPE, tempZoomType);
+			ed.apply();
+		}
+
+		mNotice = SetCommonActivity.getForceHideStatusBar(sharedPreferences);
+		if (mNotice) {
+			// 通知領域非表示
+			getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+		}
+		mImmEnable = SetCommonActivity.getForceHideNavigationBar(sharedPreferences);
+		if (mImmEnable && mSdkVersion >= 19) {
+			int uiOptions = getWindow().getDecorView().getSystemUiVisibility();
+				uiOptions |= View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+				uiOptions |= View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+				getWindow().getDecorView().setSystemUiVisibility(uiOptions);
+		}
+		SetCommonActivity.SetOrientationEventListener(this, sharedPreferences);
 
 		addPreferencesFromResource(R.xml.image);
 		mViewRota = (ListPreference)getPreferenceScreen().findPreference(DEF.KEY_VIEWROTA);
@@ -154,6 +254,7 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 		mMgnCut     = (ListPreference)getPreferenceScreen().findPreference(DEF.KEY_MARGINCUT);
 		mMgnCutColor = (ListPreference)getPreferenceScreen().findPreference(DEF.KEY_MARGINCUTCOLOR);
 		mEffect     = (ListPreference)getPreferenceScreen().findPreference(DEF.KEY_EFFECTLIST);
+		mDisplayPosition = (ListPreference)getPreferenceScreen().findPreference(DEF.KEY_DISPLAYPOSITION);
 
 		mTapPattern = (OperationPreference)getPreferenceScreen().findPreference(DEF.KEY_TAPPATTERN);
 		mPageNumber = (PageNumberPreference)getPreferenceScreen().findPreference(DEF.KEY_PAGENUMBER);
@@ -167,8 +268,55 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 
 		mLastPage = (ListPreference)getPreferenceScreen().findPreference(DEF.KEY_LASTPAGE);
 		mPageSel = (ListPreference)getPreferenceScreen().findPreference(DEF.KEY_PAGESELECT);
+		mScrollMode = (ListPreference)getPreferenceScreen().findPreference(DEF.KEY_SCROLLMODE);
+		mCornerTouchLimitEnable = (CheckBoxPreference) findPreference(DEF.KEY_CORNERTOUCHLIMITENABLE);
+		mCornerTouchHLimit = (CornerTouchHLimitSeekbar)getPreferenceScreen().findPreference(DEF.KEY_CORNERTOUCHHLIMIT);
+
+		mImageDownloadFormat = (ListPreference)getPreferenceScreen().findPreference(DEF.KEY_IMAGEDOWNLOADFORMAT);
+		mImageDownloadFilename = (EditTextPreference) getPreferenceScreen().findPreference(DEF.KEY_IMAGEDOWNLOADFILENAME);
+		mImageDialogStart = (ImageDialogStartSeekbar)getPreferenceScreen().findPreference(DEF.KEY_IMAGEDIALOGSTARTTIME);
+
+		if (mImageDownloadFilename != null) {
+			// 画像の保存時のファイル名の設定
+			mImageDownloadFilename.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
+				@Override
+				public boolean onPreferenceChange(Preference preference, Object newValue) {
+					String Str = (String) newValue;
+					if (!isValidImageDownloadFilename(Str)) {
+						Toast.makeText(SetImageActivity.this, getString(R.string.ValidFilename), Toast.LENGTH_SHORT).show();
+						// 不正な場合は変更を保存しない
+						return false;
+					}
+					return true;
+				}
+			});
+		}
+
+		dirPreference = findPreference("pref_dir_selector");
+		if (dirPreference != null) {
+			// 初期フォルダの選択
+			mStartpath = getImageDownloadDirectorySummary(sharedPreferences);
+			dirPreference.setSummary(mStartpath);
+			dirPreference.setOnPreferenceClickListener(preference -> {
+				// システムファイルピッカーを呼び出すためのパラメータの設定開始
+				Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+				// 権限の永続化
+				intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+				if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && mStartpath != null && mStartpath.startsWith("content://")) {
+					// ストレージアクセスフレームワークの場合
+					// 現在設定されているフォルダを初期位置として開く
+					intent.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(mStartpath));
+				}
+				// システムファイルピッカーを起動
+				startActivityForResult(intent, DEF.APP_STORAGE_ACCESS_REQUEST_CODE);
+				return true;
+			});
+		}
 
 		mResources = getResources();
+
+		// ListViewの位置を元に戻す
+		ListViewScrollUtils.restorePosition(this, getListView());
 
 		// 項目選択
 		PreferenceScreen onlineHelp = (PreferenceScreen) findPreference(DEF.KEY_IMAGEHELP);
@@ -186,6 +334,191 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 				return true;
 			}
 		});
+
+		if (!getCornerTouchLimitEnable(sharedPreferences)) {
+			mCornerTouchHLimit.setEnabled(false);
+		}
+		mCornerTouchLimitEnable.setOnPreferenceChangeListener(new android.preference.Preference.OnPreferenceChangeListener() {
+			@Override
+			public boolean onPreferenceChange(android.preference.Preference preference, Object newValue) {
+				// newValue には新しいチェック状態(Boolean)が入ってくる
+				boolean isChecked = (Boolean) newValue;
+				mCornerTouchHLimit.setEnabled(isChecked);
+				// trueを返すと設定値が保存される
+				return true;
+			}
+		});
+		ButtonPreferenceCategory startupCategory = (ButtonPreferenceCategory) findPreference("startup_category");
+		if (startupCategory != null) {
+			startupCategory.setOnButtonClickListener(() -> {
+				// 初期設定に戻す
+				SharedPreferences.Editor ed = sharedPreferences.edit();
+				ed.putString(DEF.KEY_INISCALE, Integer.toString(DEF.DEFAULT_INISCHALE));
+				ed.putString(DEF.KEY_INITVIEW, Integer.toString(DEF.DEFAULT_INITVIEW));
+				ed.putString(DEF.KEY_ALGOMODE, "2");
+				ed.putString(DEF.KEY_MARGINCUT, "0");
+				ed.putString(DEF.KEY_MARGINCUTCOLOR, "0");
+				ed.putString(DEF.KEY_DISPLAYPOSITION, "0");
+				ed.apply();
+				// アクティビティを再起動
+				ListViewScrollUtils.restartActivityWithPosition(this, getListView());
+			});
+		}
+		ButtonPreferenceCategory displayrelatedCategory = (ButtonPreferenceCategory) findPreference("displayrelated_category");
+		if (displayrelatedCategory != null) {
+			displayrelatedCategory.setOnButtonClickListener(() -> {
+				// 初期設定に戻す
+				SharedPreferences.Editor ed = sharedPreferences.edit();
+				ed.putBoolean(DEF.KEY_NOTICE, true);
+				ed.putBoolean(DEF.KEY_NOSLEEP, false);
+				ed.putString(DEF.KEY_VIEWROTA, "0");
+				ed.putString(DEF.KEY_FILESORT, "1");
+				ed.putBoolean(DEF.KEY_IMAGESORT, false);
+				ed.putString(DEF.KEY_PAGEWAY, "0");
+				ed.putBoolean(DEF.KEY_NOEXPAND, true);
+				ed.putBoolean(DEF.KEY_FITDUAL, true);
+				ed.putBoolean(DEF.KEY_ZOOMOFF, false);
+				ed.putString(DEF.KEY_ZOOMTYPE, "4");
+				ed.putBoolean(DEF.KEY_CMARGIN, true);
+				ed.putBoolean(DEF.KEY_CSHADOW, false);
+				ed.putString(DEF.KEY_EFFECTLIST, "1");
+				ed.putString(DEF.KEY_VIEWPT , "0");
+				ed.putBoolean(DEF.KEY_PREVREV, true);
+				ed.putBoolean(DEF.KEY_TIMEDISP, DEF.DEFAULT_TIMEDISP);
+				ed.putInt(DEF.KEY_TIMEFORMAT, DEF.DEFAULT_TIMEFORMAT);
+				ed.putInt(DEF.KEY_TIMEPOS, DEF.DEFAULT_TIMEPOS);
+				ed.putInt(DEF.KEY_TIMESIZE, DEF.DEFAULT_TIMESIZE);
+				ed.putInt(DEF.KEY_TIMECOLOR, DEF.DEFAULT_TIMECOLOR);
+				ed.putBoolean(DEF.KEY_FLOATINGICONENABLE, false);
+				ed.putBoolean(DEF.KEY_ANIMATIONENABLE, false);
+				ed.putBoolean(DEF.KEY_ANIMATIONSCAN, false);
+				ed.putBoolean(DEF.KEY_ARCHIVEANIMATIONENABLE, false);
+				ed.putBoolean(DEF.KEY_ANIMATIONFORCE, false);
+				ed.putBoolean(DEF.KEY_REDUCED, false);
+				ed.apply();
+				// アクティビティを再起動
+				ListViewScrollUtils.restartActivityWithPosition(this, getListView());
+			});
+		}
+		ButtonPreferenceCategory operationrelatedCategory = (ButtonPreferenceCategory) findPreference("operationrelated_category");
+		if (operationrelatedCategory != null) {
+			operationrelatedCategory.setOnButtonClickListener(() -> {
+				// 初期設定に戻す
+				SharedPreferences.Editor ed = sharedPreferences.edit();
+				ed.putBoolean(DEF.KEY_RETURNKLISTVIEW, true);
+				ed.putBoolean(DEF.KEY_CONFIRMBACK, true);
+				ed.putString(DEF.KEY_LASTPAGE, "1");
+				ed.putBoolean(DEF.KEY_SAVEPAGE, DEF.DEF_SAVEPAGE);
+				ed.putString(DEF.KEY_SCRLWAY, "0");
+				ed.putBoolean(DEF.KEY_DELSHARE, true);
+				ed.putBoolean(DEF.KEY_CHGPAGE, DEF.DEFAULT_CHGPAGE);
+				ed.putBoolean(DEF.KEY_VIBFLAG, false);
+				ed.putString(DEF.KEY_VOLKEY, "1");
+				ed.putBoolean(DEF.KEY_TAPSCRL, false);
+				ed.putBoolean(DEF.KEY_FLICKPAGE, true);
+				ed.putBoolean(DEF.KEY_FLICKEDGE, true);
+				ed.putBoolean(DEF.KEY_CHGFLICK, false);
+				ed.putBoolean(DEF.KEY_SCRLNEXT, false);
+				ed.putBoolean(DEF.KEY_VIEWNEXT, false);
+				ed.putString(DEF.KEY_SCROLLMODE, "0");
+				ed.putBoolean(DEF.KEY_INERTIASCROLL, false);
+				ed.putBoolean(DEF.KEY_NEXTFILTER, true);
+				ed.putString(DEF.KEY_PAGESELECT, "2");
+				ed.putBoolean(DEF.KEY_CHGPAGEKEY, DEF.DEFAULT_CHGPAGEKEY);
+				ed.putBoolean(DEF.KEY_SORTCHGPAGE, DEF.DEFAULT_SORTCHGPAGE);
+				ed.putBoolean(DEF.KEY_BACKGROUNDPAUSE, false);
+				ed.putBoolean(DEF.KEY_DISABLEPAGEBUTTON, false);
+				ed.putBoolean(DEF.KEY_ENABLECONTENTSFILE, false);
+				ed.putBoolean(DEF.KEY_CHGPAGENEXT, false);
+				ed.putBoolean(DEF.KEY_MAKEZOOMSAMEASPINCH, false);
+				ed.putBoolean(DEF.KEY_ADJUSTZOOMSAMEASPINCH, false);
+				ed.putBoolean(DEF.KEY_CORNERTOUCHLIMITENABLE, false);
+				ed.putInt(DEF.KEY_CORNERTOUCHHLIMIT, DEF.DEFAULT_CORNERTOUCHHLIMIT);
+				ed.putString(DEF.KEY_IMAGEDOWNLOADFILENAME, DEF.DEFAULT_IMAGEDOWNLOADFILENAME);
+				ed.putString(DEF.KEY_IMAGEDOWNLOADFORMAT, "0");
+				ed.putBoolean(DEF.KEY_IMAGEDOWNLOADDATETIME, false);
+				ed.putString(DEF.KEY_IMAGEDOWNLOAD_DIRECTORY, "");
+				ed.putInt(DEF.KEY_IMAGEDIALOGSTARTTIME, DEF.DEFAULT_IMAGEDIALOGSTARTTIME);
+				ed.apply();
+				// アクティビティを再起動
+				ListViewScrollUtils.restartActivityWithPosition(this, getListView());
+			});
+		}
+		// 画面の描画準備が終わった直後に画面内の全タイトル部品を探して制限を解除する
+		PreferenceHelper.enableMultilineTitles(getWindow().getDecorView());
+		// ダイアログから渡された target_key を受け取る
+		String targetKey = getIntent().getStringExtra("target_key");
+		if (targetKey != null && !targetKey.isEmpty()) {
+			// リストの描画が完了した後に該当の位置までスクロールさせる
+			getListView().post(() -> {
+				scrollToPreferenceInActivity(targetKey);
+			});
+		}
+	}
+	// PreferenceActivityのListViewからKeyを探してスクロールする
+	private void scrollToPreferenceInActivity(String targetKey) {
+		ListAdapter adapter = getListView().getAdapter();
+		if (adapter != null) {
+			for (int i = 0; i < adapter.getCount(); i++) {
+				Object item = adapter.getItem(i);
+				if (item instanceof Preference) {
+					Preference pref = (Preference) item;
+					if (targetKey.equals(pref.getKey())) {
+						// 一致するKeyが見つかったらその位置へスクロール
+						getListView().setSelection(i);
+						break;
+					}
+				}
+			}
+		}
+	}
+
+	// システムファイルピッカーから戻ってきたときの処理を受け取る
+	@Override
+	protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+		super.onActivityResult(requestCode, resultCode, data);
+		if (requestCode != DEF.APP_STORAGE_ACCESS_REQUEST_CODE || resultCode != RESULT_OK || data == null) {
+			return;
+		}
+		Uri treeUri = data.getData();
+		if (treeUri == null) {
+			Toast.makeText(this, getString(R.string.fileerror), Toast.LENGTH_SHORT).show();
+			return;
+		}
+		int takeFlags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+		if (takeFlags == 0) {
+			Toast.makeText(this, getString(R.string.fileerror), Toast.LENGTH_SHORT).show();
+			return;
+		}
+		String selectedUriStr = treeUri.toString();
+		String previousUriStr = sharedPreferences.getString(DEF.KEY_IMAGEDOWNLOAD_DIRECTORY, null);
+		try {
+			// 取得した URI へのアクセス権を、アプリ終了や端末再起動後も保持する
+			ContentResolver resolver = getContentResolver();
+			resolver.takePersistableUriPermission(treeUri, takeFlags);
+			// 以前と異なるcontent:// URIに変わった場合は古い永続化権限を解放
+			if (previousUriStr != null && !previousUriStr.equals(selectedUriStr) && previousUriStr.startsWith("content://")) {
+				try {
+					resolver.releasePersistableUriPermission(Uri.parse(previousUriStr), takeFlags);
+				}
+				catch (SecurityException ignored) {
+					// すでに失効している場合は無視
+				}
+			}
+			// 保存
+			SharedPreferences.Editor ed = sharedPreferences.edit();
+			ed.putString(DEF.KEY_IMAGEDOWNLOAD_DIRECTORY, selectedUriStr);
+			ed.apply();
+			mStartpath = selectedUriStr;
+			if (dirPreference != null) {
+				dirPreference.setSummary(selectedUriStr);
+			}
+			Toast.makeText(this, getString(R.string.SelectedPath) + " " + selectedUriStr, Toast.LENGTH_LONG).show();
+		}
+		catch (SecurityException e) {
+			Logcat.e(Logcat.LOG_LEVEL_WARN, "永続化権限の取得に失敗しました. uri=" + treeUri, e);
+			Toast.makeText(this, getString(R.string.fileerror) + " " + e.getMessage(), Toast.LENGTH_LONG).show();
+		}
 	}
 
 	@Override
@@ -211,6 +544,7 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 		mMgnCut.setSummary(getMgnCutSummary(sharedPreferences));		// 余白削除
 		mMgnCutColor.setSummary(getMgnCutColorSummary(sharedPreferences));		// 余白削除の色
 		mEffect.setSummary(getEffectSummary(sharedPreferences));		// エフェクト
+		mDisplayPosition.setSummary(getDisplayPositionSummary(sharedPreferences));
 
 		mTapPattern.setSummary(SetImageText.getTapPatternSummary(mResources, sharedPreferences));	// 操作パターン
 		mPageNumber.setSummary(getPageNumberSummary(sharedPreferences));	// ページ表示
@@ -222,12 +556,21 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 
 		mLastPage.setSummary(SetImageText.getLastPageSummary(mResources, sharedPreferences));	// 最終ページでの確認
 		mPageSel.setSummary(SetImageText.getPageSelectSummary(mResources, sharedPreferences));		// ページ選択方法
+		mScrollMode.setSummary(getScrollModeSummary(sharedPreferences));
+		mCornerTouchHLimit.setSummary(getCornerTouchHLimitSummary(sharedPreferences));
+		mImageDownloadFormat.setSummary(getImageDownloadFormatSummary(sharedPreferences));
+		mImageDownloadFilename.setSummary(getImageDownloadFilenameSummary(sharedPreferences));
+		mImageDialogStart.setSummary(getImageDialogStartSummary(sharedPreferences));
+
+		SetCommonActivity.SetOrientationEventListenerEnable(sharedPreferences);
 	}
 
 	@Override
 	protected void onPause() {
 		super.onPause();
 		getPreferenceScreen().getSharedPreferences().unregisterOnSharedPreferenceChangeListener(this);
+		SharedPreferences sharedPreferences = getPreferenceScreen().getSharedPreferences();
+		SetCommonActivity.SetOrientationEventListenerDisable(sharedPreferences);
 	}
 
 	public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
@@ -271,6 +614,9 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 			//
 			mMgnCutColor.setSummary(getMgnCutColorSummary(sharedPreferences));
 		}
+		else if(key.equals(DEF.KEY_DISPLAYPOSITION)){
+			mDisplayPosition.setSummary(getDisplayPositionSummary(sharedPreferences));
+		}
 		else if(key.equals(DEF.KEY_EFFECTLIST)){
 			//
 			mEffect.setSummary(getEffectSummary(sharedPreferences));
@@ -303,6 +649,22 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 			//
 			mPageSel.setSummary(SetImageText.getPageSelectSummary(mResources, sharedPreferences));
 		}
+		else if(key.equals(DEF.KEY_SCROLLMODE)){
+			//
+			mScrollMode.setSummary(getScrollModeSummary(sharedPreferences));
+		}
+		else if(key.equals(DEF.KEY_CORNERTOUCHHLIMIT)){
+			mCornerTouchHLimit.setSummary(getCornerTouchHLimitSummary(sharedPreferences));
+		}
+		else if(key.equals(DEF.KEY_IMAGEDOWNLOADFORMAT)){
+			mImageDownloadFormat.setSummary(getImageDownloadFormatSummary(sharedPreferences));
+		}
+		else if(key.equals(DEF.KEY_IMAGEDOWNLOADFILENAME)){
+			mImageDownloadFilename.setSummary(getImageDownloadFilenameSummary(sharedPreferences));
+		}
+		else if(key.equals(DEF.KEY_IMAGEDIALOGSTARTTIME)){
+			mImageDialogStart.setSummary(getImageDialogStartSummary(sharedPreferences));
+		}
 	}
 
 	// 設定の読込
@@ -316,7 +678,7 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 
 	public static int getViewRota(SharedPreferences sharedPreferences){
 		int val = DEF.getInt(sharedPreferences, DEF.KEY_VIEWROTA, "0");
-		if( val < 0 || val > 3 ){
+		if( val < 0 || val > RotateName.length ){
 			val = 0;
 		}
 		return val;
@@ -402,6 +764,14 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 		return val;
 	}
 
+	public static int getDisplayPosition(SharedPreferences sharedPreferences){
+		int val = DEF.getInt(sharedPreferences, DEF.KEY_DISPLAYPOSITION, "0");
+		if (val < 0 || val >= DisplayPositionName.length){
+			val = 0;
+		}
+		return val;
+	}
+
 	public static int getBright(SharedPreferences sharedPreferences){
 		int val = DEF.getInt(sharedPreferences, DEF.KEY_BRIGHT, "0");
 		return val;
@@ -409,6 +779,47 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 
 	public static int getGamma(SharedPreferences sharedPreferences){
 		int val = DEF.getInt(sharedPreferences, DEF.KEY_GAMMA, "0");
+		return val;
+	}
+
+	public static int getContrast(SharedPreferences sharedPreferences){
+		int val = DEF.getInt(sharedPreferences, DEF.KEY_CONTRAST, "50");
+		return val;
+	}
+
+	public static int getHue(SharedPreferences sharedPreferences){
+		int val = DEF.getInt(sharedPreferences, DEF.KEY_HUE, "0");
+		return val;
+	}
+
+	public static int getSaturation(SharedPreferences sharedPreferences){
+		int val = DEF.getInt(sharedPreferences, DEF.KEY_SATURATION, "100");
+		return val;
+	}
+
+	public static int getKelvin(SharedPreferences sharedPreferences){
+		int val = DEF.getInt(sharedPreferences, DEF.KEY_KELVIN, "35");
+		return val;
+	}
+
+	public static boolean getCheckRgbLevel(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_CHECKRGBLEVEL, false);
+		return flag;
+	}
+
+	public static int getRedLevel(SharedPreferences sharedPreferences){
+		int val = DEF.getInt(sharedPreferences, DEF.KEY_REDLEVEL, "100");
+		return val;
+	}
+
+	public static int getGreenLevel(SharedPreferences sharedPreferences){
+		int val = DEF.getInt(sharedPreferences, DEF.KEY_GREENLEVEL, "100");
+		return val;
+	}
+
+	public static int getBlueLevel(SharedPreferences sharedPreferences){
+		int val = DEF.getInt(sharedPreferences, DEF.KEY_BLUELEVEL, "100");
 		return val;
 	}
 
@@ -498,6 +909,12 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 		return flag;
 	}
 
+	public static boolean getColoring(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_COLORING, false);
+		return flag;
+	}
+
 	public static boolean getInvert(SharedPreferences sharedPreferences){
 		boolean flag;
 		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_INVERT, false);
@@ -531,6 +948,12 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 	public static boolean getFitDual(SharedPreferences sharedPreferences){
 		boolean flag;
 		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_FITDUAL, true);
+		return flag;
+	}
+
+	public static boolean getZoomOff(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_ZOOMOFF, false);
 		return flag;
 	}
 
@@ -580,6 +1003,139 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 		boolean flag;
 		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_DELSHARE, true);
 		return flag;
+	}
+
+	public static boolean getBackgroundPause(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_BACKGROUNDPAUSE, false);
+		return flag;
+	}
+
+	public static boolean getAnimationEnable(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_ANIMATIONENABLE, false);
+		return flag;
+	}
+
+	public static boolean getAnimationScan(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_ANIMATIONSCAN, false);
+		return flag;
+	}
+
+	public static boolean getArchiveAnimationEnable(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_ARCHIVEANIMATIONENABLE, false);
+		return flag;
+	}
+
+	public static boolean getAnimationForce(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_ANIMATIONFORCE, false);
+		return flag;
+	}
+
+	public static int getScrollMode(SharedPreferences sharedPreferences){
+		int val = DEF.getInt(sharedPreferences, DEF.KEY_SCROLLMODE, "0");
+		if (val < 0 || val >= ScrollMode.length){
+			val = 0;
+		}
+		return val;
+	}
+
+	public static boolean getInertiaScroll(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_INERTIASCROLL, false);
+		return flag;
+	}
+
+	public static boolean getDisablePageButton(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_DISABLEPAGEBUTTON, false);
+		return flag;
+	}
+
+	public static boolean getReduced(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_REDUCED, false);
+		return flag;
+	}
+
+	public static boolean getEnableContentsFile(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_ENABLECONTENTSFILE, false);
+		return flag;
+	}
+
+	public static boolean getImageSort(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_IMAGESORT, false);
+		return flag;
+	}
+
+	public static boolean getChgPageNext(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_CHGPAGENEXT, false);
+		return flag;
+	}
+
+	public static boolean getMakeZoomSameAsPinch(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_MAKEZOOMSAMEASPINCH, false);
+		return flag;
+	}
+
+	public static boolean getAdjustZoomSameAsPinch(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_ADJUSTZOOMSAMEASPINCH, false);
+		return flag;
+	}
+
+	public static boolean getCornerTouchLimitEnable(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_CORNERTOUCHLIMITENABLE, false);
+		return flag;
+	}
+
+	public static int getCornerTouchHLimit(SharedPreferences sharedPreferences){
+		int num =  DEF.getInt(sharedPreferences, DEF.KEY_CORNERTOUCHHLIMIT, DEF.DEFAULT_CORNERTOUCHHLIMIT);
+		return num;
+	}
+
+	public static int getImageDownloadFormat(SharedPreferences sharedPreferences){
+		int val = DEF.getInt(sharedPreferences, DEF.KEY_IMAGEDOWNLOADFORMAT, "0");
+		if (val < 0 || val >= ImageDownloadFormat.length){
+			val = 0;
+		}
+		return val;
+	}
+
+	public static String getImageDownloadFilename(SharedPreferences sharedPreferences){
+		String val = sharedPreferences.getString(DEF.KEY_IMAGEDOWNLOADFILENAME, DEF.DEFAULT_IMAGEDOWNLOADFILENAME);
+		return val;
+	}
+
+	public static String getImageDownloadDirectory(SharedPreferences sharedPreferences){
+		File defaultDownloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+		String defaultpath = "";
+		try {
+			defaultpath = new String(Files.readAllBytes(defaultDownloadDir.toPath()), StandardCharsets.UTF_8);
+		}
+		catch (Exception e) {
+		}
+		String val = sharedPreferences.getString(DEF.KEY_IMAGEDOWNLOAD_DIRECTORY, defaultpath);
+		return val;
+	}
+
+	public static boolean getImageDownloadDateTime(SharedPreferences sharedPreferences){
+		boolean flag;
+		flag =  DEF.getBoolean(sharedPreferences, DEF.KEY_IMAGEDOWNLOADDATETIME, false);
+		return flag;
+	}
+
+	public static int getImageDialogStart(SharedPreferences sharedPreferences){
+		int num =  DEF.getInt(sharedPreferences, DEF.KEY_IMAGEDIALOGSTARTTIME, DEF.DEFAULT_IMAGEDIALOGSTARTTIME);
+		return num;
 	}
 
 	// 設定の読込(定義変更中)
@@ -644,6 +1200,13 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 		return ret;
 	}
 
+	private String getDisplayPositionSummary(SharedPreferences sharedPreferences){
+		int val = getDisplayPosition(sharedPreferences);
+		Resources res = getResources();
+		String ret = res.getString(DisplayPositionName[val]);
+		return ret;
+	}
+
 	private String getEffectSummary(SharedPreferences sharedPreferences){
 		int val = getEffect(sharedPreferences);
 		Resources res = getResources();
@@ -690,5 +1253,47 @@ public class SetImageActivity extends PreferenceActivity implements OnSharedPref
 			summ = res.getString(R.string.pnumnodisp);
 		}
 		return summ;
+	}
+
+	private String getScrollModeSummary(SharedPreferences sharedPreferences){
+		int val = getScrollMode(sharedPreferences);
+		Resources res = getResources();
+		return res.getString(ScrollMode[val]);
+	}
+
+	private String getCornerTouchHLimitSummary(SharedPreferences sharedPreferences){
+		int size = getCornerTouchHLimit(sharedPreferences);
+		Resources res = getResources();
+		String summ1 = res.getString(R.string.srngSumm2);
+		return	DEF.getMarginStr(size, summ1);
+	}
+
+	private String getImageDownloadFilenameSummary(SharedPreferences sharedPreferences){
+		String val = getImageDownloadFilename(sharedPreferences);
+		return val;
+	}
+	private String getImageDownloadFormatSummary(SharedPreferences sharedPreferences){
+		int val = getImageDownloadFormat(sharedPreferences);
+		Resources res = getResources();
+		return res.getString(ImageDownloadFormat[val]);
+	}
+
+	private String getImageDownloadDirectorySummary(SharedPreferences sharedPreferences){
+		String val = getImageDownloadDirectory(sharedPreferences);
+		return val;
+	}
+
+	private boolean isValidImageDownloadFilename(String Str) {
+		if (Str == null || Str.isEmpty()) {
+			return false;
+		}
+		return true;
+	}
+
+	private String getImageDialogStartSummary(SharedPreferences sharedPreferences){
+		int size = getImageDialogStart(sharedPreferences);
+		Resources res = getResources();
+		String summ1 = res.getString(R.string.msecSumm1);
+		return	DEF.getMSecStr100(size, summ1);
 	}
 }

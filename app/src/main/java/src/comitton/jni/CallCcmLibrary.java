@@ -86,6 +86,9 @@ public class CallCcmLibrary {
 	private static native boolean nativeHasReference();
 	private static native boolean nativeTakeReferenceChanged();
 	private static native int nativeLearnReference(Bitmap bitmap);
+	private static native int nativePickReference(String refFile, Bitmap bitmap);
+	private static native boolean nativeUnpickReference(String refFile);
+	private static native boolean nativeHasPicked();
 	private static native void nativePreload();
 	private static native String nativeLastError();
 	private static native String nativeRecentLog();
@@ -121,6 +124,7 @@ public class CallCcmLibrary {
 	private static native int nativeV6Progress();
 
 	// ccm-core の結果コード（ccm-core/src/lib.rs と同じ）
+	public static final int RESULT_ERROR = -1;
 	public static final int RESULT_MODEL = 0;
 	public static final int RESULT_DUMMY = 1;
 	public static final int RESULT_SKIPPED = 2;
@@ -927,6 +931,32 @@ public class CallCcmLibrary {
 		return nativeLearnReference(argb) == 1;
 	}
 
+	// pickReference の結果（ccm-core/src/lib.rs の PICK_* と同じ）。ほかは失敗
+	public static final int PICK_NOT_COLOR = 0;
+	public static final int PICK_OK = 1;
+	public static final int PICK_NO_MODEL = 2;
+
+	/** この本の色の基準を、このカラーページにする（本ごとに保存）。着色中は待つので UI スレッドから呼ばない。 */
+	public static int pickReference(Context context, String bookPath, Bitmap bitmap) {
+		String ref = refPath(context, bookPath);
+		if (!sLoaded || ref == null || bitmap == null) return RESULT_ERROR;
+		if (sPreparing) return PICK_NO_MODEL;
+		Bitmap argb = bitmap.getConfig() == Bitmap.Config.ARGB_8888 ? bitmap : bitmap.copy(Bitmap.Config.ARGB_8888, false);
+		if (argb == null) return RESULT_ERROR;
+		return nativePickReference(ref, argb);
+	}
+
+	/** 選んだ色の基準をやめて、表紙（か最初のカラーページ）の色に戻す。着色中は待つので UI スレッドから呼ばない。 */
+	public static boolean unpickReference(Context context, String bookPath) {
+		String ref = refPath(context, bookPath);
+		return sLoaded && ref != null && nativeUnpickReference(ref);
+	}
+
+	/** 開いている本の色の基準は、選んだページになっている。 */
+	public static boolean hasPicked() {
+		return sLoaded && nativeHasPicked();
+	}
+
 	private static String sha1(String s) {
 		try {
 			java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
@@ -1159,6 +1189,9 @@ public class CallCcmLibrary {
 		return 0;
 	}
 	private static int sTrialStarts = 0;
+	/** 「GPUが速くない」の測り直しを、このアプリの起動でもう考えた */
+	private static boolean sSlowChecked = false;
+	private static final java.util.regex.Pattern SLOW = java.util.regex.Pattern.compile("速くない（(\\d{1,9})ms、CPU (\\d{1,9})ms");
 
 	static File trialDir(Context context) {
 		return new File(context.getApplicationContext().getFilesDir(), "ccm-xnn");
@@ -1502,6 +1535,32 @@ public class CallCcmLibrary {
 		return sb.toString();
 	}
 
+	/** GPU の試しの結果が「速くない」で、差が大きくない（GPU が CPU の2倍以内）。混んでいただけかもしれない。 */
+	static boolean nearlyFast(String result) {
+		java.util.regex.Matcher m = SLOW.matcher(result == null ? "" : result);
+		return m.find() && Long.parseLong(m.group(1)) <= 2 * Long.parseLong(m.group(2));
+	}
+
+	/**
+	 * 速さは着色や操作と重なると悪く出るので、惜しかった GPU の試しは、次のアプリの起動で測り直す（2回まで）。
+	 * 結果のファイルを消すと、まだ試していない扱いになる。
+	 */
+	private static void retimeSlowGpu(File[] files) {
+		if (sSlowChecked) return;
+		sSlowChecked = true;
+		if (files == null) return;
+		for (File f : files) {
+			if (!f.getName().matches("gpu-[a-z0-9]+-[0-9]+-[0-9]+") || !f.isFile() || !nearlyFast(readText(f))) continue;
+			File count = new File(f.getPath() + ".again");
+			String n = count.isFile() ? readText(count) : "0";
+			if (!"0".equals(n) && !"1".equals(n)) continue;
+			writeText(count, "0".equals(n) ? "1" : "2");
+			//noinspection ResultOfMethodCallIgnored
+			f.delete();
+			log(LOG_INFO, "GPUの速さを測り直します: " + f.getName());
+		}
+	}
+
 	/**
 	 * まだ試していないモデルを別プロセスで試す（XNNPACK 優先のときだけ）。終わったら設定を渡し直し、
 	 * 通ったモデルから XNNPACK に切り替わる。試しのプロセスが落ちたら、残りを続けて試す。
@@ -1518,7 +1577,7 @@ public class CallCcmLibrary {
 			if (tries != null) {
 				for (File f : tries) {
 					String n = f.getName();
-					String base = n.endsWith(".try") ? n.substring(0, n.length() - 4) : n;
+					String base = n.endsWith(".try") ? n.substring(0, n.length() - 4) : n.endsWith(".again") ? n.substring(0, n.length() - 6) : n;
 					if (base.matches("[a-z0-9-]+-[0-9]+-[0-9]+") && !base.endsWith(stamp)) {
 						//noinspection ResultOfMethodCallIgnored
 						f.delete();
@@ -1530,6 +1589,7 @@ public class CallCcmLibrary {
 					}
 				}
 			}
+			retimeSlowGpu(trialDir(app).listFiles());
 		}
 		if (sTrialStarts >= 14 || untried(app).isEmpty()) return;
 		sTrialWatch = new Thread(() -> {

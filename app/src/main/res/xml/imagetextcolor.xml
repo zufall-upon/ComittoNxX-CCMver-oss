@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" >
-    <PreferenceCategory android:title="Image Viewer Settings" >
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="imageview_category"
+        android:title="Image Viewer Settings"
+        android:layout="@layout/custom_preference_category">
         <src.comitton.config.color.ColorMgnSetting
             android:dialogMessage="Please Select Color."
             android:dialogTitle="Margin Color"
             android:key="MgnRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatormgnrgb"
             android:title="Margin Color" />
         <src.comitton.config.color.ColorCntSetting
             android:dialogMessage="Please Select Color."
@@ -14,6 +18,7 @@
             android:key="CntRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatorcntrgb"
             android:title="Center Mrgin Color" />
         <src.comitton.config.color.ColorGuiSetting
             android:dialogMessage="Please Select Color."
@@ -21,15 +26,20 @@
             android:key="GuiRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatorguirgb"
             android:title="Guide Color" />
-    </PreferenceCategory>
-    <PreferenceCategory android:title="Text Viewer Settings" >
+    </src.comitton.config.ButtonPreferenceCategory>
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="textview_category"
+        android:title="Text Viewer Settings"
+        android:layout="@layout/custom_preference_category">
         <src.comitton.config.color.ColorTxtMgnSetting
             android:dialogMessage="Please Select Color."
             android:dialogTitle="Margin Color"
             android:key="txMgnRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatortxmgnrgb"
             android:title="Margin Color" />
         <src.comitton.config.color.ColorTxtCntSetting
             android:dialogMessage="Please Select Color."
@@ -37,6 +47,7 @@
             android:key="txCntRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatortxcntrgb"
             android:title="Center Mrgin Color" />
         <src.comitton.config.color.ColorTxtGuiSetting
             android:dialogMessage="Please Select Color."
@@ -44,6 +55,7 @@
             android:key="txGuiRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatortxguirgb"
             android:title="Guide Color" />
         <src.comitton.config.color.ColorTvtSetting
             android:dialogMessage="Please Select Color."
@@ -51,6 +63,7 @@
             android:key="txTvtRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatortxtvtrgb"
             android:title="Text Color" />
         <src.comitton.config.color.ColorTvbSetting
             android:dialogMessage="Please Select Color."
@@ -58,6 +71,7 @@
             android:key="txTvbRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatortxtvbrgb"
             android:title="Background Color" />
         <src.comitton.config.color.ColorTvgSetting
             android:dialogMessage="Please Select Color."
@@ -65,6 +79,7 @@
             android:key="txTvgRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatortxtvgrgb"
             android:title="Background Color for Gradation" />
         <ListPreference
             android:defaultValue="1"
@@ -80,8 +95,9 @@
             android:key="txHitRGB"
             android:negativeButtonText="@null"
             android:summary="dummy"
+            android:widgetLayout="@layout/indicatortxhitrgb"
             android:title="Search Hit Color" />
-    </PreferenceCategory>
+    </src.comitton.config.ButtonPreferenceCategory>
     <PreferenceCategory android:title="Help" >
         <PreferenceScreen
             android:key="ImgTxtClrHelp"

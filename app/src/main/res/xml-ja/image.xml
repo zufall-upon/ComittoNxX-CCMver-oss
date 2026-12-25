@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" >
-    <PreferenceCategory android:title="起動時状態の設定" >
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="startup_category"
+        android:title="起動時状態の設定"
+        android:layout="@layout/custom_preference_category">
         <ListPreference
             android:defaultValue="2"
             android:dialogTitle="サイズ調整方法"
@@ -41,14 +44,33 @@
             android:key="MarginCutColor"
             android:summary="dummy"
             android:title="余白の削除対象の色" />
+        <PreferenceScreen
+            android:key="SetMarginCutActivity"
+            android:title="余白の削除の詳細設定"
+            android:summary="余白の削除に関するパラメータを設定する" >
+            <intent
+                android:targetClass="src.comitton.config.SetMarginCutActivity"
+                android:targetPackage="@string/application_id" />
+        </PreferenceScreen>
+        <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="画面の表示位置"
+            android:entries="@array/display_position_name_list"
+            android:entryValues="@array/display_position_value_list"
+            android:key="DisplayPosition"
+            android:summary="dummy"
+            android:title="画面の表示位置" />
 <!--
         <CheckBoxPreference
             android:defaultValue="false"
             android:key="Sharpen"
             android:title="画像のシャープ化" />
 -->
-    </PreferenceCategory>
-    <PreferenceCategory android:title="表示関連の設定（＊はテキストと共通の設定）" >
+    </src.comitton.config.ButtonPreferenceCategory>
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="displayrelated_category"
+        android:title="表示関連の設定（＊はテキストと共通の設定）"
+        android:layout="@layout/custom_preference_category">
         <CheckBoxPreference
             android:defaultValue="true"
             android:key="Notice"
@@ -75,6 +97,11 @@
             android:key="FileSort"
             android:summary="dummy"
             android:title="書庫内ファイルのソート" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ImageSort"
+            android:summary="画像ファイルのソートをファイルリストのソートに合わせる場合はチェックを入れる(チェックなしの場合は書庫内ファイルのソートに従う)"
+            android:title="画像ファイルのソート" />
         <ListPreference
             android:defaultValue="0"
             android:dialogTitle="ページをめくる方向"
@@ -93,6 +120,11 @@
             android:key="FitDual"
             android:summary="並べて表示のとき高さが小さい画像を大きい方に合わせて拡大します"
             android:title="並べて表示で高さを揃える" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ZoomOff"
+            android:summary="ルーペ表示を止めたい場合にチェックを入れる"
+            android:title="ルーペ表示を止める" />
         <ListPreference
             android:defaultValue="4"
             android:dialogTitle="ルーペ表示の拡大率"
@@ -144,8 +176,46 @@
             android:negativeButtonText="@null"
             android:summary="dummy"
             android:title="時刻と充電表示＊" />
-    </PreferenceCategory>
-    <PreferenceCategory android:title="操作関連の設定（＊はテキストと共通の設定）" >
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="FloatingIconEnable"
+            android:summary="フローティングアイコンを無効にしたい場合はチェックを外す(誤ってプルダウンメニューとフローティングアイコンが重なった場合に用いる)"
+            android:title="フローティングアイコンを有効にする" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="AnimationEnable"
+            android:summary="WebP/Gifアニメーション表示を行いたい場合はチェックを入れる"
+            android:title="WebP/Gifアニメーションを有効にする" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="AnimationScan"
+            android:summary="あらかじめWebP/Gifアニメーション可能かどうかのスキャンを行う場合はチェックを入れる"
+            android:title="WebP/Gifファイルのスキャンを有効にする" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ArchiveAnimationEnable"
+            android:summary="書庫のWebP/Gifアニメーション表示を行いたい場合はチェックを入れる"
+            android:title="書庫のWebP/Gifアニメーションを有効にする" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="AnimationForce"
+            android:summary="画面のモードを無視してWebP/Gifアニメーション表示を行いたい場合はチェックを入れる(WebP/Gifアニメーション表示中は単独画面になる)"
+            android:title="WebP/Gifアニメーションを強制する" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="Reduced"
+            android:summary="表示の頻度を下げて消費電力を抑える場合はチェックを入れる"
+            android:title="間引き表示を行う＊" />
+    </src.comitton.config.ButtonPreferenceCategory>
+    <src.comitton.config.ButtonPreferenceCategory
+        android:key="operationrelated_category"
+        android:title="操作関連の設定（＊はテキストと共通の設定）"
+        android:layout="@layout/custom_preference_category">
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ReturnListView"
+            android:summary="ホームボタンで画面を閉じたりスタンバイ状態から復帰するときにビューアが固まる場合にチェックを入れる"
+            android:title="画面が裏に入った場合にリスト一覧へ戻る＊" />
         <CheckBoxPreference
             android:defaultValue="true"
             android:key="ConfirmBack"
@@ -237,6 +307,19 @@
             android:key="ViewNextPage"
             android:summary="スクロール操作で前後のページへ移動が有効の時、スクロール量が0でも左右に表示領域が余っているときに次のページを表示する"
             android:title="次のページを表示" />
+        <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="スクロール操作によるページ移動の縦横選択"
+            android:entries="@array/scrollmode_name_list"
+            android:entryValues="@array/scrollmode_value_list"
+            android:key="ScrollMode"
+            android:summary="dummy"
+            android:title="スクロール操作によるページ移動の縦横選択" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="InertiaScroll"
+            android:summary="スクロール操作に余韻を持たせる場合にチェックを入れる(共通の表示詳細設定のスクロール関連のパラメータが有効になる)"
+            android:title="慣性スクロール" />
         <CheckBoxPreference
             android:defaultValue="true"
             android:key="NextPageFilter"
@@ -255,7 +338,92 @@
             android:key="ChgPageKey"
             android:summary="チェックにより表紙方向キー(右表紙なら右キー)が前ページの移動になります"
             android:title="左右キー操作の入替え＊" />
-    </PreferenceCategory>
+        <PreferenceScreen
+            android:key="CornerEndSet"
+            android:title="四隅と端をタップエリアにして動作を割り当て"
+            android:summary="タップ操作の割り当てを設定する" >
+            <intent
+                android:targetClass="src.comitton.config.SetCornerEndImageViewerActivity"
+                android:targetPackage="@string/application_id" />
+        </PreferenceScreen>
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="SoftChgPage"
+            android:summary="ページめくりでページ端に達した時にリスト表示の内容で前後のファイルへページ移動する場合にチェックを入れる"
+            android:title="ページ端で開くファイル名をソート＊" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="BackgroundPause"
+            android:summary="バックグラウンドの先読み処理中にビューアを操作すると落ちる場合にチェックを入れる"
+            android:title="ビューアの操作時に先読み処理を一時停止" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="DisablePageButton"
+            android:summary="先頭/末尾ボタンを無効にする場合にチェックを入れる"
+            android:title="画面下の先頭/末尾ボタンを無効にする＊" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="EnableContentsFile"
+            android:summary="目次のテキストファイルを有効にする場合にチェックを入れる"
+            android:title="圧縮ファイル内の目次ファイルを有効にする" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ChgPageNext"
+            android:summary="ページめくりと表紙方向の向きを同じにする場合にチェックを入れる\n左表紙の場合に次のページを選択すると前のページに移動する"
+            android:title="表紙方向とページめくりを同期" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="MakeZoomSameAsPinch"
+            android:summary="ズームイン/アウト/リセットの各操作時の処理をピンチインアウトによるズーム率変更と共通にする場合にチェックを入れる"
+            android:title="ズームとピンチインアウトを共通にする" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="AdjustZoomSameAsPinch"
+            android:summary="ズームのイン/アウト/リセット操作後に続けて長押しルーペ機能を使う場合にチェックを入れる"
+            android:title="ズーム処理をピンチインアウトに合わせる" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="CornerTouchLimitEnable"
+            android:summary="タッチの範囲を画面の端から制限する場合はチェックを入れる"
+            android:title="タッチの範囲を画面の端から制限する＊" />
+        <src.comitton.config.seekbar.CornerTouchHLimitSeekbar
+            android:dialogMessage="タッチの範囲を画面の左右の端から無効にする割合"
+            android:dialogTitle="画面の左右の端から無効にする割合をパーセントで設定する"
+            android:key="CornerTouchHLimit"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:title="タッチの範囲を画面の左右の端から無効にする割合＊" />
+        <Preference
+            android:key="pref_dir_selector"
+            android:title="画像の保存先のフォルダの選択"
+            android:summary="初期フォルダが選択されていません" />
+        <EditTextPreference
+            android:key="ImageDownloadFilename"
+            android:defaultValue="downloaded_image"
+            android:title="画像を保存する時のファイル名(ファイル名が重複するときはリネームされる)"
+            android:summary="downloaded_image"
+            android:dialogTitle="画像を保存する時のファイル名を入力(拡張子は自動で付与)" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="ImageDownloadDateTime"
+            android:summary="ファイル名に日付時刻を追加する場合はチェックを入れる"
+            android:title="画像を保存する時のファイル名に日付時刻を追加する" />
+        <ListPreference
+            android:defaultValue="0"
+            android:dialogTitle="画像の保存時のファイル形式"
+            android:entries="@array/imagedownloadformat_name_list"
+            android:entryValues="@array/imagedownloadformat_value_list"
+            android:key="ImageDownloadFormat"
+            android:summary="dummy"
+            android:title="画像の保存時のファイル形式" />
+        <src.comitton.config.seekbar.ImageDialogStartSeekbar
+            android:dialogMessage="猶予時間(秒)"
+            android:dialogTitle="ページの読み込みのダイアログが表示されるまでの猶予時間"
+            android:key="ImageDialogStartTime"
+            android:negativeButtonText="@null"
+            android:summary="dummy"
+            android:title="ページの読み込みのダイアログが表示されるまでの猶予時間" />
+    </src.comitton.config.ButtonPreferenceCategory>
     <PreferenceCategory android:title="ヘルプ" >
         <PreferenceScreen
             android:key="ImageHelp"

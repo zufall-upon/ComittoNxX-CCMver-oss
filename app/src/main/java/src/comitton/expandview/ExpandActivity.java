@@ -11,6 +11,7 @@ import jp.dip.muracoro.comittonx.R;
 
 import src.comitton.common.Logcat;
 import src.comitton.config.SetTextActivity;
+import src.comitton.cropimageview.CropImageActivity;
 import src.comitton.fileview.FileSelectActivity;
 import src.comitton.helpview.HelpActivity;
 import src.comitton.common.DEF;
@@ -18,6 +19,7 @@ import src.comitton.config.SetCommonActivity;
 import src.comitton.config.SetFileColorActivity;
 import src.comitton.config.SetFileListActivity;
 import src.comitton.config.SetImageActivity;
+import src.comitton.config.SetCommonActivity;
 import src.comitton.fileview.data.FileData;
 import src.comitton.dialog.CloseDialog;
 import src.comitton.dialog.ListDialog;
@@ -27,9 +29,12 @@ import src.comitton.fileview.filelist.FileSelectList;
 import src.comitton.imageview.ImageManager;
 import src.comitton.textview.TextActivity;
 import src.comitton.textview.TextManager;
+import src.comitton.expandview.ListItemView;
 import src.comitton.fileview.view.TitleView;
+import src.comitton.dialog.CustomProgressDialog;
 
-import android.app.ProgressDialog;
+
+import android.app.Activity;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -38,6 +43,7 @@ import android.content.SharedPreferences.Editor;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.Paint;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Message;
@@ -51,6 +57,7 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.AbsListView;
 import android.widget.AbsListView.OnScrollListener;
 import android.widget.AdapterView;
@@ -61,6 +68,7 @@ import android.widget.ListView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.fragment.app.FragmentManager;
 
 public class ExpandActivity extends AppCompatActivity implements Handler.Callback, OnScrollListener {
 	private static final String TAG = "ExpandActivity";
@@ -74,8 +82,9 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 	private ListView mListView;
 
 	private ImageManager mImageMgr = null;
+	private ImageManager mImageMgr2 = null;
+	private TextManager mTextMgr;
 	private ExpandThumbnailLoader mThumbnailLoader;
-	private ExpandFileStatusLoader mFileStatusLoader;
 
 	private float mDensity;
 
@@ -98,7 +107,7 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 	private int mTibColor;
 	private int mTlbColor;
 	private int mListRota;
-	private boolean mTextPageDual;
+	private boolean mProgressbarMode;
 
 	private int mServer;
 	private String mURI;
@@ -107,16 +116,20 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 	private String mPass;
 	private String mFileName;
 	private String mText;
+	private int mPage;
+	private float mPageRate;
 	private int mCurrentPage;
+	private int mType;
 
-	private ProgressDialog mReadDialog;
 	private ListDialog mListDialog;
-	private String[] mReadingMsg;
+	private static CustomProgressDialog mProgressDialog;
+	private static FragmentManager supportFragmentManager;
 
 	private ZipLoad mZipLoad;
 	private Thread mZipThread;
 
 	private boolean mTerminate;
+	private boolean mEpubViewer;
 
 	private ArrayList<FileData> mFileList;
 	private int mSelectIndex;
@@ -139,6 +152,10 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 	private int mOpenOperation;
 	private String mOpenLastFile;
 
+	private boolean mNotice = false;
+	private boolean mImmEnable = false;
+	private final int mSdkVersion = android.os.Build.VERSION.SDK_INT;
+
 	private AppCompatActivity mActivity = null;
 
 	protected ListView getListView() { return findViewById( android.R.id.list ); }
@@ -150,7 +167,38 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します.");
 
+		SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
+
+		mNotice = SetCommonActivity.getForceHideStatusBar(sharedPreferences);
+		if (mNotice) {
+			// 通知領域非表示
+			getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+		}
+		mImmEnable = SetCommonActivity.getForceHideNavigationBar(sharedPreferences);
+		if (mImmEnable && mSdkVersion >= 19) {
+			int uiOptions = getWindow().getDecorView().getSystemUiVisibility();
+				uiOptions |= View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+				uiOptions |= View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+				getWindow().getDecorView().setSystemUiVisibility(uiOptions);
+		}
+
 		mActivity = this;
+		CropImageActivity.SetOrientationEventListener(mActivity, sharedPreferences);
+
+		// 全画面(Edge-to-Edge)を可能な限り抑制する
+		androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
+		View root = findViewById(android.R.id.content);
+		androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+			// 直接数値を取り出す
+			int l = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()).left;
+			int t = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()).top;
+			int r = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()).right;
+			int b = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()).bottom;
+			// この箱自体に余白を持たせることで中のView(onTouchEventを持つViewを押し戻す
+			v.setPadding(l, t, r, b);
+			return androidx.core.view.WindowInsetsCompat.CONSUMED;
+		});
+
 		mDensity = getResources().getDisplayMetrics().scaledDensity;
 
 		mHandler = new Handler(this);
@@ -185,16 +233,20 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 		mFontSub = DEF.calcFontPix(SetFileListActivity.getFontSub(mSharedPreferences), mDensity);
 		mItemMargin = DEF.calcSpToPix(SetFileListActivity.getItemMargin(mSharedPreferences), mDensity);
 		mListRota = SetFileListActivity.getListRota(mSharedPreferences);
+		mProgressbarMode = SetFileListActivity.getProgressBarMode(mSharedPreferences);
 
-		int textDispMode = SetTextActivity.getInitView(mSharedPreferences); // 表示モード(DUAL/HALF/SERIAL)
-		if (textDispMode == DEF.DISPMODE_TX_DUAL) {
-			mTextPageDual = true;
-		}
-		else {
-			mTextPageDual = false;
-		}
+//		int textDispMode = SetTextActivity.getInitView(mSharedPreferences); // 表示モード(DUAL/HALF/SERIAL)
+//		if (textDispMode == DEF.DISPMODE_TX_DUAL) {
+//			mTextPageDual = true;
+//		}
+//		else {
+//			mTextPageDual = false;
+//		}
 
+		// 個別の表示方向を設定するためコメントアウトにする
+		/*
 		DEF.setRotation(this, mListRota);
+		*/
 
 		// Intentを取得する
 		Intent intent = getIntent();
@@ -208,9 +260,13 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 			mPass = intent.getStringExtra("Pass");
 			mFileName = intent.getStringExtra("File"); 		// ZIP指定時
 			mText = intent.getStringExtra("Text"); 			// Textファイル
-			Logcat.d(logLevel, "mServer=" + mServer + ", mURI=" + mURI + ", mPath=" + mPath
+			mPage = intent.getIntExtra("Page", DEF.PAGENUMBER_UNREAD);					// 既読ページ
+			mPageRate = intent.getFloatExtra("PageRate", (float)DEF.PAGENUMBER_UNREAD);	// 既読ページ％
+			mType = intent.getIntExtra("Type", -1);
+			Logcat.d(logLevel, "onCreate: mServer=" + mServer + ", mURI=" + mURI + ", mPath=" + mPath
 					+ ", mUser=" + mUser + ", mPass=" + mPass
-					+ ", mFileName=" + mFileName + ", mText=" + mText);
+					+ ", mFileName=" + mFileName + ", mText=" + mText
+			+ ", mPage=" + mPage + ", mPageRate=" + mPageRate + ", mType=" + mType);
 		}
 
 		setContentView(R.layout.serverview);
@@ -275,6 +331,18 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 		//mListView.setAdapter( adapter );
 	}
 
+	@Override
+	protected void onResume() {
+		super.onResume();
+		// バックグラウンドからフォアグランドに戻った時
+		CropImageActivity.SetOrientationEventListenerEnable(mSharedPreferences);
+	}
+	@Override
+	protected void onPause() {
+		super.onPause();
+		CropImageActivity.SetOrientationEventListenerDisable(mSharedPreferences);
+	}
+
 	public class ZipLoad implements Runnable {
 		private final Handler handler;
 		private final AppCompatActivity mActivity;
@@ -288,7 +356,7 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 		public void run() {
 			// ファイルリストの読み込み
 			mImageMgr = new ImageManager(this.mActivity, DEF.relativePath(mActivity, mURI, mPath), mFileName, mUser, mPass, mFileSort, handler, mHidden, ImageManager.OPENMODE_LIST, 1);
-			mImageMgr.LoadImageList(0, 0, 0);
+			mImageMgr.LoadImageList(0, 0, 0, 0, DEF.MESSAGE_EXPAND);
 
 			// 終了通知
 			Message message = new Message();
@@ -344,12 +412,6 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 		if (mThumbnailLoader != null) {
 			mThumbnailLoader.breakThread();
 			mThumbnailLoader = null;
-		}
-
-		// 既読情報スレッド終了
-		if (mFileStatusLoader != null) {
-			mFileStatusLoader.breakThread();
-			mFileStatusLoader = null;
 		}
 
 		mImageMgr = null;
@@ -422,9 +484,6 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 
 			if (mThumbnailLoader != null) {
 				mThumbnailLoader.setDispRange(mFirstIndex, mLastIndex);
-			}
-			if (mFileStatusLoader != null) {
-				mFileStatusLoader.setDispRange(mFirstIndex, mLastIndex);
 			}
 		}
 	}
@@ -554,7 +613,6 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 
 			// サムネイル読み込み
 			loadThumbnail();
-			loadFileState();
 		}
 		else if (id == DEF.MENU_ONLINE) {
 			// 操作方法画面に遷移
@@ -627,9 +685,16 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 				items[i] = ope6;
 				mOperate[i] = OPERATE_READHERE;
 				i++;
-				items[i] = ope7;
-				mOperate[i] = OPERATE_SETTHUMBNAIL;
-				i++;
+				if (mThumbnailLoader != null) {
+					// サムネイル表示が無効のときは、コピー元のサムネイルが無いので出さない
+					items[i] = ope7;
+					mOperate[i] = OPERATE_SETTHUMBNAIL;
+					i++;
+				}
+			}
+			if (i < items.length) {
+				// 出さなかった項目の分を詰める
+				items = java.util.Arrays.copyOf(items, i);
 			}
 
 			mListDialog = new ListDialog(mActivity, R.style.MyDialog, res.getString(R.string.opeTitle), items, -1, new ListDialog.ListSelectListener() {
@@ -685,7 +750,9 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 							FileData data = mFileList.get(datapos);
 							String path2 = DEF.relativePath(mActivity, mURI, mPath, mFileName);
 							String path1 = path2 + ":" + data.getName();
-							mThumbnailLoader.setThumbnailCache(path1, path2);
+							if (mThumbnailLoader != null) {
+								mThumbnailLoader.setThumbnailCache(path1, path2);
+							}
 							break;
 						}
 					}
@@ -759,9 +826,16 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 				items[i] = ope6;
 				mOperate[i] = OPERATE_READHERE;
 				i++;
-				items[i] = ope7;
-				mOperate[i] = OPERATE_SETTHUMBNAIL;
-				i++;
+				if (mThumbnailLoader != null) {
+					// サムネイル表示が無効のときは、コピー元のサムネイルが無いので出さない
+					items[i] = ope7;
+					mOperate[i] = OPERATE_SETTHUMBNAIL;
+					i++;
+				}
+			}
+			if (i < items.length) {
+				// 出さなかった項目の分を詰める
+				items = java.util.Arrays.copyOf(items, i);
 			}
 
 			dialogBuilder.setItems(items, new DialogInterface.OnClickListener() {
@@ -806,7 +880,9 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 							FileData data = mFileList.get(datapos);
 							String filepath = mUri + mPath + mFileName + ":" + data.getName();
 							String filepath2 = mUri + mPath + mFileName;
-							mThumbnailLoader.setThumbnailCache(filepath, filepath2);
+							if (mThumbnailLoader != null) {
+								mThumbnailLoader.setThumbnailCache(filepath, filepath2);
+							}
 							break;
 						}
 					}
@@ -911,19 +987,15 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 	public boolean handleMessage(Message msg) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		switch (msg.what) {
-			case DEF.HMSG_PROGRESS:
+			case DEF.HMSG_PROGRESS_EXPAND:
 				// 読込中の表示
 				synchronized (this) {
-					if (mReadDialog != null) {
+					if (mProgressDialog != null) {
 						// ページ読み込み中
-						String readmsg;
-						if (msg.arg2 < mReadingMsg.length && mReadingMsg[msg.arg2] != null) {
-							readmsg = mReadingMsg[msg.arg2];
-						} else {
-							readmsg = "Loading...";
-						}
-						mMessage = MessageFormat.format("{0} ({1})", new Object[]{readmsg, msg.arg1});
-						mReadDialog.setMessage(DEF.ProgressMessage(mMessage, mMessage2, mWorkMessage));
+						Bundle bundle = msg.getData();
+						long arg3 = bundle.getLong("arg3");
+						long arg4 = bundle.getLong("arg4");
+						mProgressDialog.setProgress(msg.arg1, arg3, arg4);
 					}
 				}
 				return true;
@@ -939,11 +1011,11 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 			case DEF.HMSG_READ_END: {
 				Logcat.v(logLevel, "DEF.HMSG_READ_END. ImageManager の読み込みが終了しました.");
 				// 読込中の表示
-				if (mReadDialog != null) {
-					mReadDialog.dismiss();
-					mReadDialog = null;
+				if (mProgressDialog != null) {
+					mProgressDialog.dismissAllowingStateLoss();
+					mProgressDialog = null;
 				}
-//				mReadRunning = false;
+
 				if (mTerminate) {
 					finishActivity();
 					return true;
@@ -987,12 +1059,19 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 									//ed.putInt(DEF.createUrl(DEF.relativePath(mActivity, mURI, mPath, mFileName), mUser, mPass) + nextfile.getName() + "#date", (int)((nextfile.getDate() / 1000)));
 									ed.apply();
 								} else {
-									//	未読の場合はバックグラウンドで計算する
+									//	未読の場合は最大ページ数を新しく取得する
+									int openmode = 0;
 									// ファイルリストの読み込み
-									ed.putInt(DEF.createUrl(DEF.relativePath(mActivity, mURI, mPath, mFileName), mUser, mPass) + nextfile.getName(), DEF.PAGENUMBER_READ);
+									openmode = ImageManager.OPENMODE_TEXTVIEW;
+									mImageMgr2 = new ImageManager(mActivity, DEF.relativePath(mActivity, mURI, mPath), mFileName, mUser, mPass, 0, null, mHidden, openmode, 1);
+									mImageMgr2.LoadImageList(0, 0, 0, 0, 0);
+									mTextMgr = new TextManager(mImageMgr2, nextfile.getName(), mUser, mPass, null, mActivity, FileData.FILETYPE_TXT);
+									FileSelectList.SetReadConfig(mSharedPreferences,mTextMgr);
+									ed.putInt(DEF.createUrl(DEF.relativePath(mActivity, mURI, mPath, mFileName), mUser, mPass) + nextfile.getName() + "#maxpage", mTextMgr.length());
+									ed.putInt(DEF.createUrl(DEF.relativePath(mActivity, mURI, mPath, mFileName), mUser, mPass) + nextfile.getName(), mTextMgr.length());
 									//ed.putInt(DEF.createUrl(DEF.relativePath(mActivity, mURI, mPath, mFileName), mUser, mPass) + nextfile.getName() + "#date", (int)((nextfile.getDate() / 1000)));
 									ed.apply();
-									mFileStatusLoader.update(nextfile);
+									releaseManager();
 								}
 								updateListView();
 								break;
@@ -1005,16 +1084,16 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 					Logcat.v(logLevel, "mOpenOperation == CloseDialog.CLICK_CLOSE");
 					// 初回表示またはビュワー終了
 					updateListView();
-
-					// サムネイル読み込み
-					loadThumbnail();
-					// 既読情報読み込み
-					loadFileState();
+					if (mThumbnail) {
+						// 表示モードがサムネイルありならサムネイル読み込み
+						loadThumbnail();
+						mThumbnailLoader.setDispRange(mFirstIndex, mLastIndex);
+					}
 				}
 				return true;
 			}
-			case DEF.HMSG_THUMBNAIL, DEF.HMSG_FILE_STATUS:
-				Logcat.v(logLevel, "HMSG_THUMBNAIL or HMSG_FILE_STATUS");
+			case DEF.HMSG_THUMBNAIL:
+				Logcat.v(logLevel, "HMSG_THUMBNAIL");
 				// Bitmapの通知
 				String name = (String) msg.obj;
 				int bmIndex = msg.arg1;
@@ -1023,11 +1102,6 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 
 					for (int i = 0; i < files.size(); i++) {
 						if (name.equals(files.get(i).getName())) {
-							if (msg.what == DEF.HMSG_FILE_STATUS) {
-								// 既読情報の更新
-								readState(files.get(i));
-								updateListView();
-							}
 							// リストの更新
 							mFileListAdapter.notifyDataSetChanged();
 							break;
@@ -1035,7 +1109,16 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 					}
 				}
 				return true;
-
+			case DEF.HMSG_PROGRESS_CANCEL:
+				// Thread を停止
+				if (mImageMgr != null) {
+					mImageMgr.setBreakTrigger();
+				}
+				mTerminate = true;
+				// トースト表示させる
+				Resources res = mActivity.getResources();
+				Toast.makeText(this, res.getString(R.string.cancelexpandcompTitle), Toast.LENGTH_SHORT).show();
+				return true;
 		}
 		return true;
 	}
@@ -1045,26 +1128,17 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 		Logcat.d(logLevel, "開始します.");
 
 		Resources res = getResources();
-		mReadingMsg = new String[1];
-		mReadingMsg[0] = res.getString(R.string.reading);
 
 		// プログレスダイアログ準備
-		mReadDialog = new ProgressDialog(this, R.style.MyDialog);
-		mReadDialog.setMessage(mReadingMsg[0] + " (0)");
-		mReadDialog.setProgressStyle(ProgressDialog.STYLE_SPINNER);
-		mReadDialog.setCancelable(true);
-		mReadDialog.setOnCancelListener(new DialogInterface.OnCancelListener() {
-			public void onCancel(DialogInterface dialog) {
-				// Thread を停止
-				if (mImageMgr != null) {
-					mImageMgr.setBreakTrigger();
-				}
-				mTerminate = true;
-			}
-		});
-		mReadDialog.show();
+		// ファイル展開ダイアログの表示を準備
+		res = mActivity.getResources();
+		mProgressDialog = new CustomProgressDialog(res.getString(R.string.expandcompTitle), res.getString(R.string.expandingcompTitle),true, mHandler, mProgressbarMode);
+		supportFragmentManager = mActivity.getSupportFragmentManager();
+		// ダイアログの表示
+		mProgressDialog.show(supportFragmentManager, TAG);
+		// プログレスバーをリセット
+		mProgressDialog.setProgress(0, 0, 0);
 
-//		mReadRunning = true;
 		mZipLoad = new ZipLoad(mHandler, this);
 		mZipThread = new Thread(mZipLoad);
 		mZipThread.start();
@@ -1090,9 +1164,24 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 		int imageCnt = 0;
 		for (int i = 0; i < filenum; i++) {
 			int state = DEF.PAGENUMBER_UNREAD;
-			FileData data = new FileData(mActivity, files[i].name, files[i].orglen, files[i].dtime);
-
-			if (files[i].type == FileData.FILETYPE_IMG) {
+			if (files[i].type == FileData.FILETYPE_TXT) {
+				Logcat.d(logLevel, "loadListViewAfter: FILETYPE_TXT url=" + DEF.relativePath(mActivity,mURI, mPath, mFileName) + files[i].name);
+				int	maxtextpage = mSharedPreferences.getInt(DEF.createUrl(DEF.relativePath(mActivity, mURI, mPath, mFileName) + files[i].name, mUser, mPass) + "#maxpage", DEF.PAGENUMBER_NONE);
+				int	textpage = mSharedPreferences.getInt(DEF.createUrl(DEF.relativePath(mActivity, mURI, mPath, mFileName) + files[i].name, mUser, mPass), DEF.PAGENUMBER_UNREAD);
+				if	(textpage == DEF.PAGENUMBER_READ)	{
+					//	既読で-2がセットされた場合
+					state = DEF.PAGENUMBER_READ;
+				}
+				else if (maxtextpage == DEF.PAGENUMBER_NONE)	{
+				}
+				else if	(textpage >= (maxtextpage - 1))	{
+					state = DEF.PAGENUMBER_READ;
+				}
+				else	{
+					state = textpage;
+				}
+			}
+			else {
 				if (mCurrentPage == DEF.PAGENUMBER_READ) {
 					if	(maxpage == DEF.PAGENUMBER_NONE)	{
 					}
@@ -1105,21 +1194,16 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 						state = DEF.PAGENUMBER_READ;
 					}
 				}
-				data.setState(state);
-				imageCnt ++;
-				mFileList.add(data);
-				Logcat.d(logLevel, "name=" + files[i].name + ", state=" + state);
 			}
-			else if(files[i].type == FileData.FILETYPE_TXT || files[i].name.equals("META-INF/container.xml")) {
-				Logcat.d(logLevel, "FILETYPE_TXT url=" + DEF.relativePath(mActivity,mURI, mPath, mFileName) + files[i].name);
-				readState(data);
-				mFileList.add(data);
-				Logcat.d(logLevel, "name=" + files[i].name + ", state=" + state);
+
+			Logcat.d(logLevel, "loadListViewAfter: name=" + files[i].name + ", state=" + state);
+			FileData data = new FileData(mActivity, files[i].name, files[i].orglen, files[i].dtime, state);
+			mFileList.add(data);
+
+			if (files[i].type != FileData.FILETYPE_TXT) {
+				imageCnt ++;
 			}
 		}
-
-		Collections.sort(mFileList, new FilenameComparator());
-
 		mFileListAdapter = new FileListAdapter(this, R.layout.listitem, mFileList);
 		//setListAdapter(mFileListAdapter);
 		mListView.setAdapter(mFileListAdapter);
@@ -1152,7 +1236,10 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 			FileData data = files.get(i);
 
 			int state = DEF.PAGENUMBER_UNREAD;
-			if (data.getType() == FileData.FILETYPE_IMG) {
+			if (data.getType() == FileData.FILETYPE_TXT) {
+				state = mSharedPreferences.getInt(DEF.createUrl(DEF.relativePath(mActivity, mURI, mPath, mFileName), mUser, mPass) + data.getName(), DEF.PAGENUMBER_UNREAD);
+			}
+			else {
 				if (mCurrentPage == DEF.PAGENUMBER_READ) {
 					state = DEF.PAGENUMBER_READ;
 				}
@@ -1161,13 +1248,13 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 						state = DEF.PAGENUMBER_READ;
 					}
 				}
-				data.setState(state);
-				imageCnt ++;
-			}
-			else {
-				readState(data);
 			}
 
+			data.setState(state);
+
+			if (data.getType() != FileData.FILETYPE_TXT) {
+				imageCnt ++;
+			}
 		}
 		mFileListAdapter.notifyDataSetChanged();
 	}
@@ -1178,19 +1265,6 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 
 		mFileListAdapter.clear();
 		mFileList = null;
-	}
-
-	// 既読情報読み込み
-	private void loadFileState() {
-		int logLevel = Logcat.LOG_LEVEL_WARN;
-		Logcat.d(logLevel, "開始します.");
-
-		if (mFileStatusLoader != null) {
-			// 今動いてるのは止める
-			mFileStatusLoader.breakThread();
-		}
-		mFileStatusLoader = new ExpandFileStatusLoader(mActivity, mImageMgr, mURI, mPath, mFileName, mUser, mPass, mHandler, mFileList, mHidden);
-		mFileStatusLoader.setDispRange(mFirstIndex, mLastIndex);
 	}
 
 	// サムネイル読み込み
@@ -1208,60 +1282,25 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 		mImageMgr.unsetBreakTrigger();
 		mThumbID = System.currentTimeMillis();
 
-		mThumbnailLoader = new ExpandThumbnailLoader(mActivity, mURI, DEF.relativePath(mActivity, mPath, mFileName), mHandler, mThumbID, mImageMgr, mFileList, mThumbSizeW, mThumbSizeH, mThumbNum, mThumbCrop, mThumbMargin);
-		mThumbnailLoader.setDispRange(mFirstIndex, mLastIndex);
+		mThumbnailLoader = new ExpandThumbnailLoader(mActivity, mURI, DEF.relativePath(mActivity, mPath, mFileName), mHandler, mThumbID, mImageMgr, mFileList, mThumbSizeW, mThumbSizeH, mThumbNum, mThumbCrop, mThumbMargin, mType);
 	}
 
-	public void readState(FileData fileData) {
 
-		if (fileData.getType() == FileData.FILETYPE_IMG){
-			return;
-		}
-
-		int maxpage;
-		int state;
-
-		String currentPath = DEF.relativePath(mActivity, mURI, mPath);
-		String name = fileData.getName();
-		String uri = DEF.createUrl(DEF.relativePath(mActivity, currentPath, mFileName), mUser, mPass);
-
-		String maxpageKey;
-		String stateKey;
-
-		switch (fileData.getType()) {
-			case FileData.FILETYPE_TXT:
-				maxpageKey = uri + name + "#maxpage";
-				stateKey = uri + name;
-				break;
-			case FileData.FILETYPE_EPUB_SUB:
-				maxpageKey = uri + "META-INF/container.xml" + "#maxpage";
-				stateKey = uri + "META-INF/container.xml";
-				break;
-			default:
-				// なにもしない
-				return;
-		}
-
-		maxpage = mSharedPreferences.getInt(maxpageKey, DEF.PAGENUMBER_NONE);
-		state = mSharedPreferences.getInt(stateKey, DEF.PAGENUMBER_UNREAD);
-		if (state >= 0) {
-			if (maxpage == DEF.PAGENUMBER_NONE) {
-				state = DEF.PAGENUMBER_NONE;
+	// ImageManager と TextManager を解放する
+	private void releaseManager() {
+		// 読み込み終了
+		if (mImageMgr2 != null) {
+			try {
+				mImageMgr2.close();
+			} catch (IOException e) {
+				;
 			}
-			else if (state + 1 >= maxpage) {
-				// ページ+1が最終ページなら既読
-				state = DEF.PAGENUMBER_READ;
-			}
-			else if (state + 1 >= maxpage - 1) {
-				// ページ+1が最終ページ-1なら 見開き表示なら既読
-				if (mTextPageDual) {
-					state = DEF.PAGENUMBER_READ;
-				}
-			}
+			mImageMgr2 = null;
 		}
-
-		fileData.setMaxpage(maxpage);
-		fileData.setState(state);
+		if (mTextMgr != null) {
+			mTextMgr.release();
+			mTextMgr = null;
+		}
 	}
 
 	// 解放
@@ -1271,13 +1310,6 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 			mThumbnailLoader.breakThread();
 			mThumbnailLoader.releaseThumbnail();
 			mThumbnailLoader = null;
-		}
-
-		// 既読情報読み込みスレッドを停止
-		if (mFileStatusLoader != null) {
-			mFileStatusLoader.breakThread();
-			mFileStatusLoader.releaseThumbnail();
-			mFileStatusLoader = null;
 		}
 
 		// イメージ管理解放
@@ -1309,12 +1341,10 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 			switch (nextopen) {
 				case CloseDialog.CLICK_NEXT:
 				case CloseDialog.CLICK_NEXTTOP:
-				case CloseDialog.CLICK_NEXTLAST:
 					// 次のファイル
 					index ++;
 					break;
 				case CloseDialog.CLICK_PREV:
-				case CloseDialog.CLICK_PREVTOP:
 				case CloseDialog.CLICK_PREVLAST:
 					// 前のファイル
 					index --;
@@ -1330,13 +1360,6 @@ public class ExpandActivity extends AppCompatActivity implements Handler.Callbac
 	// ファイル名でソート
 	public static class FilenameComparator implements Comparator<FileData> {
 		public int compare(FileData file1, FileData file2) {
-			if (file1.getName().equals("META-INF/container.xml")) {
-				return -1;
-			}
-			else if (file2.getName().equals("META-INF/container.xml")) {
-				return 1;
-			}
-
 			return DEF.compareFileName(file1.getName(), file2.getName());
 		}
 	}

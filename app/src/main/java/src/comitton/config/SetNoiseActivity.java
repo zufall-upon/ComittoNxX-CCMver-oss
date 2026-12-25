@@ -5,6 +5,7 @@ import src.comitton.config.seekbar.NoiseScrlSeekbar;
 import src.comitton.config.seekbar.NoiseUnderSeekbar;
 import src.comitton.helpview.HelpActivity;
 import src.comitton.common.DEF;
+import src.comitton.config.SetCommonActivity;
 import jp.dip.muracoro.comittonx.R;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -16,12 +17,21 @@ import android.preference.Preference;
 import android.preference.Preference.OnPreferenceClickListener;
 import android.preference.PreferenceActivity;
 import android.preference.PreferenceScreen;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.ListAdapter;
+
+import androidx.preference.PreferenceManager;
 
 public class SetNoiseActivity extends PreferenceActivity implements OnSharedPreferenceChangeListener {
 	private NoiseScrlSeekbar mNoiseScrl;
 	private NoiseUnderSeekbar mNoiseUnder;
 	private NoiseOverSeekbar mNoiseOver;
 	private ListPreference mNoiseDec;
+
+	private boolean mNotice = false;
+	private boolean mImmEnable = false;
+	private final int mSdkVersion = android.os.Build.VERSION.SDK_INT;
 
 	public static final int[] NoiseDecName =
 		{ R.string.noisedec00		// ゆっくり
@@ -32,6 +42,22 @@ public class SetNoiseActivity extends PreferenceActivity implements OnSharedPref
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
 
+		SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
+
+		mNotice = SetCommonActivity.getForceHideStatusBar(sharedPreferences);
+		if (mNotice) {
+			// 通知領域非表示
+			getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+		}
+		mImmEnable = SetCommonActivity.getForceHideNavigationBar(sharedPreferences);
+		if (mImmEnable && mSdkVersion >= 19) {
+			int uiOptions = getWindow().getDecorView().getSystemUiVisibility();
+				uiOptions |= View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+				uiOptions |= View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+				getWindow().getDecorView().setSystemUiVisibility(uiOptions);
+		}
+		SetCommonActivity.SetOrientationEventListener(this, sharedPreferences);
+
 		addPreferencesFromResource(R.xml.noise);
 
 		mNoiseScrl  = (NoiseScrlSeekbar)getPreferenceScreen().findPreference(DEF.KEY_NOISESCRL);
@@ -39,6 +65,9 @@ public class SetNoiseActivity extends PreferenceActivity implements OnSharedPref
 		mNoiseOver  = (NoiseOverSeekbar)getPreferenceScreen().findPreference(DEF.KEY_NOISEOVER);
 
 		mNoiseDec  = (ListPreference)getPreferenceScreen().findPreference(DEF.KEY_NOISEDEC);
+
+		// ListViewの位置を元に戻す
+		ListViewScrollUtils.restorePosition(this, getListView());
 
 		// 項目選択
 		PreferenceScreen onlineHelp = (PreferenceScreen) findPreference(DEF.KEY_NOISEHELP);
@@ -56,6 +85,49 @@ public class SetNoiseActivity extends PreferenceActivity implements OnSharedPref
 				return true;
 			}
 		});
+
+		ButtonPreferenceCategory noiseCategory = (ButtonPreferenceCategory) findPreference("noise_category");
+		if (noiseCategory != null) {
+			noiseCategory.setOnButtonClickListener(() -> {
+				// 初期設定に戻す
+				SharedPreferences.Editor ed = sharedPreferences.edit();
+				ed.putInt(DEF.KEY_NOISESCRL, DEF.DEFAULT_NOISESCRL);
+				ed.putInt(DEF.KEY_NOISEOVER, DEF.DEFAULT_NOISEOVER);
+				ed.putInt(DEF.KEY_NOISEUNDER, DEF.DEFAULT_NOISEUNDER);
+				ed.putString(DEF.KEY_NOISEDEC, "1");
+				ed.putBoolean(DEF.KEY_NOISELEVEL, false);
+				ed.apply();
+				// アクティビティを再起動
+				ListViewScrollUtils.restartActivityWithPosition(this, getListView());
+			});
+		}
+		// 画面の描画準備が終わった直後に画面内の全タイトル部品を探して制限を解除する
+		PreferenceHelper.enableMultilineTitles(getWindow().getDecorView());
+		// ダイアログから渡された target_key を受け取る
+		String targetKey = getIntent().getStringExtra("target_key");
+		if (targetKey != null && !targetKey.isEmpty()) {
+			// リストの描画が完了した後に該当の位置までスクロールさせる
+			getListView().post(() -> {
+				scrollToPreferenceInActivity(targetKey);
+			});
+		}
+	}
+	// PreferenceActivityのListViewからKeyを探してスクロールする
+	private void scrollToPreferenceInActivity(String targetKey) {
+		ListAdapter adapter = getListView().getAdapter();
+		if (adapter != null) {
+			for (int i = 0; i < adapter.getCount(); i++) {
+				Object item = adapter.getItem(i);
+				if (item instanceof Preference) {
+					Preference pref = (Preference) item;
+					if (targetKey.equals(pref.getKey())) {
+						// 一致するKeyが見つかったらその位置へスクロール
+						getListView().setSelection(i);
+						break;
+					}
+				}
+			}
+		}
 	}
 
 	@Override
@@ -70,12 +142,15 @@ public class SetNoiseActivity extends PreferenceActivity implements OnSharedPref
 		mNoiseOver.setSummary(getNoiseOverSummary(sharedPreferences));
 
 		mNoiseDec.setSummary(getNoiseDecSummary(sharedPreferences));	// 判定速度
+		SetCommonActivity.SetOrientationEventListenerEnable(sharedPreferences);
 	}
 
 	@Override
 	protected void onPause() {
 		super.onPause();
 		getPreferenceScreen().getSharedPreferences().unregisterOnSharedPreferenceChangeListener(this);
+		SharedPreferences sharedPreferences = getPreferenceScreen().getSharedPreferences();
+		SetCommonActivity.SetOrientationEventListenerDisable(sharedPreferences);
 
 	}
 

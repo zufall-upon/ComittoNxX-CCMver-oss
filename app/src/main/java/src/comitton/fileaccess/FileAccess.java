@@ -57,7 +57,14 @@ public class FileAccess {
 	private RandomAccessFile mRandomAccessFile;
 	private SmbRandomAccessFile mSmbRandomAccessFile;
 	private SafRandomAccessFile mSafRandomAccessFile;
+	private WebDavRandomAccessFile mWebDavRandomAccessFile;
+	private FtpRandomAccessFile mFtpRandomAccessFile;
+	private SftpRandomAccessFile mSftpRandomAccessFile;
 
+	private static Object mLock1 = new Object();
+	private static Object mLock2 = new Object();
+	private static String mPort;
+	private static boolean mPassive;
 
 	public FileAccess (@NonNull final Activity activity, @NonNull final String uri, @NonNull final String user, @NonNull final String pass, @Nullable Handler handler) {
 		mActivity = activity;
@@ -77,7 +84,21 @@ public class FileAccess {
 		else if (uri.startsWith("content://")) {
 			return DEF.ACCESS_TYPE_SAF;
 		}
-		return DEF.ACCESS_TYPE_LOCAL;
+		else if (uri.startsWith("http://")) {
+			return DEF.ACCESS_TYPE_WEBDAV;
+		}
+		else if (uri.startsWith("ftp://")) {
+			return DEF.ACCESS_TYPE_FTP;
+		}
+		else if (uri.startsWith("ftps://")) {
+			return DEF.ACCESS_TYPE_FTPS;
+		}
+		else if (uri.startsWith("sftp://")) {
+			return DEF.ACCESS_TYPE_SFTP;
+		}
+		else {
+			return DEF.ACCESS_TYPE_LOCAL;
+		}
 	}
 
 	// 相対パスを絶対パスに変換
@@ -98,12 +119,25 @@ public class FileAccess {
 				result = SafFileAccess.filename(context, uri);
 				break;
 			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				result = WebDavFileAccess.filename(uri);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS: {
+				result = FtpFileAccess.filename(uri);
+				break;
+			}
+			case DEF.ACCESS_TYPE_SFTP: {
+				result = SftpFileAccess.filename(uri);
+				break;
+			}
 		}
 		Logcat.d(logLevel, "終了します. result=" + result);
 		return result;
 	}
 
-	// ファイル存在チェック
+	// 親ディレクトリ取得
 	public static String parent(@NonNull final Context context, @NonNull final String uri) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します. uri=" + uri);
@@ -120,6 +154,19 @@ public class FileAccess {
 			}
 			case DEF.ACCESS_TYPE_SAF: {
 				result = SafFileAccess.parent(context, uri);
+				break;
+			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				result = WebDavFileAccess.parent(uri);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS: {
+				result = FtpFileAccess.parent(uri);
+				break;
+			}
+			case DEF.ACCESS_TYPE_SFTP: {
+				result = SftpFileAccess.parent(uri);
 				break;
 			}
 		}
@@ -142,7 +189,23 @@ public class FileAccess {
 				break;
 			}
 			case DEF.ACCESS_TYPE_SAF: {
-				result = SafFileAccess.relativePath(context, base, target);
+				// SAFの処理が重いので排他処理を行う
+				synchronized(mLock1) {
+					result = SafFileAccess.relativePath(context, base, target);
+				}
+				break;
+			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				result = WebDavFileAccess.relativePath(base, target);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS: {
+				result = FtpFileAccess.relativePath(base, target);
+				break;
+			}
+			case DEF.ACCESS_TYPE_SFTP: {
+				result = SftpFileAccess.relativePath(base, target);
 				break;
 			}
 		}
@@ -166,6 +229,19 @@ public class FileAccess {
 			}
 			case DEF.ACCESS_TYPE_SAF: {
 				length = SafFileAccess.length(context, uri);
+				break;
+			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				length = WebDavFileAccess.length(uri, user, pass);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS: {
+				length = FtpFileAccess.length(uri, user, pass, accessType(uri) == DEF.ACCESS_TYPE_FTPS, mPort, mPassive);
+				break;
+			}
+			case DEF.ACCESS_TYPE_SFTP: {
+				length = SftpFileAccess.length(uri, user, pass, mPort);
 				break;
 			}
 		}
@@ -217,6 +293,35 @@ public class FileAccess {
 				}
 				break;
 			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				if (mWebDavRandomAccessFile != null) {
+					try {
+						length = mWebDavRandomAccessFile.length();
+					} catch (Exception e) {
+						throw new FileAccessException("length: WEBDAV: " + e.getMessage());
+					}
+				} else {
+					length = WebDavFileAccess.length(mURI, mUser, mPass);
+				}
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS: {
+				if (mFtpRandomAccessFile != null) {
+					length = mFtpRandomAccessFile.length();
+				} else {
+					length = FtpFileAccess.length(mURI, mUser, mPass, accessType(mURI) == DEF.ACCESS_TYPE_FTPS, mPort, mPassive);
+				}
+				break;
+			}
+			case DEF.ACCESS_TYPE_SFTP: {
+				if (mSftpRandomAccessFile != null) {
+					length = mSftpRandomAccessFile.length();
+				} else {
+					length = SftpFileAccess.length(mURI, mUser, mPass, mPort);
+				}
+				break;
+			}
 		}
 		Logcat.d(logLevel, MessageFormat.format("終了します. length={0}", new Object[]{length}));
 		return length;
@@ -243,6 +348,17 @@ public class FileAccess {
 			case DEF.ACCESS_TYPE_SAF: {
 				parcelFileDescriptor = SafFileAccess.openParcelFileDescriptor(activity, uri);
 				break;
+			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				parcelFileDescriptor = WebDavFileAccess.openParcelFileDescriptor(activity, uri, user, pass);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS: {
+				return FtpFileAccess.openParcelFileDescriptor(activity, uri, user, pass, accessType(uri) == DEF.ACCESS_TYPE_FTPS, mPort, mPassive);
+			}
+			case DEF.ACCESS_TYPE_SFTP: {
+				return SftpFileAccess.openParcelFileDescriptor(activity, uri, user, pass, mPort);
 			}
 		}
 		Logcat.d(logLevel, "終了します.");
@@ -283,6 +399,31 @@ public class FileAccess {
 				}
 				break;
 			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				mWebDavRandomAccessFile = WebDavFileAccess.openRandomAccessFile(mURI, mUser, mPass, mode);
+				if (mWebDavRandomAccessFile == null) {
+					Logcat.e(logLevel, "WebDav: mWebDavRandomAccessFile == null");
+					throw new FileAccessException(TAG + "openRandomAccessFile: WebDav: mWebDavRandomAccessFile == null");
+				}
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS: {
+				try {
+					mFtpRandomAccessFile = new FtpRandomAccessFile(mURI, mUser, mPass, accessType(mURI) == DEF.ACCESS_TYPE_FTPS, mPort, mPassive);
+				} catch (Exception e) {
+					throw new FileAccessException(TAG + " openRandomAccessFile: FTP: " + e.getMessage());
+				}
+				break;
+			}
+			case DEF.ACCESS_TYPE_SFTP: {
+				try {
+					mSftpRandomAccessFile = new SftpRandomAccessFile(mURI, mUser, mPass, mPort);
+				} catch (Exception e) {
+					throw new FileAccessException(TAG + " openRandomAccessFile: SFTP: " + e.getMessage());
+				}
+				break;
+			}
 		}
 		Logcat.d(logLevel, "終了します.");
 	}
@@ -316,6 +457,22 @@ public class FileAccess {
 			}
 			case DEF.ACCESS_TYPE_SAF: {
 				mSafRandomAccessFile.seek(pos);
+				break;
+			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				if (mWebDavRandomAccessFile == null) {
+					throw new IOException("WebDavRandomAccessFile is not initialized.");
+				}
+				mWebDavRandomAccessFile.seek(pos);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS: {
+				if (mFtpRandomAccessFile != null) mFtpRandomAccessFile.seek(pos);
+				break;
+			}
+			case DEF.ACCESS_TYPE_SFTP: {
+				if (mSftpRandomAccessFile != null) mSftpRandomAccessFile.seek(pos);
 				break;
 			}
 		}
@@ -361,6 +518,21 @@ public class FileAccess {
 			}
 			case DEF.ACCESS_TYPE_SAF: {
 				result = mSafRandomAccessFile.getFilePointer();
+				break;
+			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				if (mWebDavRandomAccessFile != null) {
+					result = mWebDavRandomAccessFile.getFilePointer();
+				}
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS: {
+				if (mFtpRandomAccessFile != null) result = mFtpRandomAccessFile.getFilePointer();
+				break;
+			}
+			case DEF.ACCESS_TYPE_SFTP: {
+				if (mSftpRandomAccessFile != null) result = mSftpRandomAccessFile.getFilePointer();
 				break;
 			}
 		}
@@ -409,6 +581,22 @@ public class FileAccess {
 				result = mSafRandomAccessFile.read(buf, off, size);
 				break;
 			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				if (mWebDavRandomAccessFile == null) {
+					throw new IOException("WebDavRandomAccessFile is not initialized.");
+				}
+				result = mWebDavRandomAccessFile.read(buf, off, size);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS: {
+				if (mFtpRandomAccessFile != null) result = mFtpRandomAccessFile.read(buf, off, size);
+				break;
+			}
+			case DEF.ACCESS_TYPE_SFTP: {
+				if (mSftpRandomAccessFile != null) result = mSftpRandomAccessFile.read(buf, off, size);
+				break;
+			}
 		}
 		Logcat.d(logLevel, MessageFormat.format("終了します. ret={0}, off={1}, mPos={2}, length={3}", new Object[]{result, off, getFilePointer(), length()}));
 		return result;
@@ -455,6 +643,22 @@ public class FileAccess {
 				mSafRandomAccessFile.write(buf, off, size);
 				break;
 			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				if (mWebDavRandomAccessFile == null) {
+					throw new IOException("WebDavRandomAccessFile is not initialized.");
+				}
+				mWebDavRandomAccessFile.write(buf, off, size);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS: {
+				if (mFtpRandomAccessFile != null) mFtpRandomAccessFile.write(buf, off, size);
+				break;
+			}
+			case DEF.ACCESS_TYPE_SFTP: {
+				if (mSftpRandomAccessFile != null) mSftpRandomAccessFile.write(buf, off, size);
+				break;
+			}
 		}
 		Logcat.d(logLevel,"終了します.");
 	}
@@ -488,6 +692,18 @@ public class FileAccess {
 						mSafRandomAccessFile.close();
 						mSafRandomAccessFile = null;
 					}
+					if (mWebDavRandomAccessFile != null) {
+						mWebDavRandomAccessFile.close();
+						mWebDavRandomAccessFile = null;
+					}
+					if (mFtpRandomAccessFile != null) {
+						mFtpRandomAccessFile.close();
+						mFtpRandomAccessFile = null;
+					}
+					if (mSftpRandomAccessFile != null) {
+						mSftpRandomAccessFile.close();
+						mSftpRandomAccessFile = null;
+					}
 					if (mSafFile != null) {
 						mSafFile = null;
 					}
@@ -497,7 +713,8 @@ public class FileAccess {
 				}
             }
 		});
-
+		// スレッドプールを適切にシャットダウンする
+		executor.shutdown();
 		Logcat.d(logLevel, "終了します.");
 	}
 
@@ -525,6 +742,15 @@ public class FileAccess {
 				result = SafFileAccess.getInputStream(context, uri);
 				break;
 			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				result = WebDavFileAccess.getInputStream(uri, user, pass);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS:
+				return FtpFileAccess.getInputStream(uri, user, pass, accessType(uri) == DEF.ACCESS_TYPE_FTPS, mPort, mPassive);
+			case DEF.ACCESS_TYPE_SFTP:
+				return SftpFileAccess.getInputStream(uri, user, pass, mPort);
 		}
 		Logcat.d(logLevel, "終了します.");
 		return result;
@@ -554,6 +780,15 @@ public class FileAccess {
 				result = SafFileAccess.getOutputStream(activity, uri);
 				break;
 			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				result = WebDavFileAccess.getOutputStream(uri, user, pass);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS:
+				return FtpFileAccess.getOutputStream(uri, user, pass, accessType(uri) == DEF.ACCESS_TYPE_FTPS, mPort, mPassive);
+			case DEF.ACCESS_TYPE_SFTP:
+				return SftpFileAccess.getOutputStream(uri, user, pass, mPort);
 		}
 		Logcat.d(logLevel, "終了します.");
 		return result;
@@ -604,6 +839,15 @@ public class FileAccess {
 				result = SafFileAccess.exists(context, uri);
 				break;
 			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				result = WebDavFileAccess.exists(uri, user, pass);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS:
+				return FtpFileAccess.exists(uri, user, pass, accessType(uri) == DEF.ACCESS_TYPE_FTPS, mPort, mPassive);
+			case DEF.ACCESS_TYPE_SFTP:
+				return SftpFileAccess.exists(uri, user, pass, mPort);
 		}
 		Logcat.d(logLevel, "終了します.");
 		return result;
@@ -631,6 +875,15 @@ public class FileAccess {
 				result = SafFileAccess.isDirectory(context, uri);
 				break;
 			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				result = WebDavFileAccess.isDirectory(uri, user, pass);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS:
+				return FtpFileAccess.isDirectory(uri, user, pass, accessType(uri) == DEF.ACCESS_TYPE_FTPS, mPort, mPassive);
+			case DEF.ACCESS_TYPE_SFTP:
+				return SftpFileAccess.isDirectory(uri, user, pass, mPort);
 		}
 		Logcat.d(logLevel, "終了します. result=" + result);
 		return result;
@@ -642,7 +895,7 @@ public class FileAccess {
 
 	public static ArrayList<FileData> listFiles(@NonNull final Activity activity, @NonNull final String uri, @NonNull final String user, @NonNull final String pass, @Nullable Handler handler) throws FileAccessException {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
-		Logcat.d(logLevel, "開始します. uri=" + uri + ", user=" + user + ", pass=" + pass);
+		Logcat.d(logLevel, "開始します. uri=" + uri + ", user=" + user + ", pass=" + Logcat.mask(pass));
 
 		ArrayList<FileData> result = new ArrayList<FileData>(0);
 		switch (accessType(uri)) {
@@ -655,9 +908,21 @@ public class FileAccess {
 				break;
 			}
 			case DEF.ACCESS_TYPE_SAF: {
-				result = SafFileAccess.listFiles(activity, uri, handler);
+				// SAFの処理が重いので排他処理を行う
+				synchronized(mLock2) {
+					result = SafFileAccess.listFiles(activity, uri, handler);
+				}
 				break;
 			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				result = WebDavFileAccess.listFiles(activity, uri, user, pass);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS:
+				return FtpFileAccess.listFiles(activity, uri, user, pass, accessType(uri) == DEF.ACCESS_TYPE_FTPS, mPort, mPassive);
+			case DEF.ACCESS_TYPE_SFTP:
+				return SftpFileAccess.listFiles(activity, uri, user, pass, mPort);
 		}
 		Logcat.d(logLevel, "終了します. result.size()=" + result.size());
 		return result;
@@ -684,13 +949,26 @@ public class FileAccess {
 				result = SafFileAccess.renameTo(activity, uri, fromfile, tofile);
 				break;
 			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				result = WebDavFileAccess.renameTo(fromfile, tofile, user, pass);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS: {
+				result = FtpFileAccess.renameTo(uri, user, pass, fromfile, tofile, accessType(uri) == DEF.ACCESS_TYPE_FTPS, mPort, mPassive);
+				break;
+			}
+			case DEF.ACCESS_TYPE_SFTP: {
+				result = SftpFileAccess.renameTo(uri, user, pass, fromfile, tofile, mPort);
+				break;
+			}
 		}
 		Logcat.d(logLevel, "終了します. result=" + result);
 		return result;
 	}
 
-	public boolean date() throws FileAccessException {
-		return delete(mActivity, mURI, mUser, mPass);
+	public long date() throws FileAccessException {
+		return date(mActivity, mURI, mUser, mPass);
 	}
 
 	// タイムスタンプ
@@ -732,6 +1010,19 @@ public class FileAccess {
 			}
 			case DEF.ACCESS_TYPE_SAF: {
 				result = SafFileAccess.date(activity, uri);
+				break;
+			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				result = WebDavFileAccess.date(uri, user, pass);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS: {
+				result = FtpFileAccess.date(uri, user, pass, accessType(uri) == DEF.ACCESS_TYPE_FTPS, mPort, mPassive);
+				break;
+			}
+			case DEF.ACCESS_TYPE_SFTP: {
+				result = SftpFileAccess.date(uri, user, pass, mPort);
 				break;
 			}
 		}
@@ -784,6 +1075,15 @@ public class FileAccess {
 				result = SafFileAccess.delete(activity, uri);
 				break;
 			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				result = WebDavFileAccess.delete(uri, user, pass);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS:
+				return FtpFileAccess.delete(uri, user, pass, accessType(uri) == DEF.ACCESS_TYPE_FTPS, mPort, mPassive);
+			case DEF.ACCESS_TYPE_SFTP:
+				return SftpFileAccess.delete(uri, user, pass, mPort);
 		}
 		Logcat.d(logLevel, "終了します. result=" + result);
 		return result;
@@ -811,6 +1111,15 @@ public class FileAccess {
 				result = SafFileAccess.mkdir(context, uri, item);
 				break;
 			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				result = WebDavFileAccess.mkdir(uri, user, pass, item);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS:
+				return FtpFileAccess.mkdir(uri, user, pass, item, accessType(uri) == DEF.ACCESS_TYPE_FTPS, mPort, mPassive);
+			case DEF.ACCESS_TYPE_SFTP:
+				return SftpFileAccess.mkdir(uri, user, pass, item, mPort);
 		}
 		Logcat.d(logLevel, "終了します. result=" + result);
 		return result;
@@ -832,6 +1141,19 @@ public class FileAccess {
 			}
 			case DEF.ACCESS_TYPE_SAF: {
 				result = SafFileAccess.createFile(activity, uri, item);
+				break;
+			}
+			case DEF.ACCESS_TYPE_WEBDAV: {
+				result = WebDavFileAccess.createFile(uri, user, pass, item);
+				break;
+			}
+			case DEF.ACCESS_TYPE_FTP:
+			case DEF.ACCESS_TYPE_FTPS: {
+				result = FtpFileAccess.createFile(uri, user, pass, item, accessType(uri) == DEF.ACCESS_TYPE_FTPS, mPort, mPassive);
+				break;
+			}
+			case DEF.ACCESS_TYPE_SFTP: {
+				result = SftpFileAccess.createFile(uri, user, pass, item, mPort);
 				break;
 			}
 		}
@@ -935,4 +1257,19 @@ public class FileAccess {
 		}
 	}
 
+	public static void setServerPort(String port) {
+		mPort = port;
+	}
+
+	public static void setPassiveMode(boolean passive) {
+		mPassive = passive;
+	}
+
+	public static String getServerPort() {
+		return mPort;
+	}
+
+	public static boolean getPassiveMode() {
+		return mPassive;
+	}
 }

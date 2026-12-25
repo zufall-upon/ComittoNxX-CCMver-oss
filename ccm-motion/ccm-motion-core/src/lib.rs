@@ -108,6 +108,24 @@ pub fn reading_panels(frame: &Frame) -> Vec<Area> {
     out
 }
 
+/// Two panels that are one picture split by the detector (the app's qwen.rs, NOTES 2026-12-19):
+/// they overlap by more than 15 % of the smaller, less than 80 % of the smaller is in the other
+/// (an inset panel is all in) and together they cover 60 % of the page. Then their union.
+pub fn overlapping_halves(panels: &[Area], page_w: u32, page_h: u32) -> Option<Area> {
+    let [a, b] = panels else { return None };
+    let w = (a.x + a.w).min(b.x + b.w).saturating_sub(a.x.max(b.x));
+    let h = (a.y + a.h).min(b.y + b.h).saturating_sub(a.y.max(b.y));
+    let shared = u64::from(w) * u64::from(h) * 100;
+    let smaller = (u64::from(a.w) * u64::from(a.h)).min(u64::from(b.w) * u64::from(b.h));
+    if shared <= smaller * 15 || shared >= smaller * 80 {
+        return None;
+    }
+    let (x0, y0) = (a.x.min(b.x), a.y.min(b.y));
+    let (x1, y1) = ((a.x + a.w).max(b.x + b.w).min(page_w), (a.y + a.h).max(b.y + b.h).min(page_h));
+    let one = Area { x: x0, y: y0, w: x1.saturating_sub(x0), h: y1.saturating_sub(y0) };
+    (u64::from(one.w) * u64::from(one.h) * 100 >= u64::from(page_w) * u64::from(page_h) * 60).then_some(one)
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct Timings {
     pub luma_ms: f64,
@@ -120,6 +138,18 @@ pub struct Timings {
     pub letters_ms: f64,
     /// Character cut-out model (all panels).
     pub silhouette_ms: f64,
+}
+
+impl Timings {
+    fn add(&mut self, o: &Timings) {
+        self.luma_ms += o.luma_ms;
+        self.panels_ms += o.panels_ms;
+        self.detect_ms += o.detect_ms;
+        self.rigs_ms += o.rigs_ms;
+        self.tag_ms += o.tag_ms;
+        self.letters_ms += o.letters_ms;
+        self.silhouette_ms += o.silhouette_ms;
+    }
 }
 
 /// One motion in a panel, for reports and overlays (panel pixels).
@@ -268,6 +298,51 @@ pub fn analyze_with(frame: &Frame, detector: &mut dyn PeopleDetector, tuning: &T
     analyze_motion(frame, detector, &mut Models::default(), tuning)
 }
 
+/// A screen of several page files, each analysed on its own as if it were shown alone:
+/// `pages` are their places on the frame (none: the frame is one page). What the page
+/// beside it shows then changes nothing. The panels come right page first, on the frame.
+pub fn analyze_pages(frame: &Frame, pages: &[Area], detector: &mut dyn PeopleDetector, models: &mut Models, tuning: &Tuning) -> Result<PageScene, String> {
+    if pages.len() < 2 {
+        return analyze_motion(frame, detector, models, tuning);
+    }
+    let mut order = pages.to_vec();
+    order.sort_by_key(|a| std::cmp::Reverse(a.x));
+    let mut all: Option<PageScene> = None;
+    for at in order {
+        let mut one = analyze_motion(&frame.crop(at), detector, models, tuning)?;
+        for p in one.panels.iter_mut() {
+            p.panel.x += at.x;
+            p.panel.y += at.y;
+        }
+        let d = &mut one.detections;
+        for (_, b) in d.faces.iter_mut().chain(&mut d.bodies).chain(&mut d.frames).chain(&mut d.text) {
+            for (v, by) in b.iter_mut().zip([at.x, at.y, at.x, at.y]) {
+                *v += by as f32;
+            }
+        }
+        let l = &mut one.letters;
+        for l in l.text.iter_mut().chain(&mut l.sound).chain(&mut l.bubble) {
+            l.x += i64::from(at.x);
+            l.y += i64::from(at.y);
+        }
+        match all.as_mut() {
+            None => all = Some(one),
+            Some(all) => {
+                all.panels.append(&mut one.panels);
+                all.detections.faces.append(&mut one.detections.faces);
+                all.detections.bodies.append(&mut one.detections.bodies);
+                all.detections.frames.append(&mut one.detections.frames);
+                all.detections.text.append(&mut one.detections.text);
+                all.letters.text.append(&mut one.letters.text);
+                all.letters.sound.append(&mut one.letters.sound);
+                all.letters.bubble.append(&mut one.letters.bubble);
+                all.colour |= one.colour;
+                all.timings.add(&one.timings);
+            }
+        }
+    }
+    Ok(all.expect("two pages or more"))
+}
 /// One page, end to end: panels, characters, expressions and props,
 /// lower-body and connected motion, lettering protection and onomatopoeia.
 pub fn analyze_motion(frame: &Frame, detector: &mut dyn PeopleDetector, models: &mut Models, tuning: &Tuning) -> Result<PageScene, String> {
@@ -313,6 +388,10 @@ pub fn analyze_motion(frame: &Frame, detector: &mut dyn PeopleDetector, models: 
     let from_layout = !panels.is_empty();
     if panels.is_empty() {
         panels = reading_panels(frame);
+    }
+    // The app asks for the panels reported here; one picture's halves must be one of them.
+    if let Some(one) = overlapping_halves(&panels, frame.width, frame.height) {
+        panels = vec![one];
     }
     timings.panels_ms = ms(t);
     let t = Instant::now();
@@ -457,6 +536,8 @@ pub fn analyze_motion(frame: &Frame, detector: &mut dyn PeopleDetector, models: 
         let mut notes: Vec<String> = Vec::new();
         // People moved only because of hip_bob, with no axis of their own.
         let mut hip_only = vec![false; chars.len()];
+        // Tears / sweat the tagger saw on each seen face (expression::drops).
+        let mut drops = vec![""; chars.len()];
         // Without an axis the hips bob up and down on an upright body, and
         // sway sideways only on a lying one (at least 1.8x wider than tall).
         // 線が無い腰は縦揺れ。横に寝ている体（幅が高さの1.8倍以上）だけ横揺れ。
@@ -487,6 +568,7 @@ pub fn analyze_motion(frame: &Frame, detector: &mut dyn PeopleDetector, models: 
                     actions.push(expression::Action::calm());
                 }
             } else if let (Some(tagger), Some(scores)) = (models.tagger.as_deref_mut(), next_score.next()) {
+                drops[i] = expression::drops(&scores);
                 let mut ice = |crop: &img::Rgb| -> f64 {
                     tagger.scores(std::slice::from_ref(crop), &["popsicle", "popsicle_in_mouth"]).ok().and_then(|v| v.into_iter().next()).map(|s| s.get("popsicle").max(s.get("popsicle_in_mouth"))).unwrap_or(0.)
                 };
@@ -585,6 +667,7 @@ pub fn analyze_motion(frame: &Frame, detector: &mut dyn PeopleDetector, models: 
                 }
                 r.kind = kind;
                 r.prop = prop;
+                r.drops = drops[i];
                 motions.push(Motion { kind, target: if c.seen { "face" } else { "body" }, area: r.area, prop, source: action.source.clone() });
                 rigs.push(r);
             }
@@ -637,4 +720,54 @@ fn usable(d: &Detections, tuning: &Tuning) -> Detections {
     let fmin = tuning.face_score.min(tuning.face_in_body);
     let keep = |v: &[(f32, Box4)], min: f32| v.iter().copied().filter(|(s, _)| *s >= min).collect::<Vec<_>>();
     Detections { faces: keep(&d.faces, fmin), bodies: keep(&d.bodies, tuning.other_score), frames: keep(&d.frames, tuning.other_score), text: keep(&d.text, tuning.other_score) }
+}
+
+#[cfg(test)]
+mod halves_tests {
+    use super::*;
+
+    /// One body per frame, 10 % in from its left edge; remembers the widths it saw.
+    struct OneBody(Vec<usize>);
+    impl PeopleDetector for OneBody {
+        fn name(&self) -> &str { "one" }
+        fn finds_layout(&self) -> bool { true }
+        fn detect(&mut self, page: &Luma) -> Result<Detections, String> {
+            self.0.push(page.w);
+            let (w, h) = (page.w as f32, page.h as f32);
+            Ok(Detections {
+                bodies: vec![(0.9, [w * 0.1, h * 0.1, w * 0.6, h * 0.9])],
+                frames: vec![(0.9, [0., 0., w, h])],
+                ..Default::default()
+            })
+        }
+    }
+
+    #[test]
+    fn each_page_of_a_spread_is_read_as_if_alone() {
+        let frame = Frame { width: 500, height: 300, rgb: (0..500 * 300 * 3).map(|i| (i * 7 % 251) as u8).collect() };
+        let a = |x, w| Area { x, y: 0, w, h: 300 };
+        let tuning = Tuning { hip: true, ..Default::default() };
+        let mut seen = OneBody(Vec::new());
+        let both = analyze_pages(&frame, &[a(0, 200), a(200, 300)], &mut seen, &mut Models::default(), &tuning).unwrap();
+        assert_eq!(seen.0, [300, 200], "the right page first, neither with the other");
+        assert_eq!(both.panels.iter().map(|p| p.panel).collect::<Vec<_>>(), [a(200, 300), a(0, 200)]);
+        assert_eq!(both.detections.bodies.iter().map(|b| b.1[0]).collect::<Vec<_>>(), [230., 20.]);
+        for (at, there) in [(a(200, 300), &both.panels[0]), (a(0, 200), &both.panels[1])] {
+            let alone = analyze_motion(&frame.crop(at), &mut OneBody(Vec::new()), &mut Models::default(), &tuning).unwrap();
+            assert!(there.line.is_some());
+            assert_eq!(alone.panels[0].line, there.line);
+        }
+        seen.0.clear();
+        analyze_pages(&frame, &[], &mut seen, &mut Models::default(), &tuning).unwrap();
+        assert_ne!(seen.0, [300, 200], "one file is one picture");
+    }
+    #[test]
+    fn overlapping_halves_match_the_app() {
+        let a = |x, y, w, h| Area { x, y, w, h };
+        assert_eq!(overlapping_halves(&[a(1072, 1, 1309, 1682), a(1, 1, 1309, 1681)], 2382, 1684), Some(a(1, 1, 2380, 1682)));
+        // NOTES 2026-12-22: a spread whose halves were merged by the app alone lost all motion.
+        assert_eq!(overlapping_halves(&[a(1340, 0, 1351, 1677), a(1, 0, 2019, 1680)], 2692, 1683), Some(a(1, 0, 2690, 1680)));
+        assert_eq!(overlapping_halves(&[a(1588, 1, 937, 1676), a(0, 1, 1507, 1676)], 2525, 1677), None);
+        assert_eq!(overlapping_halves(&[a(0, 0, 1000, 1000), a(600, 600, 300, 300)], 1000, 1000), None);
+    }
 }

@@ -7,12 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
-import java.net.MalformedURLException;
 import java.net.URL;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
-import java.util.Locale;
-import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 
 import src.comitton.common.DEF;
@@ -33,10 +28,14 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Message;
 import android.util.Log;
+import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -44,6 +43,7 @@ import org.json.JSONArray;
 
 import jp.dip.muracoro.comittonx.R;
 import src.comitton.common.Logcat;
+import src.comitton.jni.CcmUpdate;
 
 @SuppressLint("NewApi")
 public class Information implements DialogInterface.OnDismissListener {
@@ -55,10 +55,8 @@ public class Information implements DialogInterface.OnDismissListener {
 	private AlertDialog mDownLoadsDialog;
 	private String mDownloadsMessage;
 
-	public String mRecentVersion = null;
-	public String mRecentHtml = null;
-	public String mRecentDate = null;
-	private boolean mManually  = false;
+	private volatile CcmUpdate.Release mCcmRelease = null;	// ComiColorMate: 確かめたリリース（失敗なら null）
+	private boolean mSayLatest = false;	// ComiColorMate: 最新のときや失敗したときも知らせる
 	private boolean mTurnOff  = false;
 
 	public Information(AppCompatActivity activity) {
@@ -129,52 +127,42 @@ public class Information implements DialogInterface.OnDismissListener {
 		}
 	}
 
+	/** ComiColorMate: 新しい版の確認の結果を出す（本家の「新しいバージョン」の画面の代わり）。 */
 	public void showRecentRelease() {
-		int logLevel = Logcat.LOG_LEVEL_WARN;
-		Logcat.d(logLevel, "開始します.");
-
-		if (!mManually) {
-			// 自動実行ならダイアログを表示した時刻を保存する
-			SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(mActivity);
-			SharedPreferences.Editor ed = sp.edit();
-			ed.putLong(DEF.KEY_TIME_CHECK_RELEASE, System.currentTimeMillis());
-			ed.apply();
+		boolean say = mSayLatest;
+		mSayLatest = false;
+		CcmUpdate.Release release = mCcmRelease;
+		if (release == null) {
+			if (say) {
+				Toast.makeText(mActivity, CcmMotionDialog.t("新しい版を確かめられませんでした（通信を確かめてください）",
+						"Could not check for a new version (check the connection)", "无法检查新版本（请检查网络）"), Toast.LENGTH_LONG).show();
+			}
+			return;
 		}
-		Logcat.d(logLevel, "mRecentVersion=" + mRecentVersion + ", mRecentDate=" + mRecentDate + ", mRecentHtml=" + mRecentHtml);
-		Logcat.d(logLevel, "BuildConfig.VERSION_NAME=" + BuildConfig.VERSION_NAME + ", DEF.BUILD_DATE=" + DEF.BUILD_DATE);
-
-		long recent_time = 0L;
-		try {
-			// タイムゾーン(グリニッジ標準時)
-			final TimeZone DATE_TIME_ZONE = TimeZone.getTimeZone("Europe/London");
-			// 時刻の形式
-			final String DATE_TIME_PATTERN = "yyyy-MM-dd'T'HH:mm:ss'Z'";
-
-			//日時のテキストから、地域と形式の２つを使ってUNIX時間を得る
-			final SimpleDateFormat format = new SimpleDateFormat(DATE_TIME_PATTERN);
-			format.setTimeZone(DATE_TIME_ZONE);
-			recent_time = format.parse(mRecentDate).getTime();
+		if (mTurnOff) {
+			// 自動実行なら確かめた時刻を保存する
+			PreferenceManager.getDefaultSharedPreferences(mActivity).edit()
+					.putLong(DEF.KEY_TIME_CHECK_RELEASE, System.currentTimeMillis()).apply();
 		}
-		catch (ParseException e) {
-			;
+		if (CcmUpdate.isNew(release)) {
+			CcmUpdateDialog.show(mActivity, release, mTurnOff);
+			return;
 		}
-
-		Logcat.d(logLevel, "BUILD_DATE = " + (new SimpleDateFormat("yyyy/MM/dd HH:mm:ss", Locale.getDefault())).format(BuildConfig.BUILD_DATE));
-		Logcat.d(logLevel, "recent_time = " + (new SimpleDateFormat("yyyy/MM/dd HH:mm:ss", Locale.getDefault())).format(recent_time));
-
-		if (!mRecentVersion.equals(BuildConfig.VERSION_NAME) && recent_time > BuildConfig.BUILD_DATE) {
-			// 1.リリースバージョンとアプリのバージョンが違う
-			// 2.リリース時刻がアプリのビルド時刻より新しい
-			// ならダイアログを表示する
-			mDialog = (Dialog) new RecentReleaseDialog(mActivity, R.style.MyDialog);
-			mDialog.show();
+		CcmUpdate.cleanup(mActivity);
+		if (say) {
+			Toast.makeText(mActivity, CcmMotionDialog.t("いまの版（", "This version (", "当前版本（") + CcmUpdate.ownVersion()
+					+ CcmMotionDialog.t("）が最新です", ") is the latest", "）已是最新"), Toast.LENGTH_LONG).show();
 		}
 	}
 
+	/** ComiColorMate: メニューの「新しい版を確かめる」。最新のときも、確かめられなかったときも知らせる。 */
+	public void checkCcmUpdate(Handler handler) {
+		mSayLatest = true;
+		checkRecentRelease(handler, true);
+	}
 	public void checkRecentRelease(Handler handler, boolean manually) {
 		int logLevel = Logcat.LOG_LEVEL_WARN;
 		Logcat.d(logLevel, "開始します.");
-
 		// 新しいリリースのチェック
 		mTurnOff = !manually;
 		boolean flag = false;
@@ -239,7 +227,11 @@ public class Information implements DialogInterface.OnDismissListener {
 			String filename = res.getString(R.string.noticeText);
 			webView.loadUrl("file:///android_asset/" + filename);
 			webView.setBackgroundColor(Color.TRANSPARENT);
-			setView(webView);
+			// FrameLayoutでWebViewを包む
+			FrameLayout container = new FrameLayout(mActivity);
+			container.addView(webView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+			// setViewでコンテナを設定
+			setView(container);
 			setButton(DialogInterface.BUTTON_POSITIVE, res.getString(R.string.btnOK),
 					new DialogInterface.OnClickListener() {
 						public void onClick(DialogInterface dialog, int whichButton) {
@@ -281,7 +273,11 @@ public class Information implements DialogInterface.OnDismissListener {
 					return true;
 				}
 			});
-			setView(webView);
+			// FrameLayoutでWebViewを包む
+			FrameLayout container = new FrameLayout(mActivity);
+			container.addView(webView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+			// setViewでコンテナを設定
+			setView(container);
 			setButton(DialogInterface.BUTTON_POSITIVE, res.getString(R.string.aboutOK),
 					new DialogInterface.OnClickListener() {
 						public void onClick(DialogInterface dialog, int whichButton) {
@@ -298,58 +294,6 @@ public class Information implements DialogInterface.OnDismissListener {
 						}
 					});
 			mIsOpened = true;
-		}
-	}
-
-	public class RecentReleaseDialog extends ImmersiveAlertDialog {
-
-		public RecentReleaseDialog(AppCompatActivity activity, int themeResId) {
-			super(activity, themeResId, true);
-			int logLevel = Logcat.LOG_LEVEL_WARN;
-			Logcat.d(logLevel, "開始します.");
-
-			Window dlgWindow = getWindow();
-
-			// Activityを暗くしない
-			dlgWindow.setFlags(0 , WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-			// 背景を設定
-			dlgWindow.setBackgroundDrawableResource(R.drawable.dialogframe);
-
-			setIcon(BuildConfig.icon);
-			setTitle(mActivity.getString(R.string.app_name));
-			String releaseMessage = mActivity.getString(R.string.releaseMessage) + "\n\n Version : " + mRecentVersion + "\n Release date : " + mRecentDate.substring(0, 10).replace("-", "/");
-
-			setMessage(releaseMessage);
-			Resources res = mActivity.getResources();
-
-			setButton(DialogInterface.BUTTON_POSITIVE, res.getString(R.string.releasePositive),
-					new DialogInterface.OnClickListener() {
-						public void onClick(DialogInterface dialog, int whichButton) {
-							// 最新版ダウンロード
-							Uri uri = Uri.parse(mRecentHtml);
-							Intent intent = new Intent(Intent.ACTION_VIEW, uri);
-							mActivity.startActivity(intent);
-						}
-					});
-			setButton(DialogInterface.BUTTON_NEGATIVE, res.getString(R.string.releaseNegative),
-					new DialogInterface.OnClickListener() {
-						public void onClick(DialogInterface dialog, int whichButton) {
-							dismiss();
-						}
-					});
-			if (mTurnOff) {
-				setButton(DialogInterface.BUTTON_NEUTRAL, res.getString(R.string.releaseNeutral),
-						new DialogInterface.OnClickListener() {
-							public void onClick(DialogInterface dialog, int whichButton) {
-								// 通知設定をOFFにする
-								SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(mActivity);
-								SharedPreferences.Editor ed = sp.edit();
-								ed.putBoolean(DEF.KEY_CHECK_RELEASE, false);
-								ed.apply();
-								dismiss();
-							}
-						});
-			}
 		}
 	}
 
@@ -388,63 +332,21 @@ public class Information implements DialogInterface.OnDismissListener {
 
 		public void run() {
 			int logLevel = Logcat.LOG_LEVEL_WARN;
-			boolean result = getRecentVersion();
-			if (result) {
-				Logcat.d(logLevel, "mRecentVersion=" + mRecentVersion + ", mRecentDate=" + mRecentDate + ", mRecentHtml=" + mRecentHtml);
-				// 終了通知
-				Message message = new Message();
-				message.what = DEF.HMSG_RECENT_RELEASE;
-				handler.sendMessage(message);
-			}
-			else {
-				Logcat.e(logLevel, "バージョン情報の取得に失敗しました.");
-			}
-		}
-
-		private boolean getRecentVersion() {
-			int logLevel = Logcat.LOG_LEVEL_WARN;
+			CcmUpdate.Release release = null;
 			try {
-				URL url = new URL(DEF.API_RECENT_RELEASE);
-				HttpURLConnection con = (HttpURLConnection)url.openConnection();
-				con.setRequestProperty("Accept", "application/vnd.github+json");
-				return InputStreamToString(con.getInputStream());
+				release = CcmUpdate.latest();
+				Logcat.d(logLevel, "CCMver latest=" + release.tag + ", own=" + BuildConfig.VERSION_NAME);
 			}
-			catch (MalformedURLException e) {
-				Logcat.e(logLevel, "", e);
-				return false;
+			catch (Exception e) {
+				Logcat.e(logLevel, "バージョン情報の取得に失敗しました. " + e);
 			}
-			catch (IOException e) {
-				Logcat.e(logLevel, "", e);
-				return false;
-			}
-		}
-
-		// InputStream -> String
-		private boolean InputStreamToString(InputStream is) throws IOException {
-			int logLevel = Logcat.LOG_LEVEL_WARN;
-			BufferedReader br = new BufferedReader(new InputStreamReader(is));
-			StringBuilder sb = new StringBuilder();
-			String line;
-			while ((line = br.readLine()) != null) {
-				sb.append(line);
-			}
-			br.close();
-
-			String string = sb.toString();
-
-			try {
-				JSONObject jsonObject = new JSONObject(string);
-				mRecentVersion = jsonObject.getString("name");
-				mRecentHtml = jsonObject.getString("html_url");
-				mRecentDate = jsonObject.getString("published_at");
-				return true;
-			} catch (JSONException e) {
-				Logcat.e(logLevel, "", e);
-				return false;
-			}
+			mCcmRelease = release;
+			// 終了通知
+			Message message = new Message();
+			message.what = DEF.HMSG_RECENT_RELEASE;
+			handler.sendMessage(message);
 		}
 	}
-
 	public class DownloadsLoad implements Runnable {
 		private final Handler handler;
 
@@ -462,18 +364,108 @@ public class Information implements DialogInterface.OnDismissListener {
 		private void getDownloads() {
 			int logLevel = Logcat.LOG_LEVEL_WARN;
 			Logcat.d(logLevel, "開始します.");
+			// メッセージの完全初期化
+			mDownloadsMessage = "";
+			// ベースURLを補正(末尾の/releasesや/を綺麗に取り除く)
+			String baseApiUrl = DEF.APP_DOWNLOADS;
+			if (baseApiUrl.endsWith("/releases") || baseApiUrl.endsWith("/releases/")) {
+				baseApiUrl = baseApiUrl.replaceAll("/releases/?$", "");
+			}
+			// 最新版専用URLと全件一覧URLを個別に生成
+			String latestUrlStr = baseApiUrl + "/releases/latest";
+			String allReleasesUrlStr = baseApiUrl + "/releases";
+			String latestTagName = "";
+			// 最新リリース(Latest)を単一APIから強制取得
+			HttpURLConnection conLatest = null;
 			try {
-				URL url = new URL(DEF.APP_DOWNLOADS);
-				HttpURLConnection con = (HttpURLConnection)url.openConnection();
-				con.setRequestProperty("Accept", "application/vnd.github+json");
-				setMessage(con.getInputStream());
+				URL url = new URL(latestUrlStr);
+				conLatest = (HttpURLConnection)url.openConnection();
+				conLatest.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android)");
+				conLatest.setRequestProperty("Accept", "application/vnd.github+json");
+				conLatest.setConnectTimeout(5000);
+				conLatest.setReadTimeout(5000);
+				if (conLatest.getResponseCode() == HttpURLConnection.HTTP_OK) {
+					BufferedReader br = new BufferedReader(new InputStreamReader(conLatest.getInputStream()));
+					StringBuilder sb = new StringBuilder();
+					String line;
+					while ((line = br.readLine()) != null) {
+						sb.append(line);
+					}
+					br.close();
+					// 最新オブジェクトのパース
+					JSONObject top_child = new JSONObject(sb.toString());
+					// ここでの型宣言を削除し外側で宣言した変数に代入
+					latestTagName = top_child.optString("tag_name", "").trim();
+					if (!latestTagName.isEmpty()) {
+						mDownloadsMessage += "Version: " + latestTagName;
+						mDownloadsMessage += "  :  " + top_child.optString("published_at", "-") + "\n";
+						if (top_child.has("assets") && !top_child.isNull("assets")) {
+							JSONArray assets = top_child.getJSONArray("assets");
+							for (int j = 0; j < assets.length(); j++) {
+								JSONObject assets_child = assets.getJSONObject(j);
+								mDownloadsMessage += "    " + assets_child.optString("name", "Unknown File");
+								mDownloadsMessage += "  :  " + assets_child.optString("download_count", "0") + "\n";
+							}
+						}
+						mDownloadsMessage += "\n";
+					}
+				}
 			}
-			catch (MalformedURLException e) {
-				Logcat.e(logLevel, "", e);
-				mDownloadsMessage = mActivity.getString(R.string.GetError);
+			catch (Exception e) {
+				Logcat.e(logLevel, "Latest取得エラー", e);
 			}
-			catch (IOException e) {
-				Logcat.e(logLevel, "", e);
+			finally {
+				if (conLatest != null) conLatest.disconnect();
+			}
+			// 連続アクセス規制を回避するための短いウェイト
+			try { Thread.sleep(150); } catch (InterruptedException ignored) {}
+			// 過去一覧から配列ループで下に結合
+			HttpURLConnection conAll = null;
+			try {
+				URL url = new URL(allReleasesUrlStr);
+				conAll = (HttpURLConnection)url.openConnection();
+				conAll.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android)");
+				conAll.setRequestProperty("Accept", "application/vnd.github+json");
+				conAll.setConnectTimeout(5000);
+				conAll.setReadTimeout(5000);
+				if (conAll.getResponseCode() == HttpURLConnection.HTTP_OK) {
+					BufferedReader br = new BufferedReader(new InputStreamReader(conAll.getInputStream()));
+					StringBuilder sb = new StringBuilder();
+					String line;
+					while ((line = br.readLine()) != null) {
+						sb.append(line);
+					}
+					br.close();
+					JSONArray top = new JSONArray(sb.toString());
+					for (int i = 0; i < top.length(); i++) {
+						JSONObject top_child = top.getJSONObject(i);
+						// 将来の重複対策：今処理しようとしているタグ名
+						String currentTagName = top_child.optString("tag_name", "").trim();
+						if (!latestTagName.isEmpty() && latestTagName.equals(currentTagName)) {
+							continue;
+						}
+						mDownloadsMessage += "Version: " + top_child.getString("tag_name");
+						mDownloadsMessage += "  :  " + top_child.getString("published_at") + "\n";
+						if (top_child.has("assets") && !top_child.isNull("assets")) {
+							JSONArray assets = top_child.getJSONArray("assets");
+							for (int j = 0; j < assets.length(); j++) {
+								JSONObject assets_child = assets.getJSONObject(j);
+								mDownloadsMessage += "    " + assets_child.getString("name");
+								mDownloadsMessage += "  :  " + assets_child.getString("download_count") + "\n";
+							}
+						}
+						mDownloadsMessage += "\n";
+					}
+				}
+			}
+			catch (Exception e) {
+				Logcat.e(logLevel, "過去一覧取得・パースエラー", e);
+			}
+			finally {
+				if (conAll != null) conAll.disconnect();
+			}
+			// 最終バックアップ
+			if (mDownloadsMessage.trim().isEmpty()) {
 				mDownloadsMessage = mActivity.getString(R.string.GetError);
 			}
 			Message message = new Message();
@@ -504,19 +496,74 @@ public class Information implements DialogInterface.OnDismissListener {
 					JSONObject top_child = top.getJSONObject(i);
 					mDownloadsMessage += "Version: " + top_child.getString("tag_name");
 					mDownloadsMessage += "  :  " + top_child.getString("published_at") + "\n";
-
-					JSONArray assets = top_child.getJSONArray("assets");
-					for (int j = 0; j < assets.length(); j++) {
-						JSONObject assets_child = assets.getJSONObject(j);
-						mDownloadsMessage += "    " + assets_child.getString("name");
-						mDownloadsMessage += "  :  " + assets_child.getString("download_count") + "\n";
+					// GitHubの仕様変更により一覧APIの assets 配列が空、あるいは存在しなくても、絶対に例外でクラッシュさせずに無視して処理を流す防衛コード
+					if (top_child.has("assets") && !top_child.isNull("assets")) {
+						JSONArray assets = top_child.getJSONArray("assets");
+						for (int j = 0; j < assets.length(); j++) {
+							JSONObject assets_child = assets.getJSONObject(j);
+							mDownloadsMessage += "    " + assets_child.getString("name");
+							mDownloadsMessage += "  :  " + assets_child.getString("download_count") + "\n";
+						}
 					}
 					mDownloadsMessage += "\n";
 				}
-
-			} catch (JSONException e) {
-				Logcat.e(logLevel, "", e);
+			}
+			catch (JSONException e) {
+				Logcat.e(logLevel, "JSONパースエラー", e);
 				mDownloadsMessage = mActivity.getString(R.string.ParseError);
+			}
+			if (mDownloadsMessage.trim().isEmpty()) {
+				mDownloadsMessage = "[公開されているリリース情報がありません]";
+			}
+		}
+
+		private String streamToString(InputStream is) throws IOException {
+			BufferedReader br = new BufferedReader(new InputStreamReader(is));
+			StringBuilder sb = new StringBuilder();
+			String line;
+			while ((line = br.readLine()) != null) {
+				sb.append(line);
+			}
+			br.close();
+			return sb.toString();
+		}
+		// 最新リリースのJSONパース(通信1回目用・最新のダウンロード数を確実に拾う)
+		private String processLatestReleaseJson(InputStream is) throws Exception {
+			String string = streamToString(is);
+			JSONObject top_child = new JSONObject(string);
+			String tagName = top_child.optString("tag_name", "");
+			if (!tagName.isEmpty()) {
+				mDownloadsMessage += "Version: " + tagName;
+				mDownloadsMessage += "  :  " + top_child.optString("published_at", "-") + "\n";
+				// latestエンドポイントのレスポンスから、ファイル名とダウンロード数を完全に復元
+				if (top_child.has("assets")) {
+					JSONArray assets = top_child.getJSONArray("assets");
+					for (int j = 0; j < assets.length(); j++) {
+						JSONObject assets_child = assets.getJSONObject(j);
+						mDownloadsMessage += "    " + assets_child.optString("name", "Unknown File");
+						mDownloadsMessage += "  :  " + assets_child.optString("download_count", "0") + "\n";
+					}
+				}
+				mDownloadsMessage += "\n";
+			}
+			// 重複を避けるために最新のタグ名を返す
+			return tagName;
+		}
+		// 過去リリースのJSONパース(通信2回目用・最新をスキップしてタイムライン化)
+		private void processAllReleasesJson(InputStream is, String latestTagName) throws Exception {
+			String string = streamToString(is);
+			JSONArray top = new JSONArray(string);
+			for (int i = 0; i < top.length(); i++) {
+				JSONObject top_child = top.getJSONObject(i);
+				String currentTagName = top_child.optString("tag_name", "");
+				// 万が一過去一覧側にも最新版が含まれていた場合の「二重表示防止」スキップ処理
+				if (!latestTagName.isEmpty() && latestTagName.equals(currentTagName)) {
+					continue;
+				}
+				// 過去バージョンはタイトルと日付のみを出力
+				mDownloadsMessage += "Version: " + currentTagName;
+				mDownloadsMessage += "  :  " + top_child.optString("published_at", "-") + "\n";
+				mDownloadsMessage += "\n";
 			}
 		}
 	}

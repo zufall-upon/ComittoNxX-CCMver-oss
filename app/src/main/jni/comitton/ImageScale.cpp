@@ -28,12 +28,12 @@ extern int			gCancel[];
 // RetSize 返却用ポインタ
 // RetSize[0] 完成サイズ(幅)
 // RetSize[1] 完成サイズ(高さ)
-int CreateScale(int index, int Page, int Half, int SclWidth, int SclHeight, int left, int right, int top, int bottom, int algorithm, int Rotate, int Margin, int MarginColor, int Sharpen, int Bright, int Gamma, int Param, jint *RetSize)
+int CreateScale(int index, int Page, int Half, int SclWidth, int SclHeight, int left, int right, int top, int bottom, int algorithm, int Rotate, int Margin, int MarginColor, int Sharpen, int Bright, int Gamma, int Param, jint *RetSize, jfloat *colormatrix, jobject paramsObj, JNIEnv *env)
 {
 //#define DEBUG_CREATESCALE
-    int Invert   = (Param & PARAM_INVERT) != 0 ? 1 : 0;;
+    int Invert   = (Param & PARAM_INVERT) != 0 ? 1 : 0;
 	int Gray     = (Param & PARAM_GRAY) != 0 ? 1 : 0;
-	int Coloring = (Param & PARAM_COLORING) != 0 ? 1 : 0;	// ComiColorMate AI着色
+	int Coloring  = (Param & PARAM_COLORING) != 0 ? 1 : 0;
 	int Moire    = (Param & PARAM_MOIRE) != 0 ? 1 : 0;
 	int Pseland  = (Param & PARAM_PSELAND) != 0 ? 1 : 0;
 #ifdef DEBUG_CREATESCALE
@@ -55,6 +55,16 @@ int CreateScale(int index, int Page, int Half, int SclWidth, int SclHeight, int 
 
 	// 拡大縮小用メモリ初期化
 	ScaleMemInit(index);
+
+	int temp_data = 0;
+	jclass clazz = env->GetObjectClass(paramsObj);
+	// パラメータを取り出して値がセットされているかを調べる
+	temp_data = env->GetIntField(paramsObj, env->GetFieldID(clazz, "mFilterStage1", "I"));
+	temp_data |= env->GetIntField(paramsObj, env->GetFieldID(clazz, "mFilterStage2", "I"));
+	temp_data |= env->GetIntField(paramsObj, env->GetFieldID(clazz, "mFilterStage3", "I"));
+	temp_data |= env->GetIntField(paramsObj, env->GetFieldID(clazz, "mFilterStage4", "I"));
+	int prepost = 0;
+	prepost = env->GetIntField(paramsObj, env->GetFieldID(clazz, "mRadioFilter", "I"));
 
     if (Margin > 0) {
 #ifdef DEBUG_CREATESCALE
@@ -171,7 +181,8 @@ int CreateScale(int index, int Page, int Half, int SclWidth, int SclHeight, int 
 		// 50%以上の縮小がある場合
 		int zw = scl_w * 100 /  OrgWidth;
 		int zh = scl_h * 100 /  OrgHeight;
-		if (zw < 100 && zh < 100) {
+		// 100%以上でもモアレ軽減モードを有効にした(拡大縮小の後のシャープネスで効果あり)
+//		if (zw < 100 && zh < 100) {
 			// 元データ配列化
 			ret = SetLinesPtr(index, Page, Half, Count, OrgWidth, OrgHeight);
 			if (ret < 0) {
@@ -187,7 +198,7 @@ int CreateScale(int index, int Page, int Half, int SclWidth, int SclHeight, int 
 			// 古いワークデータは削除
 			EraseSclBuffMng(index, Count);
 			Count ++;
-		}
+//		}
 #ifdef DEBUG_CREATESCALE
         LOGD("CreateScale: Moire   END: Page=%d, Half=%d, Count=%d, OrgWidth=%d, OrgHeight=%d", Page, Half, Count, OrgWidth, OrgHeight);
 #endif
@@ -197,6 +208,29 @@ int CreateScale(int index, int Page, int Half, int SclWidth, int SclHeight, int 
 #ifdef DEBUG_CREATESCALE
     LOGD("ImageScale : Scale - BEFORE: page=%d, half=%d / ow=%d, oh=%d, nw=%d, nh=%d, alg=%d", Page, Half, OrgWidth, OrgHeight, NowWidth, NowHeight, algorithm);
 #endif
+
+	if (temp_data != 0 && prepost == 0) {
+		// 値がセットされていれば拡張フィルターを有効にする
+#ifdef DEBUG_CREATESCALE
+		LOGD("CreateScale: ExternalFilter START: Page=%d, Half=%d, Count=%d, OrgWidth=%d, OrgHeight=%d", Page, Half, Count, OrgWidth, OrgHeight);
+#endif
+		// 元データ配列化
+		ret = SetLinesPtr(index, Page, Half, Count, OrgWidth, OrgHeight);
+		if (ret < 0) {
+			return ret;
+		}
+		// 拡張フィルター
+		ret = ImageExternalFilter(index, Page, Half, Count, OrgWidth, OrgHeight, paramsObj, env);
+		if (ret < 0) {
+			return ret;
+		}
+		// 古いワークデータは削除
+		EraseSclBuffMng(index, Count);
+		Count ++;
+#ifdef DEBUG_CREATESCALE
+		LOGD("CreateScale: ExternalFilter   END: Page=%d, Half=%d, Count=%d, OrgWidth=%d, OrgHeight=%d", Page, Half, Count, OrgWidth, OrgHeight);
+#endif
+	}
 
     // 拡大縮小
 	int loopMax;
@@ -251,6 +285,12 @@ int CreateScale(int index, int Page, int Half, int SclWidth, int SclHeight, int 
                 LOGD("CreateScale: Cubic Page=%d, Half=%d, Count=%d, OrgWidth=%d, OrgHeight=%d", Page, Half, Count, OrgWidth, OrgHeight);
 #endif
 				ret = CreateScaleCubic(index, Page, Half, Count, NowWidth, NowHeight, OrgWidth, OrgHeight);
+				break;
+			case 5:
+#ifdef DEBUG_CREATESCALE
+                LOGD("CreateScaleLanczos3: Lanczos3 Page=%d, Half=%d, Count=%d, OrgWidth=%d, OrgHeight=%d", Page, Half, Count, OrgWidth, OrgHeight);
+#endif
+				ret = CreateScaleLanczos3(index, Page, Half, Count, NowWidth, NowHeight, OrgWidth, OrgHeight);
 				break;
 			default:
 #ifdef DEBUG_CREATESCALE
@@ -319,23 +359,30 @@ int CreateScale(int index, int Page, int Half, int SclWidth, int SclHeight, int 
 #endif
 	}
 
-	if (Coloring > 0) {
-		// ComiColorMate: AI着色（グレースケールより前。両方オンならグレースケールが勝つ）
+	if (temp_data != 0 && prepost == 1) {
+		// 値がセットされていれば拡張フィルターを有効にする
+#ifdef DEBUG_CREATESCALE
+		LOGD("CreateScale: ExternalFilter START: Page=%d, Half=%d, Count=%d, OrgWidth=%d, OrgHeight=%d", Page, Half, Count, OrgWidth, OrgHeight);
+#endif
 		// 元データ配列化
 		ret = SetLinesPtr(index, Page, Half, Count, scl_w, scl_h);
 		if (ret < 0) {
 			return ret;
 		}
-		ret = ImageColorize(index, Page, Half, Count, scl_w, scl_h);
+		// 拡張フィルター
+		ret = ImageExternalFilter(index, Page, Half, Count, scl_w, scl_h, paramsObj, env);
 		if (ret < 0) {
 			return ret;
 		}
 		// 古いワークデータは削除
 		EraseSclBuffMng(index, Count);
 		Count ++;
+#ifdef DEBUG_CREATESCALE
+		LOGD("CreateScale: ExternalFilter   END: Page=%d, Half=%d, Count=%d, OrgWidth=%d, OrgHeight=%d", Page, Half, Count, OrgWidth, OrgHeight);
+#endif
 	}
 
-	if (Gray > 0) {
+	if (Gray > 0 || Coloring > 0) {
 #ifdef DEBUG_CREATESCALE
         LOGD("CreateScale: Gray START: Page=%d, Half=%d, Count=%d, OrgWidth=%d, OrgHeight=%d", Page, Half, Count, OrgWidth, OrgHeight);
 #endif
@@ -346,7 +393,7 @@ int CreateScale(int index, int Page, int Half, int SclWidth, int SclHeight, int 
 		}
 
 		// グレースケール化
-		ret = ImageGray(index, Page, Half, Count, scl_w, scl_h);
+		ret = ImageGray(index, Page, Half, Count, scl_w, scl_h, Coloring);
 		if (ret < 0) {
 			return ret;
 		}
@@ -400,6 +447,21 @@ int CreateScale(int index, int Page, int Half, int SclWidth, int SclHeight, int 
         LOGD("CreateScale: Bright || Gamma   END: Page=%d, Half=%d, Count=%d, OrgWidth=%d, OrgHeight=%d", Page, Half, Count, OrgWidth, OrgHeight);
 #endif
 	}
+
+	// 元データ配列化
+	ret = SetLinesPtr(index, Page, Half, Count, scl_w, scl_h);
+	if (ret < 0) {
+		return ret;
+	}
+
+	// カラーマトリックス
+	ret = ImageColorMatrix(index, Page, Half, Count, scl_w, scl_h, colormatrix);
+	if (ret < 0) {
+		return ret;
+	}
+    // 古いワークデータは削除
+    EraseSclBuffMng(index, Count);
+    Count ++;
 
 	CopySclBuffMngToBuffMng(index);
 	pData->SclFlag[Half] = 1;
@@ -456,7 +518,7 @@ int SetLinesPtr(int index, int Page, int Half, int Count, int OrgWidth, int OrgH
 //			LOGD("CreateScale : cancel.");
 			return ERROR_CODE_USER_CANCELED;
 		}
-		if (buffindex < 0 || BLOCKSIZE - buffpos < linesize ) {
+		if (buffindex < 0 || GetBlockSize() - buffpos < linesize ) {
 			for (buffindex ++ ; buffindex < nMngnum ; buffindex ++) {
 				if (pMngptr[buffindex].Page == Page && pMngptr[buffindex].Type == Type && pMngptr[buffindex].Half == Half) {
 					break;
@@ -471,7 +533,7 @@ int SetLinesPtr(int index, int Page, int Half, int Count, int OrgWidth, int OrgH
 		}
 //		LOGD("SetLinesPtr: lineindex=%d, buffindex=%d, buffpos=%d", lineindex + HOKAN_DOTS / 2, buffindex, buffpos);
 //		gLinesPtr[index][lineindex + HOKAN_DOTS / 2] = pMngptr[buffindex].Buff + buffpos + HOKAN_DOTS / 2;
-		gLinesPtr[index][lineindex + HOKAN_DOTS / 2] = pMngptr[buffindex].Buff + buffpos;
+		gLinesPtr[index][lineindex + HOKAN_DOTS / 2] = pMngptr[buffindex].Buff.get() + buffpos;
 		buffpos += linesize;
 	}
 
@@ -502,7 +564,7 @@ int NextSclBuff(int index, int Page, int Half, int Count, int *pBuffIndex, int *
 #ifdef DEBUG
     LOGD("NextSclBuff : 開始します. index=%d, Page=%d, Half=%d, Count=%d, LineSize=%d", index, Page, Half, Count, LineSize);
 #endif
-	if (buffindex < 0 || BLOCKSIZE - *pBuffPos < LineSize) {
+	if (buffindex < 0 || GetBlockSize() - *pBuffPos < LineSize) {
 		for (buffindex ++ ; buffindex < gSclBuffNum[index] ; buffindex ++) {
 			if (gSclBuffMng[index][buffindex].Page == -1) {
 				break;
@@ -572,7 +634,7 @@ int CopySclBuffMngToBuffMng(int index)
 			gBuffMng[index][buffindex].Half = gSclBuffMng[index][i].Half;
 			gBuffMng[index][buffindex].Size = gSclBuffMng[index][i].Size;
 			gBuffMng[index][buffindex].Count = 0;
-			memcpy(gBuffMng[index][buffindex].Buff, gSclBuffMng[index][i].Buff, BLOCKSIZE * sizeof(LONG));
+			memcpy(gBuffMng[index][buffindex].Buff.get(), gSclBuffMng[index][i].Buff.get(), GetBlockSize() * sizeof(LONG));
 //			LOGD("CopySclBuffMngToBuffMng Ed : %d/%d -> %d/%d", i, gSclBuffNum[index], buffindex, gBuffNum[index]);
 		}
 	}
@@ -597,7 +659,7 @@ int RefreshSclLinesPtr(int index, int Page, int Half, int Count, int Height, int
 			return ret;
 		}
 
-		gSclLinesPtr[index][yy] = gSclBuffMng[index][buffindex].Buff + buffpos + HOKAN_DOTS / 2;
+		gSclLinesPtr[index][yy] = gSclBuffMng[index][buffindex].Buff.get() + buffpos + HOKAN_DOTS / 2;
 		gSclBuffMng[index][buffindex].Size += LineSize;
 		buffpos += LineSize;
 	}

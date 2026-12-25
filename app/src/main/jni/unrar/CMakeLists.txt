@@ -14,13 +14,13 @@ endif()
 unset(DOWNLOAD_UNRAR_SOURCES CACHE)
 option(
   DOWNLOAD_UNRAR_SOURCES
-  "Download UnRAR library, and patch."
+  "Download UnRAR library, and patch. (Need Linux environment, not Windows)"
   ON
 )
 
 if(DOWNLOAD_UNRAR_SOURCES)
-  set(UNRAR_VERSION "7.1.4")
-  set(UNRAR_HASH_SHA256 "7f3decbcbf71704ffb3726b9c4e2222f055953310042a9ba0f96b3fb2209971f")
+  set(UNRAR_VERSION "7.1.2")
+  set(UNRAR_HASH_SHA256 "143dcacb3a9d9ca0af695adecabe1350b0a3e93d927a065ef8f7cc605ab2d322")
 
   set(FILE_NAME "unrarsrc-${UNRAR_VERSION}.tar.gz")
   FetchContent_Declare(
@@ -40,6 +40,7 @@ if(DOWNLOAD_UNRAR_SOURCES)
 
   if("${CMAKE_HOST_SYSTEM_NAME}" STREQUAL "Windows")
     execute_process(
+      #COMMAND "${BUSYBOX}" bash -c "${CMAKE_CURRENT_SOURCE_DIR}/patch-unrar.sh ${PATCH_PATH}"
       COMMAND cmd /C "${CMAKE_CURRENT_SOURCE_DIR}/patch-unrar.bat" "${PATCH_PATH}"
       WORKING_DIRECTORY "${unrar_SOURCE_DIR}/unrar"
       RESULT_VARIABLE BUILD_COMMAND_RESULT
